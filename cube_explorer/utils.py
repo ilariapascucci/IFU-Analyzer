@@ -2,6 +2,7 @@
 Utility functions and constants for the Cube Explorer
 """
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -69,19 +70,36 @@ def take_resolution_notes():
             f"are approximate:\n\n{lines}")
 
 
-def safe_worker_count(requested_jobs, per_worker_mb=400, usable_fraction=0.6):
+def default_worker_count(cap=8):
+    """
+    Give the number of workers to use when the user does not choose one:
+    the number of CPU cores, but not more than cap.
+
+    Args:
+        cap (int): The most workers to use
+
+    Returns:
+        n_jobs (int): At least 1
+    """
+    return max(1, min(os.cpu_count() or 1, cap))
+
+
+def safe_worker_count(requested_jobs=None, per_worker_mb=400, usable_fraction=0.6):
     """
     Cap a worker-process count to fit in available memory. Each spawned
     process needs its own numpy/scipy import, independent of the parent's.
 
     Args:
-        requested_jobs (int): Worker count requested before the memory check
+        requested_jobs (int): Worker count requested before the memory check.
+            None uses the number of CPU cores, at most 8 (default_worker_count).
         per_worker_mb (int): Estimated startup memory per worker, in MB
         usable_fraction (float): Fraction of current available memory this check can use
 
     Returns:
         n_jobs (int): requested_jobs, or fewer if available memory is tight
     """
+    if requested_jobs is None:
+        requested_jobs = default_worker_count()
     try:
         import psutil
         available_mb = psutil.virtual_memory().available / (1024 ** 2)

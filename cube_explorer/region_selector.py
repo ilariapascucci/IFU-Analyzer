@@ -43,7 +43,7 @@ def mask_from_shape_coords(shape, coords, verts, target_shape):
     receives (a bounding-box mask) and embeds into a full-image mask (see
     gui_region_selection.py's _handle_region_select). Used to apply an
     imported region to data with no on-screen selector at all, such as the
-    rotational-diagram map's per-cube native grids.
+    rotational-diagram map's per-cube original grids.
 
     Args:
         shape (str): Shape name -- "POINT", "RECTANGLE", "CIRCLE", "ELLIPSE", or "POLYGON".
@@ -244,6 +244,59 @@ def _mask_boundary_path(mask, xmin, ymin):
     if not verts:
         return None
     return Path(verts, codes)
+
+
+def region_patch(shape, coords, verts=None):
+    """
+    Build the outline that the region selector draws for a region. A circle, an ellipse and a polygon get a
+    staircase outline that traces the pixels of their mask. A rectangle gets a rectangle.
+
+    Args:
+        shape (str): 'RECTANGLE', 'CIRCLE', 'ELLIPSE' or 'POLYGON'
+        coords (tuple): (xmin, xmax, ymin, ymax) in pixels. Not used for 'POLYGON'
+        verts (array-like): (N, 2) polygon vertices as (x, y) pixels, for 'POLYGON'
+
+    Returns:
+        patch (matplotlib.patches.Patch): The outline, in the style of a drawn region (lime, no fill). A
+            polygon patch keeps its vertices in patch.lasso_verts
+
+    Raises:
+        ValueError: if the shape is not known, or a polygon has no vertices
+    """
+    shape = str(shape).upper()
+    if shape == 'POLYGON':
+        if verts is None:
+            raise ValueError("A polygon needs its vertices.")
+        verts = np.asarray(verts)
+        xmin, ymin = np.min(verts, axis=0)
+        xmax, ymax = np.max(verts, axis=0)
+
+        # Convert to integers to handle decimal pixel coordinates
+        xmin, ymin = int(xmin), int(ymin)
+        xmax, ymax = int(xmax), int(ymax)
+
+        mask = _any_touch_polygon_mask(verts, xmin, ymin, xmax - xmin + 1, ymax - ymin + 1)
+        patch = PathPatch(_mask_boundary_path(mask, xmin, ymin), edgecolor='lime', facecolor='none', lw=1.5)
+        # Store the real vertices on the patch (separate from its staircase
+        # outline) so they can be accessed when copying or recreating
+        patch.lasso_verts = verts
+        return patch
+    if shape not in ('RECTANGLE', 'CIRCLE', 'ELLIPSE'):
+        raise ValueError(f"Unknown shape '{shape}'. Use RECTANGLE, CIRCLE, ELLIPSE or POLYGON.")
+    xmin, xmax, ymin, ymax = (int(v) for v in coords)
+
+    # Ensure proper ordering
+    xmin, xmax = min(xmin, xmax), max(xmin, xmax)
+    ymin, ymax = min(ymin, ymax), max(ymin, ymax)
+    height = max(1, ymax - ymin + 1)
+    width = max(1, xmax - xmin + 1)
+
+    # Outline traces the mask's own pixel edges exactly (a staircase),
+    # so what's shown always matches what's actually included.
+    if shape in ('CIRCLE', 'ELLIPSE'):
+        mask = _any_touch_circle_mask(width, height) if shape == 'CIRCLE' else _any_touch_ellipse_mask(width, height)
+        return PathPatch(_mask_boundary_path(mask, xmin, ymin), edgecolor='lime', facecolor='none', lw=1.5)
+    return Rectangle((xmin, ymin), width - 1, height - 1, edgecolor='lime', facecolor='none', lw=1.5)
 
 
 class InteractivePatch:
@@ -915,14 +968,8 @@ class RegionSelector:
         else:  # rectangle
             mask = np.ones((height, width), dtype=bool)
 
-        # Outline traces the mask's own pixel edges exactly (a staircase),
-        # so what's shown always matches what's actually included.
-        if shape_type in ('circle', 'ellipse'):
-            path = _mask_boundary_path(mask, xmin, ymin)
-            patch = PathPatch(path, edgecolor='lime', facecolor='none', lw=1.5)
-        else:
-            patch = Rectangle((xmin, ymin), width-1, height-1,
-                            edgecolor='lime', facecolor='none', lw=1.5)
+        # The same outline function draws a region for the API plot.
+        patch = region_patch(shape_type.upper(), (xmin, xmax, ymin, ymax))
 
         return mask, patch, coords
 
@@ -947,11 +994,7 @@ class RegionSelector:
         height = ymax - ymin + 1
         mask = _any_touch_polygon_mask(verts, xmin, ymin, width, height)
 
-        path = _mask_boundary_path(mask, xmin, ymin)
-        patch = PathPatch(path, edgecolor='lime', facecolor='none', lw=1.5)
-        # Store the real vertices on the patch (separate from its staircase
-        # outline) so they can be accessed when copying or recreating
-        patch.lasso_verts = verts
+        patch = region_patch('POLYGON', None, verts)
 
         self.on_select_callback(mask, patch, (xmin, xmax, ymin, ymax))
 

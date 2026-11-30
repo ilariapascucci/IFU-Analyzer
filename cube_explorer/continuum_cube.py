@@ -7,7 +7,6 @@ continuum-subtracted (line-only) cube.
 """
 
 import multiprocessing
-import os
 import warnings
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 
@@ -224,8 +223,6 @@ def fit_continuum_cube(cube, wavelength, continuum_params=None, anchors=None, n_
     n_failed = 0
     cancelled = False
 
-    if n_jobs is None:
-        n_jobs = max(1, min(os.cpu_count() or 1, 8))
     n_jobs = safe_worker_count(n_jobs)
 
     print(f"Fitting the continuum at {total_pixels:,} pixels with {n_jobs} worker processes")

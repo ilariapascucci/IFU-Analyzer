@@ -19,10 +19,10 @@ from .unit_converter import (
     clean_flux_unit, clean_wave_unit, spectral_axis_medium, cube_wavelength_to_vacuum_um,
 )
 from .utils import take_resolution_notes
-from .visualization import draw_spectrum_legend
+from .visualization import draw_spectrum_legend, draw_marker, draw_multi_gaussian_fits
 from .flux_map_extractor import (
-    fit_auto_continuum, automatic_lines, DISPLAY_CROP_SIGMA_MULTIPLIER,
-    unreliable_area_error_reason, save_gaussian_parameters, gaussian,
+    fit_auto_continuum, automatic_lines,
+    unreliable_area_error_reason, save_gaussian_parameters,
 )
 
 
@@ -141,7 +141,7 @@ class GuiGaussianMixin:
             if hasattr(self, 'gauss_left_marker') and self.gauss_left_marker:
                 try: self.gauss_left_marker.remove()
                 except Exception: pass
-            self.gauss_left_marker = ax.axvline(x_pos, color='green', linestyle='--', linewidth=1.5, label='Fit Left', alpha=0.7)
+            self.gauss_left_marker = draw_marker(ax, 'fit_left', x_pos)
             self.gauss_left_x = x_pos
             self.gauss_left_btn.setChecked(False)
             self.gauss_mode = None
@@ -150,7 +150,7 @@ class GuiGaussianMixin:
             if hasattr(self, 'gauss_peak_marker') and self.gauss_peak_marker:
                 try: self.gauss_peak_marker.remove()
                 except Exception: pass
-            self.gauss_peak_marker = ax.axvline(x_pos, color='red', linestyle=':', linewidth=1.0, label='Peak', alpha=0.8)
+            self.gauss_peak_marker = draw_marker(ax, 'peak', x_pos)
             self.gauss_peak_x = x_pos
             self.gauss_peak_btn.setChecked(False)
             self.gauss_mode = None
@@ -159,7 +159,7 @@ class GuiGaussianMixin:
             if hasattr(self, 'gauss_right_marker') and self.gauss_right_marker:
                 try: self.gauss_right_marker.remove()
                 except Exception: pass
-            self.gauss_right_marker = ax.axvline(x_pos, color='purple', linestyle='--', linewidth=1.5, label='Fit Right', alpha=0.7)
+            self.gauss_right_marker = draw_marker(ax, 'fit_right', x_pos)
             self.gauss_right_x = x_pos
             self.gauss_right_btn.setChecked(False)
             self.gauss_mode = None
@@ -168,7 +168,7 @@ class GuiGaussianMixin:
             if hasattr(self, 'gauss_noise_left_marker') and self.gauss_noise_left_marker:
                 try: self.gauss_noise_left_marker.remove()
                 except Exception: pass
-            self.gauss_noise_left_marker = ax.axvline(x_pos, color='orange', linestyle='--', linewidth=1.3, label='Noise Left', alpha=0.7)
+            self.gauss_noise_left_marker = draw_marker(ax, 'noise_left', x_pos)
             self.gauss_noise_left_x = x_pos
             self.gauss_noise_left_btn.setChecked(False)
             self.gauss_mode = None
@@ -177,7 +177,7 @@ class GuiGaussianMixin:
             if hasattr(self, 'gauss_noise_right_marker') and self.gauss_noise_right_marker:
                 try: self.gauss_noise_right_marker.remove()
                 except Exception: pass
-            self.gauss_noise_right_marker = ax.axvline(x_pos, color='sienna', linestyle='--', linewidth=1.3, label='Noise Right', alpha=0.7)
+            self.gauss_noise_right_marker = draw_marker(ax, 'noise_right', x_pos)
             self.gauss_noise_right_x = x_pos
             self.gauss_noise_right_btn.setChecked(False)
             self.gauss_mode = None
@@ -418,7 +418,7 @@ FITTED PARAMETERS:
 
 INTEGRATED QUANTITIES:
   Gaussian Area:         {result.area:.4e} {area_unit}
-  Equivalent Width:      {result.area_native/np.mean(result.baseline):.4e} {wave_unit}
+  Equivalent Width:      {result.equivalent_width:.4e} {wave_unit}
 
 BASELINE:
   Source:                {baseline_source}
@@ -661,7 +661,7 @@ STATUS: {result.message}
         if hasattr(self, 'multi_gauss_progress'):
             self.multi_gauss_progress.setMaximum(total)
             self.multi_gauss_progress.setValue(current)
-            self.multi_gauss_progress.setLabelText(f"Fitting HITRAN lines... chunk {current}/{total}")
+            self.multi_gauss_progress.setLabelText(f"Fitting HITRAN lines... group {current}/{total}")
 
     def _on_multi_gaussian_fit_error(self, message):
         """Show a failed multi-Gaussian fit's error message.
@@ -784,81 +784,7 @@ STATUS: {result.message}
         if to_display is None:
             to_display = self._overlay_converter()
 
-        # Own Gaussian only (not the chunk sum, so neighbors don't bleed in), on
-        # a fine grid, cropped to DISPLAY_CROP_SIGMA_MULTIPLIER.
-        def _own_curve(result):
-            """Build one line's own baseline/fit curve on a fine x-grid.
-
-            Args:
-                result (GaussianFitResult): The line's fit result.
-
-            Returns:
-                curve (tuple): (x_fine, base_fine, fit_fine) arrays.
-            """
-            x_data = result.x_data
-            model = result.y_fit_own if result.y_fit_own is not None else result.y_fit
-            y_abs = np.asarray(model) + result.baseline
-            own_gaussian = gaussian(x_data, result.amplitude, result.center, result.sigma)
-            base_abs = y_abs - own_gaussian
-            half_width = DISPLAY_CROP_SIGMA_MULTIPLIER * abs(result.sigma)
-            lo = max(x_data.min(), result.center - half_width)
-            hi = min(x_data.max(), result.center + half_width)
-            if hi <= lo:
-                return x_data, to_display(x_data, base_abs), to_display(x_data, y_abs)
-            x_fine = np.linspace(lo, hi, 150)
-            base_fine = np.interp(x_fine, x_data, base_abs)
-            fit_fine = base_fine + gaussian(x_fine, result.amplitude, result.center, result.sigma)
-            return x_fine, to_display(x_fine, base_fine), to_display(x_fine, fit_fine)
-
-        # Continuum plus every Gaussian curve_fit solved for at once, not just this
-        # line's own. Lines sharing an extent give the same curve -- draw it once.
-        def _chunk_curve(result):
-            """Build the joint chunk curve (all lines the fit solved together).
-
-            Args:
-                result (GaussianFitResult): Any line's fit result sharing the chunk.
-
-            Returns:
-                curve (tuple): (x_data, base_abs, fit_abs) arrays.
-            """
-            x_data = result.x_data
-            # The drawn baseline is the one that the fit used: the continuum plus the local line.
-            fit_abs = np.asarray(result.y_fit) + result.baseline
-            base_abs = np.asarray(result.fitted_baseline)
-            return x_data, to_display(x_data, base_abs), to_display(x_data, fit_abs)
-
-        # Always the real joint chunk curve here (never the per-line crop) -- lines
-        # sharing an extent are deduped so the same curve isn't drawn/stacked twice.
-        seen_extents = set()
-        idx = 0
-        for fit_info in fit_results:
-            result = fit_info['result']
-            extent_key = (round(float(result.x_data[0]), 6), round(float(result.x_data[-1]), 6))
-            if extent_key in seen_extents:
-                continue
-            seen_extents.add(extent_key)
-            x_local, base_local, fit_local = _chunk_curve(result)
-            baseline_line, = ax.plot(x_local, base_local, 'k--', linewidth=2, alpha=0.7,
-                                      label='Baseline' if idx == 0 else '', zorder=10)
-            gauss_line, = ax.plot(x_local, fit_local, 'r-', linewidth=3, alpha=0.9,
-                                   label='Gaussian Fit' if idx == 0 else '', zorder=11)
-            fill = ax.fill_between(x_local, base_local, fit_local, color='red', alpha=0.2, zorder=9)
-            self.multi_gauss_artists.extend([baseline_line, gauss_line, fill])
-            idx += 1
-
-        # Contaminants get their own color: drawing them in red alongside real
-        # hits would look like an extra, unreported detection.
-        seen_species = set()
-        for contam_info in (contam_results or []):
-            result = contam_info['result']
-            species = contam_info['line'].get('species', 'Contaminant')
-            label = f"Contaminant ({species})" if species not in seen_species else ''
-            seen_species.add(species)
-            x_local, base_local, fit_local = _own_curve(result)
-            # Outline only, no fill, so it doesn't compete with the red fill;
-            # grey mirrors the marker this contaminant used before fitting.
-            contam_line, = ax.plot(x_local, fit_local, color='dimgray', linewidth=2, alpha=1.0, label=label, zorder=12)
-            self.multi_gauss_artists.append(contam_line)
+        self.multi_gauss_artists.extend(draw_multi_gaussian_fits(ax, fit_results, contam_results, to_display))
 
         draw_spectrum_legend(ax)
         self.spec_canvas.draw_idle()
@@ -880,7 +806,7 @@ STATUS: {result.message}
             None
         """
         wave_unit = clean_wave_unit(self.cube_data.wave_unit)
-        flux_unit = clean_flux_unit(self.cube_data.spectrum_flux_unit or 'native')
+        flux_unit = clean_flux_unit(self.cube_data.spectrum_flux_unit or 'unknown unit')
         fallback_area_unit = f"{flux_unit}·{wave_unit}"
         failed_results = failed_results or []
 
@@ -1240,7 +1166,7 @@ STATUS: {result.message}
 
         take_resolution_notes()  # drop the warnings of an earlier run
         self.gauss_worker = GaussianMapWorker(
-            cube=cube, wavelength=wavelength, lam_min=lam_min, lam_max=lam_max, n_jobs=8,
+            cube=cube, wavelength=wavelength, lam_min=lam_min, lam_max=lam_max,
             fac_above_stdres=DEFAULT_DETECTION_SIGMA, noise_min=noise_min, noise_max=noise_max,
             header=self.cube_data.header, wave_unit=self.cube_data.wave_unit,
             flux_unit=self.cube_data.flux_unit, lambda_0=self.lambda_0

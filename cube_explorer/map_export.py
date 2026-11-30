@@ -95,7 +95,7 @@ def _gaussian_map_unit(cube_data, parameter, lam_min, lam_max):
     """
     if parameter in _FIXED_UNITS:
         return _FIXED_UNITS[parameter]
-    flux_unit = getattr(cube_data, "flux_unit", "") or "native"
+    flux_unit = getattr(cube_data, "flux_unit", "") or "unknown unit"
     labels = gaussian_map_unit_labels(flux_unit, cube_data.wave_unit, header=cube_data.header,
                                       wavelength=(lam_min + lam_max) / 2.0)
     if parameter in ("area", "area_error"):
@@ -338,12 +338,12 @@ def save_flux_map(result, out_path, species=None, cube_data=None):
 def _line_map_groups(result, molecule):
     """
     Collect the per-line flux maps of a rotational-diagram result, as the Save Maps button collects them.
-    A result can hold the native maps (each line on its own grid), the convolved maps (all lines on
+    A result can hold the original maps (each line on its own grid), the convolved maps (all lines on
     one common grid), or both.
 
     Args:
-        result (dict): Result of compute_native_line_maps, convolve_line_maps,
-            create_rotational_diagram_map or create_rotational_diagram_map_multi
+        result (dict): Result of calculate_maps, convolve_maps,
+            or create_rotational_diagram_map
         molecule (str): Species name for the file names and headers. None uses result["molecule"], or "H2".
 
     Returns:
@@ -354,25 +354,25 @@ def _line_map_groups(result, molecule):
     kept_lines = result.get("kept_lines") or []
     groups = []
 
-    native_maps = result.get("native_flux_maps")
-    single_cube = native_maps is None and result.get("line_flux_maps") and result.get("dst_wcs") is None
+    original_maps = result.get("original_flux_maps")
+    single_cube = original_maps is None and result.get("line_flux_maps") and result.get("dst_wcs") is None
     if single_cube:
-        native_maps = result["line_flux_maps"]
-    if kept_lines and native_maps:
-        wcses = result.get("native_wcs")
-        err_maps = (result.get("native_flux_error_maps") if not single_cube
+        original_maps = result["line_flux_maps"]
+    if kept_lines and original_maps:
+        wcses = result.get("original_wcs")
+        err_maps = (result.get("original_flux_error_maps") if not single_cube
                     else result.get("line_flux_error_maps")) or []
         entries = []
         for i, line in enumerate(kept_lines):
             if wcses is not None:
                 header = wcses[i].to_header() if wcses[i] is not None else None
-                identity_header = result.get("native_headers")[i] if result.get("native_headers") else None
+                identity_header = result.get("original_headers")[i] if result.get("original_headers") else None
                 source_filename = result.get("cube_filenames")[i] if result.get("cube_filenames") else None
             else:
                 header = result.get("header")
                 identity_header = header
                 source_filename = result.get("cube_filename")
-            entries.append({"wavelength": line["wavelength"], "flux_map": native_maps[i],
+            entries.append({"wavelength": line["wavelength"], "flux_map": original_maps[i],
                             "flux_error_map": err_maps[i] if i < len(err_maps) else None,
                             "header": header, "identity_header": identity_header,
                             "source_filename": source_filename, "molecule": molecule})
@@ -384,9 +384,9 @@ def _line_map_groups(result, molecule):
         err_maps = result.get("line_flux_error_maps") or []
         # No cube owns the common grid, so the cube with the coarsest pixels gives the identity keywords.
         identity_header, identity_filename = None, None
-        if result.get("native_headers") and result.get("native_pix_arcsec"):
-            worst = int(np.argmax(result["native_pix_arcsec"]))
-            identity_header = result["native_headers"][worst]
+        if result.get("original_headers") and result.get("original_pix_arcsec"):
+            worst = int(np.argmax(result["original_pix_arcsec"]))
+            identity_header = result["original_headers"][worst]
             if result.get("cube_filenames"):
                 identity_filename = result["cube_filenames"][worst]
         source_header = dst_wcs.to_header()
@@ -427,19 +427,18 @@ def save_line_maps(result, output_path, molecule=None):
     """
     Save the flux map of every line in a rotational-diagram result.
     This is the Save Maps button of the rotational-diagram window, without the PNG files.
-    The native maps go in "Flux Maps/fits" and the convolved maps in "Convolved Maps/fits".
+    The original maps go in "Flux Maps/fits" and the convolved maps in "Convolved Maps/fits".
     Each file is named <species>_<flux or convolved>_<wavelength>um.fits.
 
     Args:
-        result (dict): Result of compute_native_line_maps (native maps), convolve_line_maps
-            (convolved maps), create_rotational_diagram_map (native maps), or
-            create_rotational_diagram_map_multi (both)
+        result (dict): Result of calculate_maps (original maps), convolve_maps
+            (convolved maps), or create_rotational_diagram_map (both)
         output_path (str): A folder, or a path that ends in .zip to write one zip file.
             The folder is made if it does not exist.
         molecule (str): Species name for the file names and headers. None uses the one in the result, or "H2".
 
     Returns:
-        counts (dict): {"Flux Maps": number of native maps written, "Convolved Maps": number of
+        counts (dict): {"Flux Maps": number of original maps written, "Convolved Maps": number of
             convolved maps written}. A group that the result does not have is not in the dict.
 
     Raises:

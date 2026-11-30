@@ -9,7 +9,7 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 
-from .gaussian_fitter import GaussianFitResult, build_gaussian_fit_curve, gaussian
+from .gaussian_fitter import GaussianFitResult, build_gaussian_fit_curve, gaussian, marker_fields
 from .spectrum_file import _read_lines
 from .unit_converter import _string_to_astropy_unit
 
@@ -480,6 +480,11 @@ def _rebuild_result(row, fit_file, wavelength, spectrum):
         amplitude_error=row["amplitude_error"], sigma_error=row["sigma_error"], area_error=row["area_error"],
         catalog_sigma=row["catalog_sigma"], noise_std=row["noise_std"], area_unit=row["area_unit"] or "",
         success=row["success"], message=row["message"] or "")
+    if row["chunk_model"] is None and fit_file.markers:
+        # A single fit keeps its markers, so a Gaussian map can use them.
+        markers = fit_file.markers
+        numbers.update(marker_fields(markers.get("fit_left"), markers.get("fit_right"), markers.get("peak"),
+                                     markers.get("noise_left"), markers.get("noise_right")))
     if not row["success"]:
         empty = np.array([])
         return GaussianFitResult(x_data=empty, y_data=empty, baseline=empty, y_corrected=empty, y_fit=empty,

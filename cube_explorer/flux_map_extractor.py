@@ -35,7 +35,7 @@ from .gaussian_fitter import (
     GaussianFitResult, gaussian, fitted_baseline_curve, DEFAULT_DETECTION_SIGMA,
 )
 from astropy.stats import gaussian_sigma_to_fwhm, mad_std
-from .utils import resolving_power
+from .utils import default_worker_count, resolving_power
 from .spectrum_file import normalize_wave_unit
 from .unit_converter import (
     integrated_flux_to_cgs, get_wave_unit, _resolve_flux_unit, convert_area_to_cgs, gaussian_area,
@@ -635,10 +635,10 @@ def cont_fit_ransac(x, y, pdeg, return_params=False, exclude_wavelength_ranges=N
 
 # What each issue key means, for the summary that create_flux_map prints.
 ISSUE_DESCRIPTIONS = {
-    'too_few_points': "chunk(s) skipped: not enough finite points to fit",
-    'no_noise_estimate': "chunk(s) without a noise estimate: no degrees of freedom left",
-    'negative_flux': "chunk(s) with a negative target flux",
-    'not_converged': "chunk(s) where curve_fit did not converge (a 3-sigma upper limit was used)",
+    'too_few_points': "line group(s) skipped: not enough finite points to fit",
+    'no_noise_estimate': "line group(s) without a noise estimate: no degrees of freedom left",
+    'negative_flux': "line group(s) with a negative target flux",
+    'not_converged': "line group(s) where the fit did not converge (a 3-sigma upper limit was used)",
     'continuum_nan': "pixel(s) where the continuum fit gave only NaN (the original spectrum was used)",
     'continuum_failed': "pixel(s) where the continuum fit failed (the original spectrum was used)",
 }
@@ -714,10 +714,10 @@ def fit_glines(xwave, yflux, list_wboundaries, det_target_lines, detcontaminatin
         progress_callback (callable): Optional progress_callback(current_chunk, total_chunks),
             called after each chunk finishes (converged or not)
         flux_unit_label (str): Cosmetic unit label, for the debug prints only. Every returned
-            value stays in xwave/yflux's own native units. This function does not convert to CGS
+            value stays in xwave/yflux's own cube units. This function does not convert to CGS
         wave_unit_label (str): Cosmetic wavelength unit label, same debug-print-only role
         header (astropy.io.fits.Header): Optional. Used only for an approximate erg/s/cm**2
-            preview next to the native value in the debug prints. This is not a source of truth
+            preview next to the cube-unit value in the debug prints. This is not a source of truth
         list_wboundaries_extent (array): Same shape as list_wboundaries, but each chunk can be
             wider (see _merged_wave_boundaries). curve_fit and the plots use this array, so a
             capped chunk never cuts off a member line's own window. If None, uses list_wboundaries
@@ -728,7 +728,7 @@ def fit_glines(xwave, yflux, list_wboundaries, det_target_lines, detcontaminatin
 
     Returns:
         result (tuple): (sum_target_area, sum_contaminating_area, mean_cont, df_residual,
-            df_continuum, per_line_fits, per_contam_fits), all in native units. per_line_fits
+            df_continuum, per_line_fits, per_contam_fits), all in cube units. per_line_fits
             and per_contam_fits are lists of per-line dicts (amplitude, center, sigma, area,
             x/y/fit data). A caller that needs per-line detail, for example
             fit_hitran_lines_collective, uses them. A caller that needs only the total, for
@@ -910,7 +910,7 @@ def fit_glines(xwave, yflux, list_wboundaries, det_target_lines, detcontaminatin
         if n_finite <= n_params_needed:
             _report_issue(issue_counts, 'too_few_points',
                           f'Only {n_finite} finite points for {n_params_needed} parameters '
-                          f'in a chunk, so the chunk was skipped.')
+                          f'in a line group, so the group was skipped.')
             for _, coline in filtered_target_lines.iterrows():
                 per_line_fits.append({
                     'wavelength': coline['line'], 'amplitude': 0.0, 'center': coline['line'],
@@ -996,7 +996,7 @@ def fit_glines(xwave, yflux, list_wboundaries, det_target_lines, detcontaminatin
                 noise_std_chunk = float(np.sqrt(np.sum((yflux[idx_xwave] - bfit) ** 2) / dof_chunk))
             else:
                 _report_issue(issue_counts, 'no_noise_estimate',
-                              f'Chunk {ii}: dof={dof_chunk} <= 0, so the noise cannot be estimated from the residuals.')
+                              f'Line group {ii}: dof={dof_chunk} <= 0, so the noise cannot be estimated from the residuals.')
                 noise_std_chunk = None
 
             # Owned params only. This code still fits borrowed lines and subtracts them from
@@ -1062,7 +1062,7 @@ def fit_glines(xwave, yflux, list_wboundaries, det_target_lines, detcontaminatin
                     'catalog_sigma': line_sigmas[i], 'noise_std': None,
                     'x_data': xwave[idx_xwave], 'y_data': yflux[idx_xwave],
                     'y_fit': np.zeros(np.count_nonzero(idx_xwave)),
-                    'success': False, 'message': f"Chunk fit failed: {e}",
+                    'success': False, 'message': f"Line group fit failed: {e}",
                 })
             for j, (_, contam_line) in enumerate(filtered_contaminatinglines.iterrows()):
                 per_contam_fits.append({
@@ -1071,7 +1071,7 @@ def fit_glines(xwave, yflux, list_wboundaries, det_target_lines, detcontaminatin
                     'catalog_sigma': line_sigmas[n_target + j], 'noise_std': None,
                     'x_data': xwave[idx_xwave], 'y_data': yflux[idx_xwave],
                     'y_fit': np.zeros(np.count_nonzero(idx_xwave)),
-                    'success': False, 'message': f"Chunk fit failed: {e}",
+                    'success': False, 'message': f"Line group fit failed: {e}",
                 })
 
         sum_target_area = sum_target_area + current_sum_target
@@ -1623,7 +1623,7 @@ def extract_flux_from_spectrum(spectrum_wave, spectrum_flux, target_catalog, con
     Returns:
         result (dict): 'flux', 'contam_flux', 'mean_continuum', 'detected_lines', 'residuals',
             'continuum_curve', 'flux_unit' ('erg/s/cm2' if the CGS conversion succeeded,
-            otherwise the cube's native flux unit)
+            otherwise the cube's cube flux unit)
 
     Raises:
         ValueError: if a line is detected but header is None
@@ -1652,7 +1652,7 @@ def extract_flux_from_spectrum(spectrum_wave, spectrum_flux, target_catalog, con
 
     def _to_cgs(value, line_center):
         """
-        Convert a native-unit flux value to erg/s/cm**2 at a given line center, or None
+        Convert a cube-unit flux value to erg/s/cm**2 at a given line center, or None
         if the conversion isn't reachable (no header, or a unit that doesn't convert).
 
         Args:
@@ -1863,7 +1863,7 @@ def extract_flux_from_spectrum(spectrum_wave, spectrum_flux, target_catalog, con
 
 # ================== Full Cube Processing ==================
 
-def create_flux_map(cube_data, target_catalog, contam_catalog, n_jobs=8, progress_callback=None, cancel_flag=None,
+def create_flux_map(cube_data, target_catalog, contam_catalog, n_jobs=None, progress_callback=None, cancel_flag=None,
                        wave_min=None, wave_max=None, excluded_wavelengths=None,
                        continuum_params=None):
     """
@@ -1874,7 +1874,8 @@ def create_flux_map(cube_data, target_catalog, contam_catalog, n_jobs=8, progres
         cube_data (CubeData): Loaded cube; needs cube, wavelength, get_pixel_spectrum(x, y)
         target_catalog (pd.DataFrame): Target line catalog, any species (columns: line_wave_um, species, ...)
         contam_catalog (pd.DataFrame): Contaminating lines catalog (column: line_wave_um)
-        n_jobs (int): Number of parallel worker threads for processing rows
+        n_jobs (int): Number of parallel worker threads for processing rows. None uses the CPU cores,
+            at most 4: more threads were slower in a measurement of this work
         progress_callback (callable): Optional progress_callback(current, total)
         cancel_flag (object): Optional object with a `.cancelled` attribute, checked per pixel
         wave_min (float): Minimum wavelength to fit. Defaults to min of target_catalog
@@ -1885,7 +1886,7 @@ def create_flux_map(cube_data, target_catalog, contam_catalog, n_jobs=8, progres
 
     Returns:
         result (dict): 'flux_map', 'contam_flux_map' (2D arrays, erg/s/cm2 if cube_data.header
-            supports the conversion, else native units; NaN where no line was detected),
+            supports the conversion, else cube units; NaN where no line was detected),
             'detection_map'/'contam_detection_map'
             (2D line-count arrays), 'wavelength', 'header', 'wave_range' (actually used),
             'flux_unit' ('erg/s/cm2' if the conversion succeeded)
@@ -2040,6 +2041,8 @@ def create_flux_map(cube_data, target_catalog, contam_catalog, n_jobs=8, progres
         return y_idx, row_fluxes, row_contam_fluxes, row_detections, row_contam_detections, row_wavelengths
     
     # Process rows in parallel
+    if n_jobs is None:
+        n_jobs = default_worker_count(4)
     try:
         with ThreadPoolExecutor(max_workers=n_jobs) as executor:
             futures = [executor.submit(process_row, y) for y in range(n_y)]

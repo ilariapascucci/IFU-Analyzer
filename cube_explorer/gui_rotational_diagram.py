@@ -23,8 +23,7 @@ from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT as Navigatio
 from matplotlib.figure import Figure
 
 from .file_dialogs import open_file_name, open_file_names, save_file_name
-from .convolution_plan_dialog import confirm_convolution_plan
-from .gui_mixins import make_selectable, make_legend_checkbox, make_vertical_separator
+from .gui_mixins import make_selectable, make_legend_checkbox, make_vertical_separator, confirm_convolution_preview
 from astropy.stats import gaussian_sigma_to_fwhm
 from .unit_converter import CGS_FLUX_NAME, cgs_flux_label
 from .gui_sizing import fit_to_screen
@@ -36,24 +35,22 @@ from . import region_io
 from .region_selector import mask_from_saved_region
 from .rotational_diagram_h2_fitter import (
     rotational_diagram as rotational_diagram_h2,
-    get_gu, compute_line_fluxes_collective, model_1T, model_2T,
+    get_gu, compute_line_fluxes_collective,
 )
 from .rotational_diagram_general_fitter import rotational_diagram as rotational_diagram_general
 from .flux_map_extractor import DISPLAY_CROP_SIGMA_MULTIPLIER, gaussian
 from .gaussian_fitter import save_spectrum_and_fit, DEFAULT_DETECTION_SIGMA
 from .rotational_diagram_map import (
-    _line_keys, build_imported_map_payload, merge_native_results,
+    _line_keys, build_imported_map_payload, add_imported_maps, _peek_header, _has_real_error,
 )
-from .import_map_dialog import _peek_header, _has_real_error
 from .rotational_diagram_map_dialogs import (
     RotDiagMapResultsDialog, LineFluxMapDialog,
-    CalculateNativeMapsWorker, CombineMapsWorker, SelectCubeRegionDialog,
+    CalculateMapsWorker, CombineMapsWorker, SelectCubeRegionDialog,
     attach_rot_diagram_hover, save_fit_csv, input_lines, column_unit,
 )
 from .fits_export import build_line_map_header, write_fits_product
-from .scale_dialog import ScaleSettings, build_norm
-from .visualization import draw_map
-from .convolve_reproject import convolve_reproject_maps, convolution_plan
+from .visualization import draw_line_flux_map, draw_rot_diagram
+from .convolve_reproject import convolve_reproject_maps, convolution_preview
 from .utils import make_2d_wcs
 from .icon_loader import set_button_icon
 
@@ -893,7 +890,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
 
         self.calculate_maps_btn = QPushButton("Calculate Maps")
         self.calculate_maps_btn.setToolTip(
-            "Fit each checked line's own flux map (native resolution per cube) without "
+            "Fit each checked line's own flux map (original resolution per cube) without "
             "combining them into a temperature fit yet. Populates the Map column so you "
             "can inspect each line before running the full map. Caches its result so a "
             "later Run Map reuses it instead of recomputing. Asks for the detection "
@@ -1185,7 +1182,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
 
     def _drop_loaded_cubes(self):
         """Remove the loaded cubes, the region, and everything calculated from the cubes.
-        This covers the calculated fluxes, the Fit links, and the cached native and
+        This covers the calculated fluxes, the Fit links, and the cached original and
         convolved maps. The line list and manually entered fluxes stay.
 
         Args:
@@ -1199,7 +1196,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         self.clear_fits_btn.setEnabled(False)
 
         self.clear_rot_map_region()
-        self._rot_map_native_cache = None
+        self._rot_map_original_cache = None
         for row in list(self._line_map_plot_data):
             del self._line_map_plot_data[row]
             stale_item = self.lines_table.item(row, 15)
@@ -2981,7 +2978,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         dlg.exec_()
 
     def show_line_map(self, row):
-        """Open the per-pixel native-resolution flux map for one line,
+        """Open the per-pixel original-resolution flux map for one line,
         populated by Calculate Maps or Run Map. The Run Map analogue of
         show_line_fit: a 2D image instead of a single spectrum, since Run
         Map fits every pixel rather than one summed region.
@@ -3123,7 +3120,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
 
     def _clear_all_convolved_maps(self):
         """Clear every Convolved Map cell and its cache: a fresh Calculate
-        Maps run replaces the native maps Convolve Maps was built from, so
+        Maps run replaces the original maps Convolve Maps was built from, so
         the old convolved result would otherwise look current when it isn't.
 
         Args:
@@ -3142,8 +3139,8 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
 
     def _populate_map_column(self, result, prune=True):
         """Turn each mapped line's "Map" cell into a "View" link, using the
-        native (pre-convolution) map when available -- Calculate Maps'
-        native_result, or a full Run Map result, both carry it; a plain
+        original (pre-convolution) map when available -- Calculate Maps'
+        original_result, or a full Run Map result, both carry it; a plain
         single-cube result only has line_flux_maps, since there is only one
         resolution to begin with. Any row left over from an earlier call
         (e.g. a line that was checked for a previous Calculate Maps run but
@@ -3151,8 +3148,8 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         looks current. Lines dropped by dedup are left as "—" too.
 
         Args:
-            result (dict): Output of compute_native_line_maps,
-                create_rotational_diagram_map, or create_rotational_diagram_map_multi.
+            result (dict): Output of calculate_maps,
+                or create_rotational_diagram_map.
             prune (bool): True resets the rows that are not in result. False
                 keeps them, for a run that only used some of the lines.
 
@@ -3160,12 +3157,12 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             None
         """
         kept_lines = result.get("kept_lines") or []
-        flux_maps = result.get("native_flux_maps") or result.get("line_flux_maps") or []
+        flux_maps = result.get("original_flux_maps") or result.get("line_flux_maps") or []
         if not kept_lines or not flux_maps:
             return
-        native_wcs = result.get("native_wcs")  # multi-cube: one per kept_lines entry
-        native_headers = result.get("native_headers")  # multi-cube: real cube header per entry
-        err_maps = result.get("native_flux_error_maps") or result.get("line_flux_error_maps") or []
+        original_wcs = result.get("original_wcs")  # multi-cube: one per kept_lines entry
+        original_headers = result.get("original_headers")  # multi-cube: real cube header per entry
+        err_maps = result.get("original_flux_error_maps") or result.get("line_flux_error_maps") or []
         cube_filenames = result.get("cube_filenames")
 
         kept_rows = {self._row_for_wavelength(l.get("wavelength")) for l in kept_lines}
@@ -3181,9 +3178,9 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             row = self._row_for_wavelength(wl)
             if row is None:
                 continue
-            if native_wcs is not None:
-                header = native_wcs[i].to_header() if native_wcs[i] is not None else None
-                identity_header = native_headers[i] if native_headers else None
+            if original_wcs is not None:
+                header = original_wcs[i].to_header() if original_wcs[i] is not None else None
+                identity_header = original_headers[i] if original_headers else None
                 source_filename = cube_filenames[i] if cube_filenames else None
             else:
                 header = result.get("header")  # single-cube's own header, already real
@@ -3214,7 +3211,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
 
         Args:
             result (dict): Output of convolve_reproject_maps or
-                create_rotational_diagram_map_multi.
+                create_rotational_diagram_map.
             prune (bool): True resets the rows that are not in result. False
                 keeps them, for a run that only used some of the lines.
 
@@ -3232,12 +3229,12 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         # No single cube owns the common grid -- use the coarsest-scale
         # cube's real header for INSTRUME/TARGNAME/etc, informational only.
         identity_header, identity_filename = None, None
-        native_headers = result.get("native_headers")
-        native_scales = result.get("native_pix_arcsec")
+        original_headers = result.get("original_headers")
+        original_scales = result.get("original_pix_arcsec")
         cube_filenames = result.get("cube_filenames")
-        if native_headers and native_scales:
-            worst_i = int(np.argmax(native_scales))
-            identity_header = native_headers[worst_i]
+        if original_headers and original_scales:
+            worst_i = int(np.argmax(original_scales))
+            identity_header = original_headers[worst_i]
             identity_filename = cube_filenames[worst_i] if cube_filenames else None
 
         kept_rows = {self._row_for_wavelength(l.get("wavelength")) for l in kept_lines}
@@ -3360,12 +3357,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             data (bytes): The PNG file's raw bytes.
         """
         fig = Figure(figsize=(7, 5.5))
-        ax = fig.add_subplot(111)
-        norm, shown = build_norm(np.asarray(entry["flux_map"], dtype=float),
-                                 entry.get("scale_settings") or ScaleSettings())
-        draw_map(fig, ax, shown, norm, entry.get("cmap") or "inferno",
-                 f"Flux @ {entry['wavelength']:.6f} um", f"Flux ({cgs_flux_label()})")
-        fig.tight_layout()
+        draw_line_flux_map(fig, entry["flux_map"], entry["wavelength"], entry.get("cmap"), entry.get("scale_settings"))
         buf = io.BytesIO()
         fig.savefig(buf, format="png", dpi=150)
         return buf.getvalue()
@@ -3748,7 +3740,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             None
         """
         checked_count, fit_data_ready = self._checked_lines_ready_for_fit()
-        native_ready = getattr(self, "_rot_map_native_cache", None) is not None
+        original_ready = getattr(self, "_rot_map_original_cache", None) is not None
         convolved_cache = getattr(self, "_rot_map_convolved_cache", None)
         convolved_ready = convolved_cache is not None
         convolved_covers = convolved_ready and self._rot_map_subset_convolved_result(
@@ -3797,13 +3789,13 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
                 self.calculate_maps_btn, "" if checked_count >= 1 else "Select at least 1 line.")
         # Needs 2+ lines (cube-fit or imported) -- with only one, there is
         # only one resolution and nothing to convolve.
-        self.convolve_maps_btn.setEnabled(checked_count >= 2 and native_ready and not region_active)
+        self.convolve_maps_btn.setEnabled(checked_count >= 2 and original_ready and not region_active)
         if region_active:
             self._set_gated_tooltip(self.convolve_maps_btn, region_reason)
         elif checked_count < 2:
             self._set_gated_tooltip(
                 self.convolve_maps_btn, "Select at least 2 lines -- nothing to convolve with only one.")
-        elif not native_ready:
+        elif not original_ready:
             self._set_gated_tooltip(self.convolve_maps_btn, "Run Calculate Maps first.")
         else:
             self._set_gated_tooltip(self.convolve_maps_btn, "")
@@ -3812,7 +3804,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         self.select_map_region_btn.setEnabled(can_select_region)
         self._set_gated_tooltip(
             self.select_map_region_btn,
-            "" if can_select_region else "Run Calculate Maps on at least one cube-fit line first.")
+            "" if can_select_region else "Run Calculate Maps on at least one line fitted from a cube first.")
         self._sync_map_links()
 
     def _sync_map_links(self):
@@ -4234,7 +4226,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
     def _run_map_fast_combine(self, cubes_and_lines, convolved_result, fit_kwargs,
                               imported_lines=None):
         """Run Map's fast path: recombine an already-convolved result into a
-        temperature map, skipping native extraction and convolution entirely
+        temperature map, skipping original-grid extraction and convolution entirely
         -- just the cheap final per-pixel combination.
 
         Args:
@@ -4262,12 +4254,10 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         self.run_map_btn.setEnabled(False)
 
         self._rot_map_multi_mode = True
-        self._rot_map_cube_arg = None
-        self._rot_map_line_table = None
         self._rot_map_fit_kwargs = fit_kwargs
 
         # Reuses _on_rot_map_complete/_on_rot_map_error as-is -- they only
-        # care that the result dict matches create_rotational_diagram_map_multi's
+        # care that the result dict matches create_rotational_diagram_map's
         # shape, not how it was computed.
         self.rot_map_worker = CombineMapsWorker(convolved_result, cubes_and_lines,
                                                 region_masks=None,  # Run Map always uses the whole cube.
@@ -4345,7 +4335,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         if not entries:
             QMessageBox.warning(
                 self, "Draw Region",
-                "Run Calculate Maps on at least one cube-fit line first -- the region "
+                "Run Calculate Maps on at least one line fitted from a cube first -- the region "
                 "is drawn on its flux map. Imported maps carry no fit, so they can't be used.")
             return
 
@@ -4381,13 +4371,13 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
                 Calculate Maps has not run or has no cube-fit line. n_sigma
                 is the detection threshold that run used, or None.
         """
-        native_cache = getattr(self, "_rot_map_native_cache", None)
-        if native_cache is None:
+        original_cache = getattr(self, "_rot_map_original_cache", None)
+        if original_cache is None:
             return [], None
-        result = native_cache["result"]
+        result = original_cache["result"]
         entries = []
         for i, line in enumerate(result["kept_lines"]):
-            if result["native_status_maps"][i] is None:
+            if result["original_status_maps"][i] is None:
                 continue
             fname = result["cube_filenames"][i]
             wavelength = line["wavelength"]
@@ -4395,13 +4385,13 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
                 "label": f"{wavelength:.4f} um",
                 "file": os.path.basename(fname) if fname else "cube",
                 "wavelength": wavelength,
-                "header": result["native_headers"][i],
-                "fit_flux": result["native_fit_flux_maps"][i],
-                "status": result["native_status_maps"][i],
-                "ceiling": result["native_ul_ceiling_maps"][i],
+                "header": result["original_headers"][i],
+                "fit_flux": result["original_fit_flux_maps"][i],
+                "status": result["original_status_maps"][i],
+                "ceiling": result["original_ul_ceiling_maps"][i],
             })
         entries.sort(key=lambda e: e["wavelength"])
-        return entries, native_cache["key"][2]
+        return entries, original_cache["key"][2]
 
     def import_rot_map_region(self):
         """Import a region saved elsewhere (Save Region, main window or 2D
@@ -4511,7 +4501,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         return mask_from_saved_region(saved, wcs2d, (ny, nx))
 
     def calculate_rotational_maps(self):
-        """Compute each checked line's own flux map at native resolution
+        """Compute each checked line's own flux map at original resolution
         (always per-line, not per-cube -- lines sharing one cube can still
         need different PSF correction), caching it for Convolve Maps/Run Map.
 
@@ -4568,9 +4558,9 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         # A pure-import checked set has nothing to fit -- merging is
         # synchronous, so finish right here instead of starting a worker.
         if not cube_rows:
-            merged = merge_native_results(None, imported_rows)
+            merged = add_imported_maps(None, imported_rows)
             geometry_key = self._rot_map_geometry_key([], n_sigma, imported_lines=imported_rows)
-            self._rot_map_native_cache = {"key": geometry_key, "result": merged,
+            self._rot_map_original_cache = {"key": geometry_key, "result": merged,
                                           "contam_lines": self.contam_lines}
             self._clear_all_convolved_maps()
             self._populate_map_column(merged)
@@ -4595,7 +4585,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             "(Draw Region still shows its fitted value, marked).\n\n"
         )
         if imported_rows:
-            threshold_note += "(Applies to the cube-fit lines only -- imported maps are used as-is.)\n\n"
+            threshold_note += "(Applies to the lines fitted from a cube only -- loaded maps are used as they are.)\n\n"
         if cached_part is not None:
             threshold_note += (
                 f"{len(cubes_and_lines) - len(to_fit)} line(s) already have maps and are kept. "
@@ -4621,7 +4611,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         self.calculate_maps_btn.setEnabled(False)
         self.convolve_maps_btn.setEnabled(False)
 
-        self.rot_map_worker = CalculateNativeMapsWorker(
+        self.rot_map_worker = CalculateMapsWorker(
             to_fit, contam_lines=self.contam_lines, n_sigma=n_sigma)
         self.rot_map_worker.progress.connect(self._on_rot_map_progress)
         self.rot_map_worker.finished.connect(self._on_calculate_maps_multi_complete)
@@ -4630,10 +4620,10 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
 
     def _on_calculate_maps_multi_complete(self, result):
         """Join the new maps with the kept maps, merge in any imported rows, cache
-        the combined native-resolution result, and populate the Map column.
+        the combined original-resolution result, and populate the Map column.
 
         Args:
-            result (dict): Computed compute_native_line_maps result, or None if
+            result (dict): Computed calculate_maps result, or None if
                 every checked line already had a map.
 
         Returns:
@@ -4647,14 +4637,14 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         cached_part = getattr(self, "_calc_maps_cached_part", None)
         nothing_changed = result is None and not imported_rows
         if cached_part is not None:
-            result = self._rot_map_join_native_results(cached_part, result)
-        merged = merge_native_results(result, imported_rows) if (imported_rows or cached_part is not None) else result
+            result = self._rot_map_join_original_results(cached_part, result)
+        merged = add_imported_maps(result, imported_rows) if (imported_rows or cached_part is not None) else result
         geometry_key = self._rot_map_geometry_key(
             self._calc_maps_cubes_and_lines, self._calc_maps_n_sigma, imported_lines=imported_rows)
-        self._rot_map_native_cache = {"key": geometry_key, "result": merged,
+        self._rot_map_original_cache = {"key": geometry_key, "result": merged,
                                       "contam_lines": self.contam_lines}
         if nothing_changed:
-            # No map changed, so the convolved maps still match the native maps.
+            # No map changed, so the convolved maps still match the original maps.
             self.on_line_selected()
         else:
             self._clear_all_convolved_maps()
@@ -4667,7 +4657,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             return
         QMessageBox.information(
             self, "Calculate Maps",
-            "Native-resolution flux maps calculated. View them in the Map column, "
+            "Original-resolution flux maps calculated. View them in the Map column, "
             "or click Convolve Maps to put them on a common grid.")
 
     def _on_calculate_maps_error(self, message):
@@ -4689,7 +4679,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             QMessageBox.critical(self, "Calculate Maps Error", f"Error during Calculate Maps:\n{message}")
 
     def convolve_rotational_maps(self):
-        """Convolve/reproject every checked line's native map (cube-fit or
+        """Convolve/reproject every checked line's original map (cube-fit or
         imported) onto a common grid. A cube-backed line needs a matching
         Calculate Maps cache; an imported line needs none, its map is final.
 
@@ -4719,7 +4709,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         if len(cube_rows) + len(imported_rows) < 2:
             QMessageBox.warning(
                 self, "Convolve Maps",
-                "Convolve Maps needs 2+ lines (cube-fit or imported) -- "
+                "Convolve Maps needs 2+ lines (from a cube or a loaded map) -- "
                 "with only one, there is only one resolution and nothing "
                 "to convolve.")
             return
@@ -4731,15 +4721,15 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
                 QMessageBox.warning(self, "Cubes", match_err)
                 return
 
-        native_cache = getattr(self, "_rot_map_native_cache", None)
+        original_cache = getattr(self, "_rot_map_original_cache", None)
         if cubes_and_lines:
-            if native_cache is None:
+            if original_cache is None:
                 QMessageBox.warning(
                     self, "Convolve Maps",
                     "No Calculate Maps result found -- run Calculate Maps first.")
                 return
-            n_sigma = native_cache["key"][2]
-            subset, missing = self._rot_map_subset_native_result(native_cache["result"], cubes_and_lines)
+            n_sigma = original_cache["key"][2]
+            subset, missing = self._rot_map_subset_original_result(original_cache["result"], cubes_and_lines)
             if subset is None:
                 wavelengths = "\n".join(f"  {wl:.4f} um" for wl in missing)
                 QMessageBox.warning(
@@ -4751,19 +4741,19 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             subset = None
             # No cube-backed lines, so there's nothing to look up a cached
             # threshold from unless an earlier Calculate Maps run left one.
-            n_sigma = native_cache["key"][2] if native_cache is not None else self._rot_map_gather_n_sigma()
+            n_sigma = original_cache["key"][2] if original_cache is not None else self._rot_map_gather_n_sigma()
             if n_sigma is None:
                 return
 
-        merged = merge_native_results(subset, imported_rows)
+        merged = add_imported_maps(subset, imported_rows)
 
         try:
-            plan = convolution_plan(merged)
+            preview = convolution_preview(merged)
         except Exception as exc:
-            QMessageBox.critical(self, "Plan Failed", str(exc))
+            QMessageBox.critical(self, "Preview Failed", str(exc))
             return
-        if not self._show_convolution_plan_confirm(
-                plan, window_title="Convolve Maps -- convolution plan",
+        if not self._show_convolution_preview_confirm(
+                preview, window_title="Convolve Maps -- convolution preview",
                 question="Convolve/reproject every line onto this common grid?",
                 accept_label="Convolve Maps"):
             return
@@ -4787,7 +4777,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             "column, or click Run Map to fit the temperature.")
 
     def _rot_map_match_lines_to_cubes(self, cubes, line_table):
-        """Match each checked line to the loaded cube whose native wavelength
+        """Match each checked line to the loaded cube whose own wavelength
         range covers it (closest to that cube's centre wavelength if more
         than one covers it).
 
@@ -4883,7 +4873,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             n_sigma (float): Threshold to use as-is, skipping the prompt --
                 Run Map passes its already-cached convolved result's own
                 threshold here, since asking again could silently pick a
-                different one and trigger a full native refit. None prompts
+                different one and trigger a full original-grid refit. None prompts
                 as usual (Calculate Maps, which sets that threshold first).
 
         Returns:
@@ -4925,7 +4915,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         )
 
     def _rot_map_geometry_key(self, cubes_and_lines, n_sigma, dedup_tol_um=1e-5, imported_lines=None):
-        """Cache key for compute_native_line_maps/convolve_reproject_maps output
+        """Cache key for calculate_maps/convolve_reproject_maps output
         -- only what determines the maps themselves (cube/imported-file paired
         with wavelength, detection threshold), not fit settings they never see.
 
@@ -4943,29 +4933,29 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
                   for l in (imported_lines or [])]
         return (tuple(sorted(pairs)), dedup_tol_um, n_sigma)
 
-    def _rot_map_subset_native_result(self, native_result, cubes_and_lines, dedup_tol_um=1e-5):
+    def _rot_map_subset_original_result(self, original_result, cubes_and_lines, dedup_tol_um=1e-5):
         """Pick out just the requested (cube, line) pairs from an already-
-        cached compute_native_line_maps result, so deselecting some checked
-        lines lets Convolve Maps reuse the native maps already computed for
+        cached calculate_maps result, so deselecting some checked
+        lines lets Convolve Maps reuse the original maps already computed for
         the rest instead of forcing Calculate Maps to rerun for them --
-        native maps only change with the cubes/lines/detection threshold,
+        original maps only change with the cubes/lines/detection threshold,
         not with which subset happens to be checked right now.
 
         Args:
-            native_result (dict): A cached compute_native_line_maps output.
+            original_result (dict): A cached calculate_maps output.
             cubes_and_lines (list): (CubeData, line_dict) pairs currently checked.
             dedup_tol_um (float): Matching tolerance in microns.
 
         Returns:
-            result (tuple): (subset, missing) -- subset is native_result
+            result (tuple): (subset, missing) -- subset is original_result
                 filtered/reordered to cubes_and_lines (same shape
-                compute_native_line_maps returns), or None if any requested
+                calculate_maps returns), or None if any requested
                 line isn't in the cache; missing lists the wavelengths (um)
                 not found, empty on success.
         """
         cached = list(zip(
-            native_result["cube_filenames"],
-            [l["wavelength"] for l in native_result["kept_lines"]],
+            original_result["cube_filenames"],
+            [l["wavelength"] for l in original_result["kept_lines"]],
         ))
         indices, missing = [], []
         for cube, line in cubes_and_lines:
@@ -4979,13 +4969,13 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         if missing:
             return None, missing
         subset = {
-            key: [native_result[key][i] for i in indices]
-            for key in ("kept_lines", "native_flux_maps", "native_flux_error_maps",
-                       "native_wcs", "native_shapes", "native_pix_arcsec", "cube_filenames",
-                       "native_instrument", "native_headers", "native_fit_flux_maps",
-                       "native_status_maps", "native_ul_ceiling_maps")
+            key: [original_result[key][i] for i in indices]
+            for key in ("kept_lines", "original_flux_maps", "original_flux_error_maps",
+                       "original_wcs", "original_shapes", "original_pix_arcsec", "cube_filenames",
+                       "original_instrument", "original_headers", "original_fit_flux_maps",
+                       "original_status_maps", "original_ul_ceiling_maps")
         }
-        subset["dropped_lines"] = native_result["dropped_lines"]
+        subset["dropped_lines"] = original_result["dropped_lines"]
         return subset, []
 
     def _rot_map_split_cached_pairs(self, cubes_and_lines, n_sigma, tol_um=1e-9):
@@ -5002,10 +4992,10 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
 
         Returns:
             result (tuple): (cached_part, to_fit). cached_part has the cached maps of
-                the pairs found, in the shape compute_native_line_maps returns, or None
+                the pairs found, in the shape calculate_maps returns, or None
                 if no pair was found. to_fit lists the pairs that need a fit.
         """
-        cache = getattr(self, "_rot_map_native_cache", None)
+        cache = getattr(self, "_rot_map_original_cache", None)
         if (cache is None or cache["key"][2] != n_sigma
                 or cache.get("contam_lines") is not self.contam_lines):
             return None, list(cubes_and_lines)
@@ -5021,21 +5011,21 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
                 to_fit.append((cube, line))
         if not found:
             return None, to_fit
-        cached_part, _ = self._rot_map_subset_native_result(result, found, dedup_tol_um=tol_um)
+        cached_part, _ = self._rot_map_subset_original_result(result, found, dedup_tol_um=tol_um)
         return cached_part, to_fit
 
     @staticmethod
-    def _rot_map_join_native_results(cached_part, new_result):
-        """Join cached native maps with the maps of a new fit into one result. The
-        order is not sorted here, because merge_native_results sorts it afterwards.
+    def _rot_map_join_original_results(cached_part, new_result):
+        """Join cached original maps with the maps of a new fit into one result. The
+        order is not sorted here, because add_imported_maps sorts it afterwards.
 
         Args:
             cached_part (dict): Cached maps, from _rot_map_split_cached_pairs.
-            new_result (dict): Output of compute_native_line_maps, or None if
+            new_result (dict): Output of calculate_maps, or None if
                 every checked line was already cached.
 
         Returns:
-            joined (dict): Same shape as compute_native_line_maps returns.
+            joined (dict): Same shape as calculate_maps returns.
         """
         if new_result is None:
             new_result = {key: [] for key in cached_part}
@@ -5067,7 +5057,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
 
     def _rot_map_subset_convolved_result(self, convolved_result, wavelengths, tol_um=1e-5):
         """Pick the given lines out of an already-convolved result. A convolved
-        map depends only on its own native map and the reference line, so a
+        map depends only on its own original map and the reference line, so a
         subset that keeps the reference line needs no new convolution.
 
         Args:
@@ -5095,22 +5085,22 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         order = sorted(indices)
         subset = dict(convolved_result)
         for key in ("kept_lines", "line_flux_maps", "line_flux_error_maps",
-                    "native_flux_maps", "native_flux_error_maps", "native_wcs",
-                    "native_shapes", "native_pix_arcsec", "cube_filenames"):
+                    "original_flux_maps", "original_flux_error_maps", "original_wcs",
+                    "original_shapes", "original_pix_arcsec", "cube_filenames"):
             subset[key] = [convolved_result[key][i] for i in order]
         return subset
 
-    def _show_convolution_plan_confirm(self, plan, window_title="Run Map -- convolution plan",
+    def _show_convolution_preview_confirm(self, preview, window_title="Run Map -- convolution preview",
                                        question="Run the fit at every pixel of the common grid?",
                                        accept_label="Run Map",
                                        grid_note="(reference line -- longest wavelength)"):
-        """Show the convolve/reproject plan as a sortable table and let the
+        """Show the convolve/reproject preview as a sortable table and let the
         user confirm or cancel before it runs. Shared by Run Map and Convolve
-        Maps (wording differs, the plan table doesn't); sorts via its own
+        Maps (wording differs, the preview table doesn't); sorts via its own
         plain closures so it can't collide with lines_table's sort state.
 
         Args:
-            plan (dict): Convolution/reprojection plan from convolution_plan().
+            preview (dict): Convolution/reprojection preview from convolution_preview().
             window_title (str): Dialog title.
             question (str): Final line asking the user to confirm.
             accept_label (str): Text on the accept button.
@@ -5120,10 +5110,10 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         Returns:
             proceed (bool): True if the user chose to proceed.
         """
-        ny, nx = plan["dst_shape"]
-        worst = plan["worst_pix_arcsec"]
-        return confirm_convolution_plan(
-            self, plan["per_cube"], f"Common grid: {ny} x {nx} px @ {worst:.4f}\"/px {grid_note}",
+        ny, nx = preview["dst_shape"]
+        worst = preview["worst_pix_arcsec"]
+        return confirm_convolution_preview(
+            self, preview["per_cube"], f"Common grid: {ny} x {nx} px @ {worst:.4f}\"/px {grid_note}",
             "Every pixel outside a cube's own reprojected footprint is NaN "
             f"for that line.\n\n{question}", window_title, accept_label)
 
@@ -5154,10 +5144,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         Returns:
             None
         """
-        RotDiagMapResultsDialog(
-            result, self._rot_map_cube_arg, self._rot_map_line_table,
-            self._rot_map_fit_kwargs, parent=self,
-        ).exec_()
+        RotDiagMapResultsDialog(result, self._rot_map_fit_kwargs, parent=self).exec_()
 
     def _on_rot_map_complete(self, result):
         """Close progress, re-enable the buttons, and show the result.
@@ -5311,69 +5298,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         if "_plot_data" in results:
             plot_data = results["_plot_data"]
             fig = Figure(figsize=(6, 5), dpi=100)
-            ax = fig.add_subplot(111)
-
-            E_arr     = plot_data["E_arr"]
-            y_arr     = plot_data["y_arr"]
-            y_err     = plot_data["y_err"]
-            is_ul     = plot_data.get("is_ul_mask", np.zeros(len(E_arr), dtype=bool))
-            popt1     = plot_data["popt1"]
-            popt2     = plot_data["popt2"]
-
-            # Convert ln -> log10
-            y_arr_log10 = y_arr / np.log(10)
-            # y_err is fractional (dNu/Nu), convert to log10 scale
-            y_err_log10 = y_err / np.log(10)
-
-            det = ~is_ul
-
-            # Detections -- black circles with error bars
-            if np.any(det):
-                ax.errorbar(E_arr[det], y_arr_log10[det], yerr=y_err_log10[det],
-                            fmt='o', color='black', markersize=6, capsize=4, zorder=3,
-                            label='Detection')
-
-            # Upper limits -- red downward arrows, no error bar
-            if np.any(is_ul):
-                ax.errorbar(E_arr[is_ul], y_arr_log10[is_ul], yerr=0.15,
-                            fmt='v', color='red', markersize=8,
-                            uplims=True, zorder=3, label='Upper limit')
-
-            # Generate fit lines
-            E_fit = np.linspace(np.min(E_arr), np.max(E_arr), 200)
-            ax.set_xlim(np.min(E_arr) - 500, np.max(E_arr) + 500)
-
-            is_2T = popt2 is not None
-
-            # Show 1T line only if NOT doing 2T fit
-            if popt1 is not None and not is_2T:
-                y1T = model_1T(E_fit, *popt1)
-                ax.plot(E_fit, y1T / np.log(10), '--', linewidth=2, label='1T')
-
-            # 2T: show two component lines AND combined curve
-            if popt2 is not None:
-                a1_2, T1_2, a2_2, T2_2 = popt2
-
-                y_comp1 = a1_2 - E_fit / T1_2
-                ax.plot(E_fit, y_comp1 / np.log(10), ':', linewidth=2.5,
-                        color='blue', label=f'T1: {T1_2:.0f} K')
-
-                y_comp2 = a2_2 - E_fit / T2_2
-                ax.plot(E_fit, y_comp2 / np.log(10), ':', linewidth=2.5,
-                        color='orange', label=f'T2: {T2_2:.0f} K')
-
-                y2T = model_2T(E_fit, *popt2)
-                ax.plot(E_fit, y2T / np.log(10), '-', linewidth=3,
-                        color='red', label='2-component model')
-
-            ax.tick_params(axis='both', which='major', labelsize=11)
-            ax.tick_params(axis='both', which='minor', labelsize=10)
-            ax.set_xlabel('E_u (K)', fontsize=12, fontweight='bold')
-            ax.set_ylabel('log(N_u / g_u)', fontsize=12, fontweight='bold')
-            ax.grid(True, alpha=0.3, linestyle='--')
-            ax.legend(fontsize=10, loc='upper right')
-            # The margins follow the tick labels and the window size, so no label is cut off.
-            fig.set_layout_engine("tight")
+            ax = draw_rot_diagram(fig, plot_data)
 
             plot_widget = QWidget()
             plot_layout = QVBoxLayout(plot_widget)

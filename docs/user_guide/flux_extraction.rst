@@ -364,15 +364,24 @@ pixel, with the default parameters unless you pass your own via ``continuum_para
 
 **Expected Catalog Format**
 
-The target catalog file should be in ECSV (Enhanced Character Separated Values) format with columns:
+The target lines can be a CSV file or an ECSV file. The file name decides: a name that ends with
+``.csv`` is read as a CSV file, and any other name is read as an ECSV file.
+
+A CSV file is a custom line list, the same file that **Import from CSV** reads in the GUI. It needs
+the columns ``species`` and ``wavelength`` (in micrometers). A file that lacks one of them stops
+the function with a message that names the missing column.
+
+An ECSV file (Enhanced Character Separated Values) has these columns:
 
 - ``line_wave_um``: Wavelength in micrometers
 - ``species``: Molecule name (e.g., "CO", "H2")
 - ``transition``: Transition description (e.g., "v=1->0, J=4->5")
 - ``a``: Einstein A coefficient
 
-Columns are loaded as-is, with no validation: a file missing ``line_wave_um`` or
+The columns of an ECSV file are loaded as-is, with no validation: a file missing ``line_wave_um`` or
 ``species`` won't fail at load time, only later inside the fit, as a ``KeyError``.
+
+The contaminating lines are a CSV file with the columns ``species`` and ``wavelength``.
 
 **Tips for Flux Extraction**
 

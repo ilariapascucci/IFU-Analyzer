@@ -75,10 +75,6 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#complete-example">Complete Example</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#common-issues">Common Issues</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#available-functions">Available Functions</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="#core-modules">Core Modules</a></li>
-</ul>
-</li>
 <li class="toctree-l3"><a class="reference internal" href="#for-detailed-documentation">For Detailed Documentation</a></li>
 </ul>
 </li>
@@ -129,50 +125,50 @@
   <section id="using-ifu-analyzer-without-the-gui">
 <h1>Using IFU Analyzer Without the GUI<a class="headerlink" href="#using-ifu-analyzer-without-the-gui" title="Link to this heading"></a></h1>
 <p>This guide explains how to use IFU Analyzer as a Python library directly from your scripts or Jupyter notebooks.</p>
+<p>Import only from <code class="docutils literal notranslate"><span class="pre">cube_explorer.api</span></code>. The other modules can change without notice, and some of them need PyQt5.
+For every function, see <a class="reference internal" href="../reference/api.html"><span class="doc">API Reference</span></a>.</p>
 <section id="quick-start">
 <h2>Quick Start<a class="headerlink" href="#quick-start" title="Link to this heading"></a></h2>
-<p>The easiest way is to use the <cite>example_basic_api.py</cite> script as a template. It shows a complete workflow:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>example_basic_api.py
+<p>The easiest way is to open the notebook <code class="docutils literal notranslate"><span class="pre">notebooks/api_tour.ipynb</span></code>. It calls the functions of the API on the sample data in <code class="docutils literal notranslate"><span class="pre">docs_data/</span></code>, one workflow after the other: load a cube, fit the continuum, fit lines, make maps, fit rotational diagrams, and work with 2D images.</p>
+<p>To check that every cell of the notebook still runs, use:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>test_api_notebook.py
 </pre></div>
 </div>
-<p>This loads a FITS file, fetches HITRAN CO lines, fits them to the spectrum, and generates a plot.</p>
 </section>
 <section id="basic-workflow">
 <h2>Basic Workflow<a class="headerlink" href="#basic-workflow" title="Link to this heading"></a></h2>
 <section id="load-a-fits-cube">
 <h3>Load a FITS Cube<a class="headerlink" href="#load-a-fits-cube" title="Link to this heading"></a></h3>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">cube_explorer.data_loader</span><span class="w"> </span><span class="kn">import</span> <span class="n">CubeData</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">cube_explorer.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_cube</span>
 
-<span class="n">cube</span> <span class="o">=</span> <span class="n">CubeData</span><span class="p">()</span>
-<span class="n">cube</span><span class="o">.</span><span class="n">load_from_file</span><span class="p">(</span><span class="s2">&quot;path/to/data.fits&quot;</span><span class="p">)</span>
+<span class="n">cube</span> <span class="o">=</span> <span class="n">load_cube</span><span class="p">(</span><span class="s2">"path/to/data.fits"</span><span class="p">)</span>
 
 <span class="c1"># Access data</span>
 <span class="n">wavelength</span> <span class="o">=</span> <span class="n">cube</span><span class="o">.</span><span class="n">wavelength</span>
 <span class="n">spectrum</span> <span class="o">=</span> <span class="n">cube</span><span class="o">.</span><span class="n">spectrum</span>
-<span class="n">full_cube</span> <span class="o">=</span> <span class="n">cube</span><span class="o">.</span><span class="n">cube</span>  <span class="c1"># Shape: (wavelength, x, y)</span>
+<span class="n">full_cube</span> <span class="o">=</span> <span class="n">cube</span><span class="o">.</span><span class="n">cube</span>  <span class="c1"># Shape: (wavelength, y, x)</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Wavelength range: </span><span class="si">{</span><span class="n">wavelength</span><span class="o">.</span><span class="n">min</span><span class="p">()</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> - </span><span class="si">{</span><span class="n">wavelength</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Cube shape: </span><span class="si">{</span><span class="n">full_cube</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Wavelength range: </span><span class="si">{</span><span class="n">wavelength</span><span class="o">.</span><span class="n">min</span><span class="p">()</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> - </span><span class="si">{</span><span class="n">wavelength</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Cube shape: </span><span class="si">{</span><span class="n">full_cube</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>
 <section id="fetch-hitran-molecular-lines">
 <h3>Fetch HITRAN Molecular Lines<a class="headerlink" href="#fetch-hitran-molecular-lines" title="Link to this heading"></a></h3>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">cube_explorer.line_catalog</span><span class="w"> </span><span class="kn">import</span> <span class="n">fetch_hitran_data</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">cube_explorer.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">fetch_hitran_lines</span>
 
 <span class="c1"># Get CO v=1→0 lines in 4.7-4.8 µm range</span>
-<span class="n">hitran_lines</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">fetch_hitran_data</span><span class="p">(</span>
-    <span class="n">wavelength_min</span><span class="o">=</span><span class="mf">4.7</span><span class="p">,</span>
-    <span class="n">wavelength_max</span><span class="o">=</span><span class="mf">4.8</span><span class="p">,</span>
-    <span class="n">molecule</span><span class="o">=</span><span class="s1">&#39;CO&#39;</span><span class="p">,</span>
+<span class="n">hitran_lines</span> <span class="o">=</span> <span class="n">fetch_hitran_lines</span><span class="p">(</span>
+    <span class="mf">4.7</span><span class="p">,</span> <span class="mf">4.8</span><span class="p">,</span>
+    <span class="n">molecule</span><span class="o">=</span><span class="s1">'CO'</span><span class="p">,</span>
     <span class="n">isotopologue</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>        <span class="c1"># Main isotope (12CO)</span>
     <span class="n">v_upper</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>             <span class="c1"># Upper vibrational level</span>
     <span class="n">v_lower</span><span class="o">=</span><span class="mi">0</span>              <span class="c1"># Lower vibrational level</span>
 <span class="p">)</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Found </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">hitran_lines</span><span class="p">)</span><span class="si">}</span><span class="s2"> lines&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Found </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">hitran_lines</span><span class="p">)</span><span class="si">}</span><span class="s2"> lines"</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">hitran_lines</span><span class="p">:</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;  </span><span class="si">{</span><span class="n">line</span><span class="p">[</span><span class="s1">&#39;wavelength&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.9f</span><span class="si">}</span><span class="s2"> um - </span><span class="si">{</span><span class="n">line</span><span class="p">[</span><span class="s1">&#39;transition&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">line</span><span class="p">[</span><span class="s1">'wavelength'</span><span class="p">]</span><span class="si">:</span><span class="s2">.9f</span><span class="si">}</span><span class="s2"> um - </span><span class="si">{</span><span class="n">line</span><span class="p">[</span><span class="s1">'transition'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>
@@ -182,10 +178,10 @@
 
 <span class="c1"># Fetches the same HITRAN lines internally and fits them all to the</span>
 <span class="c1"># spectrum in one call -- the hitran_lines list from the step above is</span>
-<span class="c1"># for inspection only and isn&#39;t needed here</span>
+<span class="c1"># for inspection only and isn't needed here</span>
 <span class="n">fit_results</span> <span class="o">=</span> <span class="n">fit_hitran_lines</span><span class="p">(</span>
     <span class="n">wavelength</span><span class="p">,</span> <span class="n">spectrum</span><span class="p">,</span>
-    <span class="n">molecule</span><span class="o">=</span><span class="s1">&#39;CO&#39;</span><span class="p">,</span>
+    <span class="n">molecule</span><span class="o">=</span><span class="s1">'CO'</span><span class="p">,</span>
     <span class="n">wavelength_min</span><span class="o">=</span><span class="mf">4.7</span><span class="p">,</span>
     <span class="n">wavelength_max</span><span class="o">=</span><span class="mf">4.8</span><span class="p">,</span>
     <span class="n">isotopologue</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -197,55 +193,17 @@
 <span class="p">)</span>
 
 <span class="c1"># Check which lines were successfully detected</span>
-<span class="n">detected</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">fit_results</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s1">&#39;success&#39;</span><span class="p">]]</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Successfully fit </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">detected</span><span class="p">)</span><span class="si">}</span><span class="s2"> lines&quot;</span><span class="p">)</span>
+<span class="n">detected</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">fit_results</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s1">'success'</span><span class="p">]]</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Successfully fit </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">detected</span><span class="p">)</span><span class="si">}</span><span class="s2"> lines"</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>
 <section id="fit-continuum">
 <h3>Fit Continuum<a class="headerlink" href="#fit-continuum" title="Link to this heading"></a></h3>
-<p>The GUI’s continuum fitting algorithm:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">scipy.ndimage</span><span class="w"> </span><span class="kn">import</span> <span class="n">median_filter</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.interpolate</span><span class="w"> </span><span class="kn">import</span> <span class="n">UnivariateSpline</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.signal</span><span class="w"> </span><span class="kn">import</span> <span class="n">find_peaks</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<p><code class="docutils literal notranslate"><span class="pre">fit_continuum</span></code> is the automatic continuum of the GUI. It gives the continuum with the unit of the spectrum, so the subtraction works.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">cube_explorer.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">fit_continuum</span>
 
-<span class="k">def</span><span class="w"> </span><span class="nf">fit_continuum_gui</span><span class="p">(</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">flux</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fit continuum using GUI parameters&quot;&quot;&quot;</span>
-    <span class="n">params</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s1">&#39;window_size&#39;</span><span class="p">:</span> <span class="mi">51</span><span class="p">,</span>
-        <span class="s1">&#39;sigma_threshold&#39;</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">,</span>
-        <span class="s1">&#39;peak_exclusion&#39;</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span>
-        <span class="s1">&#39;iterations&#39;</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
-        <span class="s1">&#39;smoothing_factor&#39;</span><span class="p">:</span> <span class="mi">5</span>
-    <span class="p">}</span>
-
-    <span class="c1"># Smooth and find peaks (lines)</span>
-    <span class="n">smoothed</span> <span class="o">=</span> <span class="n">median_filter</span><span class="p">(</span><span class="n">flux</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">params</span><span class="p">[</span><span class="s1">&#39;window_size&#39;</span><span class="p">],</span> <span class="n">mode</span><span class="o">=</span><span class="s1">&#39;reflect&#39;</span><span class="p">)</span>
-    <span class="n">peaks</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">find_peaks</span><span class="p">(</span>
-        <span class="n">flux</span><span class="p">,</span>
-        <span class="n">prominence</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">flux</span><span class="p">)</span> <span class="o">*</span> <span class="n">params</span><span class="p">[</span><span class="s1">&#39;sigma_threshold&#39;</span><span class="p">],</span>
-        <span class="n">distance</span><span class="o">=</span><span class="n">params</span><span class="p">[</span><span class="s1">&#39;peak_exclusion&#39;</span><span class="p">]</span>
-    <span class="p">)</span>
-
-    <span class="c1"># Exclude line pixels</span>
-    <span class="n">exclude</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">flux</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
-    <span class="k">for</span> <span class="n">peak</span> <span class="ow">in</span> <span class="n">peaks</span><span class="p">:</span>
-        <span class="n">left</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">peak</span> <span class="o">-</span> <span class="n">params</span><span class="p">[</span><span class="s1">&#39;peak_exclusion&#39;</span><span class="p">])</span>
-        <span class="n">right</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">flux</span><span class="p">),</span> <span class="n">peak</span> <span class="o">+</span> <span class="n">params</span><span class="p">[</span><span class="s1">&#39;peak_exclusion&#39;</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
-        <span class="n">exclude</span><span class="p">[</span><span class="n">left</span><span class="p">:</span><span class="n">right</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
-
-    <span class="c1"># Fit spline through continuum</span>
-    <span class="n">valid</span> <span class="o">=</span> <span class="o">~</span><span class="n">exclude</span>
-    <span class="n">spline</span> <span class="o">=</span> <span class="n">UnivariateSpline</span><span class="p">(</span>
-        <span class="n">wavelength</span><span class="p">[</span><span class="n">valid</span><span class="p">],</span>
-        <span class="n">smoothed</span><span class="p">[</span><span class="n">valid</span><span class="p">],</span>
-        <span class="n">s</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">wavelength</span><span class="p">)</span> <span class="o">/</span> <span class="n">params</span><span class="p">[</span><span class="s1">&#39;smoothing_factor&#39;</span><span class="p">],</span>
-        <span class="n">k</span><span class="o">=</span><span class="mi">3</span>
-    <span class="p">)</span>
-    <span class="k">return</span> <span class="n">spline</span><span class="p">(</span><span class="n">wavelength</span><span class="p">)</span>
-
-<span class="n">continuum</span> <span class="o">=</span> <span class="n">fit_continuum_gui</span><span class="p">(</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">spectrum</span><span class="p">)</span>
+<span class="n">continuum</span> <span class="o">=</span> <span class="n">fit_continuum</span><span class="p">(</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">spectrum</span><span class="p">)</span>
 <span class="n">line_spectrum</span> <span class="o">=</span> <span class="n">spectrum</span> <span class="o">-</span> <span class="n">continuum</span>
 </pre></div>
 </div>
@@ -257,23 +215,23 @@
 <span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">14</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
 
 <span class="c1"># Plot spectrum</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">spectrum</span><span class="p">,</span> <span class="s1">&#39;b-&#39;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">&#39;Spectrum&#39;</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.7</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">wavelength</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">spectrum</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="s1">'b-'</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Spectrum'</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.7</span><span class="p">)</span>
 
 <span class="c1"># Plot continuum</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">continuum</span><span class="p">,</span> <span class="s1">&#39;orange&#39;</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">2.5</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">&#39;Continuum&#39;</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">wavelength</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">continuum</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="s1">'orange'</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">2.5</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Continuum'</span><span class="p">)</span>
 
 <span class="c1"># Mark detected lines</span>
 <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">detected</span><span class="p">:</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="n">line</span><span class="p">[</span><span class="s1">&#39;wavelength&#39;</span><span class="p">],</span> <span class="n">color</span><span class="o">=</span><span class="s1">&#39;red&#39;</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s1">&#39;:&#39;</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="n">line</span><span class="p">[</span><span class="s1">'wavelength'</span><span class="p">],</span> <span class="n">color</span><span class="o">=</span><span class="s1">'red'</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s1">':'</span><span class="p">)</span>
 
-<span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s1">&#39;Wavelength (um)&#39;</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s1">&#39;Flux&#39;</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;Spectrum: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">detected</span><span class="p">)</span><span class="si">}</span><span class="s1"> CO lines detected&#39;</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s1">'Wavelength (um)'</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s1">'Flux (Jy)'</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="sa">f</span><span class="s1">'Spectrum: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">detected</span><span class="p">)</span><span class="si">}</span><span class="s1"> CO lines detected'</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span>
 
 <span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="s1">&#39;spectrum_analysis.png&#39;</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">150</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="s1">'spectrum_analysis.png'</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">150</span><span class="p">)</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
 </div>
@@ -281,80 +239,61 @@
 </section>
 <section id="complete-example">
 <h2>Complete Example<a class="headerlink" href="#complete-example" title="Link to this heading"></a></h2>
-<p>See <cite>example_basic_api.py</cite> for a full working example that includes:</p>
+<p><code class="docutils literal notranslate"><span class="pre">notebooks/api_tour.ipynb</span></code> is the full working example. It has these sections:</p>
 <ol class="arabic simple">
-<li><p>Loading FITS data</p></li>
-<li><p>Fetching HITRAN CO v=1→0 lines</p></li>
-<li><p>Fitting lines to spectrum</p></li>
-<li><p>Fitting continuum using GUI algorithm</p></li>
-<li><p>Generating visualization with markers on detected CO lines</p></li>
+<li><p>Load a cube</p></li>
+<li><p>Spectra and regions</p></li>
+<li><p>Continuum (automatic, custom and masks)</p></li>
+<li><p>Fit one line, and save and load the fit</p></li>
+<li><p>HITRAN lines, the multi-Gaussian fit and the flux of a line list</p></li>
+<li><p>Gaussian map and velocity map</p></li>
+<li><p>Rotational diagram from line fluxes</p></li>
+<li><p>Rotational diagram map (Run Map)</p></li>
+<li><p>2D images (rotate, contours, convolution and superimposition)</p></li>
+<li><p>Full-cube steps that take longer (Flux Map and continuum cubes)</p></li>
 </ol>
-<p>Run it:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">cd</span><span class="w"> </span>/path/to/IFU-Analyzer
-python<span class="w"> </span>example_basic_api.py
-</pre></div>
-</div>
-<p>Output: <cite>co_analysis_nirspec.png</cite> showing spectrum + continuum + line markers</p>
+<p>The whole notebook takes about 6 minutes.</p>
 </section>
 <section id="common-issues">
 <h2>Common Issues<a class="headerlink" href="#common-issues" title="Link to this heading"></a></h2>
 <p><strong>Issue: Wavelength values are Quantity objects</strong></p>
-<p>If wavelength has units (astropy Quantity), extract the numeric values:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">wavelength</span><span class="p">,</span> <span class="s1">&#39;value&#39;</span><span class="p">):</span>
-    <span class="n">wavelength</span> <span class="o">=</span> <span class="n">wavelength</span><span class="o">.</span><span class="n">value</span>
-<span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">spectrum</span><span class="p">,</span> <span class="s1">&#39;value&#39;</span><span class="p">):</span>
-    <span class="n">spectrum</span> <span class="o">=</span> <span class="n">spectrum</span><span class="o">.</span><span class="n">value</span>
+<p><code class="docutils literal notranslate"><span class="pre">cube.wavelength</span></code> and <code class="docutils literal notranslate"><span class="pre">cube.spectrum</span></code> are astropy quantities. The functions of the API accept them. If another function needs plain numbers, extract the values:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">wavelength</span> <span class="o">=</span> <span class="n">cube</span><span class="o">.</span><span class="n">wavelength</span><span class="o">.</span><span class="n">value</span>
+<span class="n">spectrum</span> <span class="o">=</span> <span class="n">cube</span><span class="o">.</span><span class="n">spectrum</span><span class="o">.</span><span class="n">value</span>
 </pre></div>
 </div>
-<p><strong>Issue: CubeData not found</strong></p>
+<p><strong>Issue: cube_explorer not found</strong></p>
 <p>Make sure you’re in the IFU-Analyzer directory or add it to Python path:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
-<span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s1">&#39;/path/to/IFU-Analyzer&#39;</span><span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">cube_explorer.data_loader</span><span class="w"> </span><span class="kn">import</span> <span class="n">CubeData</span>
+<span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s1">'/path/to/IFU-Analyzer'</span><span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">cube_explorer.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_cube</span>
 </pre></div>
 </div>
 <p><strong>Issue: HITRAN fetch fails</strong></p>
-<p>The first fetch downloads data (~100MB). Subsequent calls use local cache.</p>
-<p>For specific vibrational levels, use <cite>v_upper</cite> and <cite>v_lower</cite> parameters:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Get v=1→0 lines only (not all CO lines)</span>
-<span class="n">hitran_lines</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">fetch_hitran_data</span><span class="p">(</span>
-    <span class="mf">4.7</span><span class="p">,</span> <span class="mf">4.8</span><span class="p">,</span> <span class="s1">&#39;CO&#39;</span><span class="p">,</span>
+<p>The first fetch of a molecule that is not in <code class="docutils literal notranslate"><span class="pre">hitran_local/</span></code> downloads data (~100MB). Subsequent calls use local cache.</p>
+<p>For specific vibrational levels, use <code class="docutils literal notranslate"><span class="pre">v_upper</span></code> and <code class="docutils literal notranslate"><span class="pre">v_lower</span></code> parameters:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">cube_explorer.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">fetch_hitran_lines</span>
+
+<span class="c1"># Get v=1→0 lines only (not all CO lines)</span>
+<span class="n">hitran_lines</span> <span class="o">=</span> <span class="n">fetch_hitran_lines</span><span class="p">(</span>
+    <span class="mf">4.7</span><span class="p">,</span> <span class="mf">4.8</span><span class="p">,</span> <span class="s1">'CO'</span><span class="p">,</span>
     <span class="n">isotopologue</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
     <span class="n">v_upper</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>      <span class="c1"># Must match</span>
     <span class="n">v_lower</span><span class="o">=</span><span class="mi">0</span>       <span class="c1"># Must match</span>
 <span class="p">)</span>
 </pre></div>
 </div>
-</section>
-<section id="available-functions">
-<h2>Available Functions<a class="headerlink" href="#available-functions" title="Link to this heading"></a></h2>
-<section id="core-modules">
-<h3>Core Modules<a class="headerlink" href="#core-modules" title="Link to this heading"></a></h3>
-<p><strong>cube_explorer.data_loader</strong></p>
-<ul class="simple">
-<li><p><cite>CubeData.load_from_file(filepath)</cite> - Load FITS cube with auto-instrument detection</p></li>
-</ul>
-<p><strong>cube_explorer.line_catalog</strong></p>
-<ul class="simple">
-<li><p><cite>fetch_hitran_data(wavelength_min, wavelength_max, molecule, isotopologue=1, v_upper=None, v_lower=None)</cite> - Get HITRAN lines with optional vibrational filtering</p></li>
-</ul>
-<p><strong>cube_explorer.api</strong></p>
-<ul class="simple">
-<li><p><cite>fit_hitran_lines(wavelength, spectrum, molecule, wavelength_min=None, wavelength_max=None, isotopologue=1, v_upper=None, v_lower=None, header=None, wave_unit=None)</cite> - Fetch HITRAN lines for a molecule and fit them all to the spectrum in one call</p></li>
-</ul>
-<p><strong>cube_explorer.gaussian_fitter</strong></p>
-<ul class="simple">
-<li><p><cite>fit_gaussian_to_line(x1, x2, spectrum_x, spectrum_y, peak_x, noise_min=None, noise_max=None, header=None, wave_unit=None)</cite> - Fit single line between x1/x2, with an explicit peak wavelength</p></li>
-</ul>
-</section>
+<p><strong>Issue: A script that fits many pixels starts itself again</strong></p>
+<p>The map functions use several processes. On Windows and macOS, put the code of your script under <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">__name__</span> <span class="pre">==</span> <span class="pre">&quot;__main__&quot;:</span></code>. A notebook does not need this.</p>
 </section>
 <section id="for-detailed-documentation">
 <h2>For Detailed Documentation<a class="headerlink" href="#for-detailed-documentation" title="Link to this heading"></a></h2>
-<p>Check module docstrings:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">cube_explorer.line_catalog</span><span class="w"> </span><span class="kn">import</span> <span class="n">fetch_hitran_data</span>
-<span class="n">help</span><span class="p">(</span><span class="n">fetch_hitran_data</span><span class="p">)</span>
+<p>Every function of the API has a docstring with its arguments and an example:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">cube_explorer.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">fetch_hitran_lines</span>
+<span class="n">help</span><span class="p">(</span><span class="n">fetch_hitran_lines</span><span class="p">)</span>
 </pre></div>
 </div>
+<p>The same text is on the <a class="reference internal" href="../reference/api.html"><span class="doc">API Reference</span></a> page.</p>
 </section>
 </section>
 

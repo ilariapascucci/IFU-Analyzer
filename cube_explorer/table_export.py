@@ -111,7 +111,7 @@ def load_region_file(path, cube_data):
 
     Returns:
         mask (numpy.ndarray): 2D boolean array, shape (ny, nx) of the cube. Use it as mask in
-            extract_region_spectrum or fit_region, or in region_masks.
+            extract_region_spectrum, or in the region_masks of fit_summed_spectrum.
 
     Raises:
         ValueError: if the file is not a region file, the cube has no celestial WCS, or the region
@@ -180,7 +180,7 @@ def load_line_fluxes_csv(path):
         lines (list): One dict for each valid row, in the order of the file: 'species', 'wavelength',
             'hitran_matched', 'transition', and, when HITRAN matched, 'a_coeff', 'e_upper', 'Gp',
             'j_lower', 'branch'. Also 'flux', 'flux_error' and 'upper_limit' when the file gives them.
-            It is the line_table of fit_region and create_rotational_diagram_map.
+            Each dict is a line for the (cube, line) pairs of fit_summed_spectrum and create_rotational_diagram_map.
 
     Raises:
         ValueError: if the file is empty, has no species or wavelength column, has no valid row,
@@ -292,7 +292,7 @@ def save_rotational_fit_csv(path, results, header_text=None):
 
     Args:
         path (str): Path of the CSV file to write
-        results (dict): The 'results' of fit_region or fit_pixel (or the result of rotational_diagram).
+        results (dict): The 'results' of fit_summed_spectrum or fit_map_pixel (or the result of rotational_diagram).
             It must have '_plot_data'.
         header_text (str): Text for the "#" lines at the top. None writes the single numbers of the
             "1T" and "2T" entries of results.

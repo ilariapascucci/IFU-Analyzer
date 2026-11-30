@@ -356,7 +356,7 @@ even though the dialog only ever displays the middle wavelength slice.</p>
 <p><strong>Fitting the cube</strong></p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">cube_explorer.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_cube</span><span class="p">,</span> <span class="n">create_gaussian_map</span>
 
-<span class="n">cube</span> <span class="o">=</span> <span class="n">load_cube</span><span class="p">(</span><span class="s2">&quot;data.fits&quot;</span><span class="p">)</span>
+<span class="n">cube</span> <span class="o">=</span> <span class="n">load_cube</span><span class="p">(</span><span class="s2">"data.fits"</span><span class="p">)</span>
 
 <span class="n">maps</span> <span class="o">=</span> <span class="n">create_gaussian_map</span><span class="p">(</span>
     <span class="n">cube</span><span class="p">,</span>
@@ -368,31 +368,31 @@ even though the dialog only ever displays the middle wavelength slice.</p>
     <span class="n">n_jobs</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
 <span class="p">)</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Detections:   </span><span class="si">{</span><span class="n">maps</span><span class="p">[</span><span class="s1">&#39;is_detection&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Upper limits: </span><span class="si">{</span><span class="n">maps</span><span class="p">[</span><span class="s1">&#39;is_upper_limit&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;No data:      </span><span class="si">{</span><span class="n">maps</span><span class="p">[</span><span class="s1">&#39;area&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">size</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">maps</span><span class="p">[</span><span class="s1">&#39;is_detection&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">maps</span><span class="p">[</span><span class="s1">&#39;is_upper_limit&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Detections:   </span><span class="si">{</span><span class="n">maps</span><span class="p">[</span><span class="s1">'is_detection'</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Upper limits: </span><span class="si">{</span><span class="n">maps</span><span class="p">[</span><span class="s1">'is_upper_limit'</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No data:      </span><span class="si">{</span><span class="n">maps</span><span class="p">[</span><span class="s1">'area'</span><span class="p">]</span><span class="o">.</span><span class="n">size</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">maps</span><span class="p">[</span><span class="s1">'is_detection'</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">maps</span><span class="p">[</span><span class="s1">'is_upper_limit'</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
-<span class="n">area_map</span> <span class="o">=</span> <span class="n">maps</span><span class="p">[</span><span class="s1">&#39;area&#39;</span><span class="p">]</span>          <span class="c1"># 2D array, shape (n_y, n_x)</span>
+<span class="n">area_map</span> <span class="o">=</span> <span class="n">maps</span><span class="p">[</span><span class="s1">'area'</span><span class="p">]</span>          <span class="c1"># 2D array, shape (n_y, n_x)</span>
 </pre></div>
 </div>
 <p><strong>Returned keys</strong></p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">maps</span><span class="p">[</span><span class="s1">&#39;amplitude&#39;</span><span class="p">]</span>         <span class="c1"># Peak amplitude, in the cube&#39;s native flux unit (e.g. MJy/sr)</span>
-<span class="n">maps</span><span class="p">[</span><span class="s1">&#39;amplitude_error&#39;</span><span class="p">]</span>   <span class="c1"># Amplitude uncertainty</span>
-<span class="n">maps</span><span class="p">[</span><span class="s1">&#39;center&#39;</span><span class="p">]</span>            <span class="c1"># Line center wavelength</span>
-<span class="n">maps</span><span class="p">[</span><span class="s1">&#39;sigma&#39;</span><span class="p">]</span>             <span class="c1"># Gaussian sigma</span>
-<span class="n">maps</span><span class="p">[</span><span class="s1">&#39;fwhm&#39;</span><span class="p">]</span>              <span class="c1"># 2.355 * sigma</span>
-<span class="n">maps</span><span class="p">[</span><span class="s1">&#39;area&#39;</span><span class="p">]</span>              <span class="c1"># Integrated flux, or an upper limit - check is_upper_limit</span>
-<span class="n">maps</span><span class="p">[</span><span class="s1">&#39;area_error&#39;</span><span class="p">]</span>        <span class="c1"># Area uncertainty (NaN where the pixel is not a detection)</span>
-<span class="n">maps</span><span class="p">[</span><span class="s1">&#39;r_squared&#39;</span><span class="p">]</span>         <span class="c1"># Reduced chi-squared (the &quot;chi2&quot; map in the GUI)</span>
-<span class="n">maps</span><span class="p">[</span><span class="s1">&#39;success&#39;</span><span class="p">]</span>           <span class="c1"># Boolean: did the fit converge?</span>
-<span class="n">maps</span><span class="p">[</span><span class="s1">&#39;is_detection&#39;</span><span class="p">]</span>      <span class="c1"># Boolean: converged and amplitude &gt;= fac_above_stdres * noise</span>
-<span class="n">maps</span><span class="p">[</span><span class="s1">&#39;is_upper_limit&#39;</span><span class="p">]</span>    <span class="c1"># Boolean: area is an upper limit (may still be NaN)</span>
-<span class="n">maps</span><span class="p">[</span><span class="s1">&#39;fit_failed&#39;</span><span class="p">]</span>        <span class="c1"># Boolean: the part of is_upper_limit whose fit never ran</span>
-<span class="n">maps</span><span class="p">[</span><span class="s1">&#39;center_limits&#39;</span><span class="p">]</span>     <span class="c1"># (lowest, highest) center a pixel fit may use, in the wavelength unit</span>
-<span class="n">maps</span><span class="p">[</span><span class="s1">&#39;residuals_cube&#39;</span><span class="p">]</span>    <span class="c1"># 3D residuals cached during fitting</span>
-<span class="n">maps</span><span class="p">[</span><span class="s1">&#39;fac_above_stdres&#39;</span><span class="p">]</span>  <span class="c1"># The threshold that was used</span>
-<span class="n">maps</span><span class="p">[</span><span class="s1">&#39;wavelength_unit&#39;</span><span class="p">]</span>   <span class="c1"># Spectral axis unit string</span>
-<span class="n">maps</span><span class="p">[</span><span class="s1">&#39;global_fit&#39;</span><span class="p">]</span>        <span class="c1"># The summed-spectrum fit used for initial guesses (also</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">maps</span><span class="p">[</span><span class="s1">'amplitude'</span><span class="p">]</span>         <span class="c1"># Peak amplitude, in the cube's native flux unit (e.g. MJy/sr)</span>
+<span class="n">maps</span><span class="p">[</span><span class="s1">'amplitude_error'</span><span class="p">]</span>   <span class="c1"># Amplitude uncertainty</span>
+<span class="n">maps</span><span class="p">[</span><span class="s1">'center'</span><span class="p">]</span>            <span class="c1"># Line center wavelength</span>
+<span class="n">maps</span><span class="p">[</span><span class="s1">'sigma'</span><span class="p">]</span>             <span class="c1"># Gaussian sigma</span>
+<span class="n">maps</span><span class="p">[</span><span class="s1">'fwhm'</span><span class="p">]</span>              <span class="c1"># 2.355 * sigma</span>
+<span class="n">maps</span><span class="p">[</span><span class="s1">'area'</span><span class="p">]</span>              <span class="c1"># Integrated flux, or an upper limit - check is_upper_limit</span>
+<span class="n">maps</span><span class="p">[</span><span class="s1">'area_error'</span><span class="p">]</span>        <span class="c1"># Area uncertainty (NaN where the pixel is not a detection)</span>
+<span class="n">maps</span><span class="p">[</span><span class="s1">'r_squared'</span><span class="p">]</span>         <span class="c1"># Reduced chi-squared (the "chi2" map in the GUI)</span>
+<span class="n">maps</span><span class="p">[</span><span class="s1">'success'</span><span class="p">]</span>           <span class="c1"># Boolean: did the fit converge?</span>
+<span class="n">maps</span><span class="p">[</span><span class="s1">'is_detection'</span><span class="p">]</span>      <span class="c1"># Boolean: converged and amplitude &gt;= fac_above_stdres * noise</span>
+<span class="n">maps</span><span class="p">[</span><span class="s1">'is_upper_limit'</span><span class="p">]</span>    <span class="c1"># Boolean: area is an upper limit (may still be NaN)</span>
+<span class="n">maps</span><span class="p">[</span><span class="s1">'fit_failed'</span><span class="p">]</span>        <span class="c1"># Boolean: the part of is_upper_limit whose fit never ran</span>
+<span class="n">maps</span><span class="p">[</span><span class="s1">'center_limits'</span><span class="p">]</span>     <span class="c1"># (lowest, highest) center a pixel fit may use, in the wavelength unit</span>
+<span class="n">maps</span><span class="p">[</span><span class="s1">'residuals_cube'</span><span class="p">]</span>    <span class="c1"># 3D residuals cached during fitting</span>
+<span class="n">maps</span><span class="p">[</span><span class="s1">'fac_above_stdres'</span><span class="p">]</span>  <span class="c1"># The threshold that was used</span>
+<span class="n">maps</span><span class="p">[</span><span class="s1">'wavelength_unit'</span><span class="p">]</span>   <span class="c1"># Spectral axis unit string</span>
+<span class="n">maps</span><span class="p">[</span><span class="s1">'global_fit'</span><span class="p">]</span>        <span class="c1"># The summed-spectrum fit used for initial guesses (also</span>
                            <span class="c1"># native-unit amplitude)</span>
 </pre></div>
 </div>

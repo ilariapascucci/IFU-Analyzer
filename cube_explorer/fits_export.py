@@ -27,7 +27,7 @@ _COMMON_KEYWORDS = ('INSTRUME', 'TELESCOP', 'OBSERVER', 'OBJECT', 'DATE-OBS', 'E
                      'TARGNAME', 'CHANNEL', 'BAND', 'DETECTOR')
 
 # Keywords that name the line of a map. A convolved map keeps these from the image
-# that was convolved. Statistics of the native map (SUMFLUX, NSUCC, GFIT*) are not here.
+# that was convolved. Statistics of the original map (SUMFLUX, NSUCC, GFIT*) are not here.
 _LINE_KEYWORDS = ('LINEWAVE', 'MOLECULE', 'SRCFILE', 'TRANSITN', 'A_UL', 'E_UPPER', 'G_U',
                   'JLOWER', 'BRANCH', 'PARAM', 'FITMETHD', 'LAMMIN', 'LAMMAX')
 

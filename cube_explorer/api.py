@@ -79,6 +79,7 @@ Unit conversion (using astropy):
     >>> print(f"Frequency: {frequency}")
 """
 
+import os
 import time
 import warnings
 
@@ -175,7 +176,7 @@ def load_spectrum(filename, x_column=None, y_column=None, error_column=None, wav
     A FITS table gives the unit of each column. For an x1d file the flux is FLUX in Jy, unless y_column is
     SURF_BRIGHT (MJy/sr). The error column and the flux unit then follow the flux column.
     The object has no cube. cube.spectrum, cube.wavelength, cube.header and cube.spectrum_error work as
-    they do for a cube, so fit_continuum and fit_line take them in the same way.
+    they do for a cube, so fit_auto_continuum and fit_line take them in the same way.
 
     Args:
         filename (str): Path to the text file or the FITS file
@@ -328,8 +329,8 @@ def extract_pixel_spectrum(cube, x, y):
         >>> cube = load_cube("data.fits")
         >>> spectrum = extract_pixel_spectrum(cube, x=20, y=25)
     """
-    native = cube.get_pixel_spectrum(x, y)
-    return None if native is None else cube.with_spectrum_unit(cube.to_spectrum_units(native))
+    raw = cube.get_pixel_spectrum(x, y)
+    return None if raw is None else cube.with_spectrum_unit(cube.to_spectrum_units(raw))
 
 
 def extract_region_spectrum(cube, mask):
@@ -352,15 +353,15 @@ def extract_region_spectrum(cube, mask):
         >>> mask[15:35, 10:30] = True  # a rectangular region, [y, x] order
         >>> spectrum = extract_region_spectrum(cube, mask)
     """
-    native = cube.compute_region_spectrum(mask)
-    return None if native is None else cube.with_spectrum_unit(cube.to_spectrum_units(native))
+    raw = cube.compute_region_spectrum(mask)
+    return None if raw is None else cube.with_spectrum_unit(cube.to_spectrum_units(raw))
 
 
 # --- Continuum Fitting API ---
 
-from .flux_map_extractor import fit_auto_continuum, automatic_lines, CALLER_LINES
+from .flux_map_extractor import fit_auto_continuum as _fit_auto_continuum, automatic_lines, CALLER_LINES
 
-def fit_continuum(wavelength, flux, method='auto', **kwargs):
+def fit_auto_continuum(wavelength, flux, **kwargs):
     """Fit continuum to a spectrum using automatic peak detection: the same
     method the GUI uses, detecting emission/absorption peaks and fitting a
     smooth continuum through the remaining points.
@@ -368,7 +369,6 @@ def fit_continuum(wavelength, flux, method='auto', **kwargs):
     Args:
         wavelength (array-like): Wavelength/frequency values
         flux (array-like): Flux values
-        method (str): Fitting method - currently only 'auto' is supported
 
     Keyword Args:
         window_size (int): Size of median filter window (default 51, must be odd)
@@ -396,12 +396,10 @@ def fit_continuum(wavelength, flux, method='auto', **kwargs):
     Example:
         >>> wavelength = cube.wavelength
         >>> spectrum = cube.spectrum
-        >>> continuum = fit_continuum(wavelength, spectrum, sigma_threshold=2.0)
+        >>> continuum = fit_auto_continuum(wavelength, spectrum, sigma_threshold=2.0)
         >>> line_only = spectrum - continuum
     """
-    if method != 'auto':
-        raise ValueError(f"Unknown continuum fitting method: {method}. Use 'auto'.")
-    continuum = fit_auto_continuum(
+    continuum = _fit_auto_continuum(
         _as_float_array(wavelength), _as_float_array(flux), **kwargs
     )
     unit = getattr(flux, "unit", None)
@@ -456,7 +454,7 @@ def load_continuum_masks(filename, wave_unit=None, shift_factor=1.0):
             It is 1.0 if the axis is not shifted. A file that gives no shift factor is not moved.
 
     Returns:
-        list: Sorted (low, high) tuples of float on your axis, ready for mask_ranges in fit_continuum.
+        list: Sorted (low, high) tuples of float on your axis, ready for mask_ranges in fit_auto_continuum.
 
     Raises:
         OSError: if the file cannot be opened
@@ -465,7 +463,7 @@ def load_continuum_masks(filename, wave_unit=None, shift_factor=1.0):
 
     Example:
         >>> masks = load_continuum_masks("masks.txt", wave_unit="um")
-        >>> continuum = fit_continuum(cube.wavelength, cube.spectrum, mask_ranges=masks)
+        >>> continuum = fit_auto_continuum(cube.wavelength, cube.spectrum, mask_ranges=masks)
     """
     ranges, file_unit, file_shift = _read_mask_file(filename)
     moved = _move_masks_to_axis(ranges, file_unit, file_shift,
@@ -482,7 +480,7 @@ from .custom_continuum import (
     read_points_file as _read_points_file,
 )
 
-def snap_continuum_points(wavelength, flux, wavelengths):
+def select_continuum_points(wavelength, flux, wavelengths):
     """Find the points of a custom continuum at some wavelengths, as clicks in the GUI do. A click
     in the GUI gives the sample of the spectrum that is nearest to the click, with the flux of that
     sample. This function gives the same points for the wavelengths that you choose.
@@ -502,7 +500,7 @@ def snap_continuum_points(wavelength, flux, wavelengths):
         ValueError: if wavelength and flux have different shapes, or the nearest sample has no flux
 
     Example:
-        >>> points = snap_continuum_points(cube.wavelength, cube.spectrum, [6.80, 6.88, 6.97, 7.10])
+        >>> points = select_continuum_points(cube.wavelength, cube.spectrum, [6.80, 6.88, 6.97, 7.10])
         >>> continuum = fit_custom_continuum(cube.wavelength, cube.spectrum, points)
     """
     return _snap_points(_as_float_array(wavelength), _as_float_array(flux), wavelengths)
@@ -513,7 +511,7 @@ def fit_custom_continuum(wavelength, flux, points):
     "Fit Continuum" tools of the GUI for one spectrum. The continuum is a natural cubic spline
     through the points. It is not fitted to the flux, so the flux is used only for its unit.
     The points of the GUI are samples of the spectrum. To get the same points from wavelengths,
-    use snap_continuum_points.
+    use select_continuum_points.
 
     Args:
         wavelength (array-like): Wavelength values where the continuum is evaluated, in the unit
@@ -636,7 +634,7 @@ def save_spectrum(filename, cube, spectrum=None, wavelength=None, continuum=None
         spaxels (str, optional): Sentence for the header that says which spaxels the spectrum sums over,
             for example "sum over 120 spaxels in the selected region". None writes the whole cube for the
             default spectrum, and "not recorded" for a spectrum that you give.
-        continuum_params (dict, optional): The keyword arguments that you gave to fit_continuum, for the
+        continuum_params (dict, optional): The keyword arguments that you gave to fit_auto_continuum, for the
             header, for example {'sigma_threshold': 2.0}. Use {} for the default settings.
         continuum_points (list, optional): The (wavelength, flux) points that you gave to
             fit_custom_continuum, for the header. Give only one of continuum_params and continuum_points.
@@ -659,7 +657,7 @@ def save_spectrum(filename, cube, spectrum=None, wavelength=None, continuum=None
         OSError: if the file cannot be written
 
     Example:
-        >>> continuum = fit_continuum(cube.wavelength, cube.spectrum)
+        >>> continuum = fit_auto_continuum(cube.wavelength, cube.spectrum)
         >>> save_spectrum("spectrum.txt", cube, continuum=continuum, continuum_params={},
         ...               subtract_continuum=True)
     """
@@ -734,7 +732,7 @@ def save_continuum_cubes(cube_data, continuum_path, contsub_path, continuum_para
         cube_data (CubeData): Loaded cube from load_cube()
         continuum_path (str): Output FITS path of the continuum cube
         contsub_path (str): Output FITS path of the continuum-subtracted cube
-        continuum_params (dict, optional): Override the fit_continuum() keyword
+        continuum_params (dict, optional): Override the fit_auto_continuum() keyword
             arguments (window_size, sigma_threshold, peak_width, peak_distance,
             peak_exclusion, iterations, smoothing_factor). The same values
             apply to every pixel. If None, uses the defaults. Not allowed
@@ -769,7 +767,6 @@ from .gaussian_fitter import (
     DEFAULT_DETECTION_SIGMA,
     MIN_NOISE_POINTS,
     fit_gaussian_to_line,
-    calculate_equivalent_width,
     fit_gaussians_per_pixel as _fit_gaussians_per_pixel_internal,
     write_residual_cube_fits as _write_residual_cube_fits,
     save_gaussian_fit as _save_gaussian_fit_internal,
@@ -824,8 +821,12 @@ def fit_line(wavelength, spectrum, x1, x2, line_name=None, peak_x=None,
 
     Returns:
         GaussianFitResult: Object with ``amplitude``, ``center``, ``sigma``,
-        ``fwhm``, ``area``, ``area_unit``, ``area_native``, ``baseline_slope``,
-        ``baseline_intercept``, ``r_squared``, ``success`` and ``message``.
+        ``fwhm``, ``area``, ``area_unit``, ``area_native``, ``equivalent_width``,
+        ``baseline_slope``, ``baseline_intercept``, ``r_squared``, ``success`` and ``message``.
+        ``equivalent_width`` is the "Equivalent Width" of the GUI: ``area_native`` divided by the
+        mean baseline of the fit, in the unit of ``wavelength``. It is 0.0 if the fit failed.
+        ``fit_window``, ``peak_marker`` and ``noise_window`` keep the markers of the fit, and
+        ``create_gaussian_map(cube, fit)`` uses them.
 
         ``area`` is in erg/s/cm^2 when the spectrum is in Jy (``header`` is not needed), or
         when it is in MJy/sr and ``header`` is supplied (MIRI, NIRSpec); otherwise it
@@ -917,6 +918,15 @@ def fit_line(wavelength, spectrum, x1, x2, line_name=None, peak_x=None,
     return result
 
 
+class LineFits(list):
+    """The result of fit_hitran_lines: a list with one dict for each requested line.
+    The attribute ``contaminants`` has the contaminating lines that were fit together with them,
+    as {'line', 'result'} dicts. plot() draws them in grey, as the main window does.
+    """
+
+    contaminants = ()
+
+
 def fit_hitran_lines(wavelength, spectrum, molecule, wavelength_min=None, wavelength_max=None,
                      isotopologue=1, refresh_cache=False, v_upper=None, v_lower=None,
                      header=None, wave_unit=None, continuum=None, contam_catalog=None,
@@ -943,7 +953,7 @@ def fit_hitran_lines(wavelength, spectrum, molecule, wavelength_min=None, wavele
         wave_unit: Wavelength unit string, needed alongside header for the conversion.
         continuum (array-like, optional): Pre-fitted continuum, same length as
             wavelength, subtracted before fitting each line. If None, one is fitted
-            automatically via ``fit_continuum()`` -- the same fallback the GUI uses
+            automatically via ``fit_auto_continuum()`` -- the same fallback the GUI uses
             when you have not run Automatic Continuum interactively first.
         contam_catalog (pd.DataFrame, optional): Non-target lines (a 'line_wave_um'
             column, same format as ``load_contaminating_lines_catalog()``) to give their
@@ -962,7 +972,8 @@ def fit_hitran_lines(wavelength, spectrum, molecule, wavelength_min=None, wavele
             The same rule applies if no line fit succeeded.
 
     Returns:
-        list: List of dicts with fit results for each line:
+        list: List of dicts with fit results for each line (the attribute ``contaminants`` has the
+            contaminating lines that were fit with them, for plot):
             - wavelength: Fitted line center wavelength
             - species: Molecule name
             - transition: Transition description
@@ -976,6 +987,7 @@ def fit_hitran_lines(wavelength, spectrum, molecule, wavelength_min=None, wavele
             - r_squared: Fit quality
             - success: Whether fit succeeded
             - message: Status message
+            - result: The GaussianFitResult of the line, with the fitted curve. plot() uses it
 
     Raises:
         RuntimeError: if the HITRAN fetch fails, or HITRAN does not know the molecule
@@ -1022,7 +1034,7 @@ def fit_hitran_lines(wavelength, spectrum, molecule, wavelength_min=None, wavele
         return []
 
     if continuum is None:
-        continuum_arr = fit_continuum(wl, sp)
+        continuum_arr = fit_auto_continuum(wl, sp)
         continuum_lines = automatic_lines(default=True)
     else:
         continuum_arr = _as_float_array(continuum)
@@ -1071,7 +1083,7 @@ def fit_hitran_lines(wavelength, spectrum, molecule, wavelength_min=None, wavele
                     header_lines=continuum_lines)
                 print(f"[OK] Saved the parameters to {parameters_path}")
 
-    return [
+    fits = LineFits(
         {
             'wavelength': result.center if result.success else (line.get('lambda_micron') or line.get('wavelength')),
             'species': line.get('species', 'Unknown'),
@@ -1085,94 +1097,86 @@ def fit_hitran_lines(wavelength, spectrum, molecule, wavelength_min=None, wavele
             'r_squared': result.r_squared,
             'success': result.success,
             'message': result.message,
+            'result': result,
         }
         for line, result in fit_pairs
-    ]
+    )
+    fits.contaminants = [{'line': line, 'result': result} for line, result in contam_pairs]
+    return fits
 
 
-def measure_equivalent_width(fit_result, wavelength=None, continuum_spectrum=None):
-    """Calculate equivalent width (the width of an imaginary rectangular
-    line with the same area) from a Gaussian fit result. A full continuum
-    array is averaged over the wavelengths actually fitted.
-
-    Args:
-        fit_result (GaussianFitResult): Result from :func:`fit_line`.
-        wavelength (array-like, optional): Wavelength array matching
-            ``continuum_spectrum``. Required when passing a continuum array.
-        continuum_spectrum (array-like or float, optional): Continuum-only
-            spectrum, or a single continuum level. If omitted, the fit's own
-            baseline is used.
-
-    Returns:
-        float: Equivalent width in the same units as ``wavelength``. Returns
-        0.0 if the fit failed or the continuum level is non-positive.
-
-    Raises:
-        ValueError: If a continuum array is given without a wavelength array.
-
-    Example:
-        >>> continuum = fit_continuum(cube.wavelength, cube.spectrum)
-        >>> ew = measure_equivalent_width(result, cube.wavelength, continuum)
-        >>> print(f"Equivalent width: {ew:.6f} um")
-    """
-    if continuum_spectrum is None:
-        # Fall back to the baseline the fit already determined.
-        return calculate_equivalent_width(fit_result)
-
-    continuum = _as_float_array(continuum_spectrum)
-
-    if continuum.ndim == 0:
-        return calculate_equivalent_width(fit_result, float(continuum))
-
-    if wavelength is None:
-        raise ValueError(
-            "wavelength is required when continuum_spectrum is an array, "
-            "so the continuum can be averaged over the fitted region."
-        )
-
-    wl = _as_float_array(wavelength)
-
-    # Average the continuum across the wavelengths that were actually fitted.
-    lo = float(np.nanmin(fit_result.x_data))
-    hi = float(np.nanmax(fit_result.x_data))
-    in_fit = (wl >= lo) & (wl <= hi)
-    level = float(np.nanmean(continuum[in_fit] if np.any(in_fit) else continuum))
-
-    return calculate_equivalent_width(fit_result, level)
-
-
-def create_gaussian_map(cube_data, lam_min=None, lam_max=None, n_jobs=None, **kwargs):
+def create_gaussian_map(cube_data, fit=None, lam_min=None, lam_max=None, noise_min=None, noise_max=None,
+                        n_jobs=None, **kwargs):
     """
     Fit a Gaussian to every spatial pixel's spectrum in a wavelength window.
 
-    This is the same full-cube fitting used by the GUI's Gaussian mapping
-    dialog. Iterative sigma-clipping outlier rejection is always enabled.
+    This is the Gaussian map of the GUI. The GUI takes the window and the noise region from the
+    markers of the 1D fit (Fit Left, Fit Right, Noise Left and Noise Right). Here, pass the result
+    of fit_line as ``fit``, and the map uses the markers of that fit. Or give the four numbers.
+    Iterative sigma-clipping outlier rejection is always enabled.
 
     Args:
         cube_data (CubeData): Loaded cube from load_cube()
-        lam_min (float, optional): Minimum wavelength for the fit window (default: full range)
-        lam_max (float, optional): Maximum wavelength for the fit window (default: full range)
+        fit (GaussianFitResult, optional): Result of fit_line (or of load_fit) with a noise region.
+            The map uses its fit window and its noise region. Give either ``fit`` or the four numbers below
+        lam_min (float, optional): Left edge of the fit window, in the wavelength unit of the cube
+        lam_max (float, optional): Right edge of the fit window
+        noise_min (float, optional): One edge of a line-free noise region. The GUI asks for it in a map
+        noise_max (float, optional): The other edge of the noise region
         n_jobs (int, optional): Number of worker processes (default: auto-detect CPUs)
         **kwargs: Passed through to fit_gaussians_per_pixel (e.g. fac_above_stdres,
-            noise_min, noise_max, lambda_0, progress_callback)
+            lambda_0, progress_callback). ``lambda_0`` is the rest wavelength that seeds the fit; the GUI
+            uses the nearest line of the HITRAN lines that you loaded
 
     Returns:
         dict: 2D parameter maps - 'amplitude', 'center', 'sigma', 'fwhm', 'area',
             'r_squared', 'success', 'is_detection', 'is_upper_limit'
 
+    Raises:
+        TypeError: if ``fit`` is not the result of fit_line
+        ValueError: if ``fit`` is given together with one of the four numbers, the window or the noise region
+            is missing, or the noise region has fewer than 4 wavelength samples
+
     Example:
         >>> cube = load_cube("data.fits")
-        >>> maps = create_gaussian_map(cube, lam_min=4.65, lam_max=4.70)
+        >>> fit = fit_line(cube.wavelength, cube.spectrum, 4.65, 4.70, noise_min=4.72, noise_max=4.78)
+        >>> maps = create_gaussian_map(cube, fit)
         >>> print(f"Detections: {maps['is_detection'].sum()}")
     """
+    if fit is not None:
+        if not hasattr(fit, 'fit_window'):
+            raise TypeError("fit must be the result of fit_line. To give the window as numbers, "
+                            "use lam_min=, lam_max=, noise_min= and noise_max=.")
+        if any(value is not None for value in (lam_min, lam_max, noise_min, noise_max)):
+            raise ValueError("Give a fit or the numbers lam_min, lam_max, noise_min and noise_max, not both.")
+        if fit.fit_window is None:
+            raise ValueError("This fit has no fit window. Make it with fit_line, or load a single-line fit file.")
+        lam_min, lam_max = fit.fit_window
+        if fit.noise_window is not None:
+            noise_min, noise_max = fit.noise_window
+
+    if lam_min is None or lam_max is None:
+        raise ValueError("A Gaussian map needs the fit window. Give a fit, or lam_min and lam_max.")
+    # The GUI stops here too ("You MUST define a noise region for map fitting").
+    if noise_min is None or noise_max is None:
+        raise ValueError("A Gaussian map needs a noise region. Give noise_min and noise_max, or a fit "
+                         "that was made with them.")
+
     wl = cube_data.wavelength
     if hasattr(wl, 'value'):
         wl = wl.value
+    low, high = min(noise_min, noise_max), max(noise_min, noise_max)
+    n_noise = int(np.count_nonzero((wl >= low) & (wl <= high)))
+    if n_noise < MIN_NOISE_POINTS:
+        raise ValueError(f"Only {n_noise} wavelength sample(s) in the noise region. The map fit needs at least "
+                         f"{MIN_NOISE_POINTS}. Move the two edges of the noise region further apart.")
     return _fit_gaussians_per_pixel_internal(
         cube=cube_data.cube,
         wavelength=wl,
         lam_min=lam_min,
         lam_max=lam_max,
+        noise_min=low,
+        noise_max=high,
         n_jobs=n_jobs,
         header=cube_data.header,
         wave_unit=cube_data.wave_unit,
@@ -1273,7 +1277,8 @@ def export_residual_cube(cube_data, maps, out_path="residual_cube.fits"):
 
     Example:
         >>> cube = load_cube("data.fits")
-        >>> maps = create_gaussian_map(cube, lam_min=4.65, lam_max=4.70)
+        >>> fit = fit_line(cube.wavelength, cube.spectrum, 4.65, 4.70, noise_min=4.72, noise_max=4.78)
+        >>> maps = create_gaussian_map(cube, fit)
         >>> export_residual_cube(cube, maps, out_path="residual.fits")
     """
     residuals = maps.get('residuals_cube') if maps is not None else None
@@ -1290,7 +1295,8 @@ from .flux_map_extractor import (
     extract_flux_from_spectrum as _extract_flux_internal,
     create_flux_map as _create_flux_map_internal,
 )
-from .line_catalog import load_CO_line_catalog, load_contaminating_lines_catalog
+from .line_catalog import load_target_lines_catalog, load_contaminating_lines_catalog, target_species_label
+from .rotational_diagram_h2_fitter import compute_line_fluxes_collective as _compute_line_fluxes_collective
 
 def extract_flux(wavelength, spectrum, target_catalog_path, contamination_catalog_path=None,
                      continuum_params=None,
@@ -1302,8 +1308,11 @@ def extract_flux(wavelength, spectrum, target_catalog_path, contamination_catalo
     Args:
         wavelength (array-like): Wavelength values in same units as catalog
         spectrum (array-like): Flux values
-        target_catalog_path (str): Path to target line catalog (ECSV format)
-        contamination_catalog_path (str, optional): Path to contaminant lines catalog
+        target_catalog_path (str): Path to the target lines. A .csv file is a custom line list with the
+            columns species and wavelength (um), the same file that Import from CSV reads in the GUI.
+            Any other file is an ECSV catalog with the columns species and line_wave_um.
+        contamination_catalog_path (str, optional): Path to contaminant lines catalog (CSV with the
+            columns species and wavelength)
         continuum_params (dict, optional): Override the default continuum-fitting
             parameters (window_size, sigma_threshold, peak_width, peak_distance,
             peak_exclusion, iterations, smoothing_factor). If None, uses the defaults,
@@ -1320,10 +1329,10 @@ def extract_flux(wavelength, spectrum, target_catalog_path, contamination_catalo
     Returns:
         dict: Results containing:
             - 'flux': Total flux, in erg/s/cm2 if header/wave_unit were given
-              and the conversion is supported for this instrument, else native units
+              and the conversion is supported for this instrument, else cube units
             - 'contam_flux': Total flux attributed to contaminating lines, same units
             - 'flux_unit': unit of 'flux'/'contam_flux'
-            - 'mean_continuum': Mean continuum level used for the fit (native units)
+            - 'mean_continuum': Mean continuum level used for the fit (cube units)
             - 'detected_lines': DataFrame of individual detected line fits
             - 'residuals': DataFrame of fit residuals
             - 'continuum_curve': DataFrame of the fitted continuum vs wavelength
@@ -1343,7 +1352,7 @@ def extract_flux(wavelength, spectrum, target_catalog_path, contamination_catalo
     spectrum, header = _spectrum_and_header(spectrum, header)
 
     # Load catalogs from files
-    target_catalog = load_CO_line_catalog(target_catalog_path)
+    target_catalog = load_target_lines_catalog(target_catalog_path)
     contam_catalog = None
     if contamination_catalog_path:
         contam_catalog = load_contaminating_lines_catalog(contamination_catalog_path)
@@ -1364,7 +1373,7 @@ def extract_flux(wavelength, spectrum, target_catalog_path, contamination_catalo
     return result
 
 
-def create_flux_map(cube_data, target_catalog_path=None, contamination_catalog_path=None, n_jobs=8,
+def create_flux_map(cube_data, target_catalog_path=None, contamination_catalog_path=None, n_jobs=None,
                         wavelength_min=None, wavelength_max=None, continuum_params=None):
     """Create a 2D map of target-line flux across the entire data cube:
     HITRAN CO by default, or a custom target_catalog_path. Same algorithm
@@ -1372,10 +1381,13 @@ def create_flux_map(cube_data, target_catalog_path=None, contamination_catalog_p
 
     Args:
         cube_data (CubeData): Loaded cube from load_cube()
-        target_catalog_path (str, optional): Path to target line catalog (ECSV format).
-                                         If None, automatically fetches CO from HITRAN.
-        contamination_catalog_path (str, optional): Path to contaminant lines
-        n_jobs (int): Number of parallel jobs (default 8)
+        target_catalog_path (str, optional): Path to the target lines. A .csv file is a custom line list
+            with the columns species and wavelength (um), the same file that Import from CSV reads in
+            the GUI. Any other file is an ECSV catalog with the columns species and line_wave_um.
+            If None, automatically fetches CO from HITRAN.
+        contamination_catalog_path (str, optional): Path to contaminant lines (CSV with the columns
+            species and wavelength). It works with a target_catalog_path and with the HITRAN CO default.
+        n_jobs (int, optional): Number of worker threads. None uses the CPU cores, at most 4, as the GUI does.
         wavelength_min (float, optional): Min wavelength to fit, and for the HITRAN
             search when target_catalog_path is None (auto-detect if None)
         wavelength_max (float, optional): Max wavelength to fit, and for the HITRAN
@@ -1387,7 +1399,7 @@ def create_flux_map(cube_data, target_catalog_path=None, contamination_catalog_p
     Returns:
         dict: Map data containing:
             - 'flux_map': 2D array of flux per pixel, in erg/s/cm2 if cube_data.header
-              supports the conversion (see 'flux_unit'), else the cube's native flux unit.
+              supports the conversion (see 'flux_unit'), else the cube's cube flux unit.
               A pixel with no detected line is NaN
             - 'contam_flux_map': 2D array of contaminating-line flux per pixel, same units
               as 'flux_map'. A pixel with no detected contaminating line is NaN
@@ -1406,7 +1418,7 @@ def create_flux_map(cube_data, target_catalog_path=None, contamination_catalog_p
 
     Example:
         >>> cube = load_cube("data.fits")
-        >>> flux_map_result = create_flux_map(cube, n_jobs=4)
+        >>> flux_map_result = create_flux_map(cube)
         >>> print(f"Map shape: {flux_map_result['flux_map'].shape}, unit: {flux_map_result['flux_unit']}")
     """
     # If no catalog provided, fetch CO from HITRAN automatically (the default target species --
@@ -1434,20 +1446,22 @@ def create_flux_map(cube_data, target_catalog_path=None, contamination_catalog_p
         # flux_map_extractor expects a DataFrame with a 'line_wave_um' column;
         # fetch_hitran_data returns a list of dicts with 'wavelength' instead
         target_catalog = pd.DataFrame(hitran_lines).rename(columns={'wavelength': 'line_wave_um'})
-        contam_catalog = None
     else:
-        # Load catalogs from files (original behavior)
-        target_catalog = load_CO_line_catalog(target_catalog_path)
-        contam_catalog = None
-        if contamination_catalog_path:
-            contam_catalog = load_contaminating_lines_catalog(contamination_catalog_path)
+        target_catalog = load_target_lines_catalog(target_catalog_path)
 
-    return _create_flux_map_internal(
+    # The contaminating lines work with any target lines, as in the GUI
+    contam_catalog = None
+    if contamination_catalog_path:
+        contam_catalog = load_contaminating_lines_catalog(contamination_catalog_path)
+
+    result = _create_flux_map_internal(
         cube_data, target_catalog, contam_catalog,
         n_jobs=n_jobs,
         continuum_params=continuum_params,
         wave_min=wavelength_min, wave_max=wavelength_max,
     )
+    result['species'] = target_species_label(target_catalog)
+    return result
 
 
 # --- Rotational Diagram API ---
@@ -1502,157 +1516,219 @@ def rotational_diagram(fluxes, flux_errors, molecular_data=None, OPR=None, fit_o
 
 
 # --- Rotational Diagram Map API ---
-# Per-pixel maps, one cube or several at different pixel scales (rotational_diagram_map.py).
+# Run Fit and Run Map of the rotational diagram window, for one cube or several at different
+# pixel scales (rotational_diagram_map.py). A line from the same cube repeats that cube in the pairs.
 
 from .rotational_diagram_map import (
-    fit_pixel as _rdm_fit_pixel,
-    fit_region as _rdm_fit_region,
+    fit_summed_spectrum as _rdm_fit_summed_spectrum,
     create_rotational_diagram_map as _rdm_create_map,
-    fit_region_multi as _rdm_fit_region_multi,
-    create_rotational_diagram_map_multi as _rdm_create_map_multi,
-    fit_pixel_multi as _rdm_fit_pixel_multi,
+    fit_map_pixel as _rdm_fit_map_pixel,
+    _line_keys as _rdm_line_keys, _build_molecular_data as _rdm_build_molecular_data,
     save_rotational_diagram_map_fits as _rdm_save_fits,
     STATUS_OK, STATUS_NO_DATA, STATUS_TOO_FEW_LINES, STATUS_FIT_FAILED,
 )
 
 
-def fit_region(cube_data, line_table, mask=None, molecule='H2', isotopologue=1, opr=None,
-               fit_opr=False, opr_grid=None, dist_pc=None, r_au=None, min_lines=3,
-               dedup_tol_um=1e-5, contam_lines=None, fit2t=False):
-    """Fit one rotational diagram to a cube's summed spectrum over a region.
-    This is the same fit the GUI's Run Fit button runs. Pass a mask to sum
-    only some pixels, or omit it to sum the whole cube.
+def load_contaminating_lines(path):
+    """Read a file of contaminating lines. This is the Load Contaminating Lines button of the rotational diagram
+    window. The file is a CSV with the columns species and wavelength (um), the same as the Contam. Lines button of
+    the Flux Map reads. Give the result as ``contam_lines`` to calculate_fluxes and to the map functions.
 
     Args:
-        cube_data (CubeData): Loaded cube from load_cube()
-        line_table (list): Line dicts with 'wavelength', 'a_coeff', 'e_upper', 'Gp',
-            and 'branch'/'j_lower' for H2 S-branch lines -- the same rows the GUI's
-            HITRAN fetch or CSV import populate
-        mask (np.ndarray, optional): 2D boolean array, same spatial shape as the
-            cube. True pixels are summed; None sums every pixel
+        path (str): Path of the CSV file
+
+    Returns:
+        pandas.DataFrame: The lines, with the column line_wave_um (and species)
+
+    Raises:
+        ValueError: if the file has no species or wavelength column, or no valid row
+
+    Example:
+        >>> contam = load_contaminating_lines("H2_ContaminatingLines.csv")
+    """
+    return load_contaminating_lines_catalog(path)
+
+
+def calculate_fluxes(cubes, lines, contam_lines=None, region_masks=None):
+    """Calculate the flux of each line from the summed spectrum of the cube that covers it. This is the Calculate
+    Fluxes button of the rotational diagram window. The lines of one cube are fitted together, so lines that blend
+    do not count the same flux twice. The first cube whose wavelength range holds the line is used. The spectrum is
+    the sum of all pixels, or of the pixels in a region.
+
+    Args:
+        cubes (CubeData or list): Loaded cube, or a list of them
+        lines (list): Line dicts with 'wavelength' (um), as the rows of fetch_hitran_lines or load_line_fluxes
+        contam_lines (pandas.DataFrame or str, optional): Contaminating lines, or the path of their file
+            (see load_contaminating_lines). They get their own component in the fit
+        region_masks (dict, optional): {CubeData: 2D boolean mask}. Only these pixels are summed for that cube, as with
+            Import Region in the GUI. A cube that is not in the dict sums every pixel
+
+    Returns:
+        list: A copy of every line dict, with the keys 'flux' and 'flux_error' (erg/s/cm2), 'flux_error_percent',
+        'upper_limit' (True when the line is below the detection threshold), 'flux_upper_limit' (the flux limit),
+        'calculated' (True), 'source_file' and 'instrument'. A line that could not be fitted gets none of these keys,
+        and a warning says why
+
+    Raises:
+        ValueError: if no cube covers the wavelength of a line
+
+    Example:
+        >>> lines = fetch_hitran_lines(6.0, 7.0, "H2")
+        >>> lines = calculate_fluxes(cubes, lines)
+        >>> fit = run_fit(lines, dist_pc=140.0)
+    """
+    if isinstance(contam_lines, (str, os.PathLike)):
+        contam_lines = load_contaminating_lines(contam_lines)
+    cubes = list(cubes) if isinstance(cubes, (list, tuple)) else [cubes]
+    results = [dict(line) for line in lines]
+
+    # Find each line's covering cube (first match wins).
+    rows_by_cube = {}
+    for row, line in enumerate(results):
+        wavelength = line['wavelength']
+        for index, cube in enumerate(cubes):
+            axis = _as_float_array(cube.wavelength)
+            if axis[0] <= wavelength <= axis[-1]:
+                rows_by_cube.setdefault(index, []).append(row)
+                break
+        else:
+            raise ValueError(f"No cube covers {wavelength:.6f} um (line {row + 1}).")
+
+    for index, rows in rows_by_cube.items():
+        cube = cubes[index]
+        # Sum the cube's spectrum inside the region, if there is one.
+        if cube.cube.ndim != 3:
+            spectrum = cube.cube
+        else:
+            mask = region_masks.get(cube) if region_masks else None
+            if mask is None:
+                spectrum = np.nansum(cube.cube, axis=(1, 2))
+            else:
+                spectrum = np.nansum(np.where(mask[np.newaxis, :, :], cube.cube, np.nan), axis=(1, 2))
+        wavelength = _as_float_array(cube.wavelength)
+        if wavelength[0] > wavelength[-1]:
+            wavelength = wavelength[::-1]
+            spectrum = spectrum[::-1]
+        group = _compute_line_fluxes_collective(
+            wavelength, spectrum, [results[row]['wavelength'] for row in rows], cube.header,
+            contam_lines=contam_lines)
+        source = os.path.basename(cube.filename) if cube.filename else "?"
+        for row, fit in zip(rows, group):
+            if not fit["success"]:
+                warnings.warn(f"{fit['message']} for line {results[row]['wavelength']:.6f}")
+                continue
+            flux, error = fit["flux_cgs"], fit["flux_error_cgs"]
+            results[row].update({
+                'flux': flux, 'flux_error': error,
+                'flux_error_percent': (error / flux) * 100 if error is not None and flux > 0 else None,
+                'upper_limit': bool(fit["is_upper_limit"]), 'flux_upper_limit': fit["F_ul_cgs"],
+                'calculated': True, 'source_file': source, 'instrument': cube.instrument,
+            })
+        n_upper = sum(1 for fit in group if fit.get("success") and fit.get("is_upper_limit"))
+        n_failed = sum(1 for fit in group if not fit.get("success"))
+        print(f"[OK] {source}: {len(group) - n_failed - n_upper} detection(s), {n_upper} upper limit(s), "
+              f"{n_failed} failed line(s)")
+    return results
+
+
+def run_fit(lines, molecule='H2', isotopologue=1, opr=None, fit_opr=False, opr_grid=None, dist_pc=None, r_au=None,
+            fit2t=False):
+    """Fit a rotational diagram to the line fluxes. This is the Run Fit button of the rotational diagram window.
+    The lines come from calculate_fluxes (the Calculate Fluxes button), or from load_line_fluxes (Import from
+    CSV). A line that is an upper limit is fitted as one: its flux is the flux limit, and the fit changes to the
+    Bayesian censored regression. A line with no flux error is left out of the fit.
+
+    Args:
+        lines (list): Line dicts with 'flux', a flux error ('flux_error' or 'flux_error_percent'), 'upper_limit' and
+            the HITRAN constants 'a_coeff', 'e_upper', 'Gp' (and 'j_lower', 'branch' for H2)
+        molecule (str): Species name; 'H2' uses the OPR-capable fitter
+        isotopologue (int): HITRAN isotopologue number, ignored for H2
+        opr (float, optional): Fixed ortho-para ratio, H2 only
+        fit_opr (bool): Fit the ortho-para ratio on a grid, H2 only. The window shows this as the Fit OPR box
+        opr_grid (array, optional): OPR values to search. The window builds it from its Advanced boxes (minimum,
+            maximum and number of steps), for example numpy.linspace(0.1, 5.0, 200)
+        dist_pc (float): Source distance in parsecs. Required, no default is assumed
+        r_au (float, optional): Emitting region radius in AU. None reports N as a total molecule count
+        fit2t (bool): Report the two-temperature fit instead of 1T
+
+    Returns:
+        dict: The result of rotational_diagram: '1T' or '2T' (and 'OPR' for H2), and '_plot_data'. Draw it with plot
+
+    Raises:
+        ValueError: if a line has no flux, or no HITRAN constants, or two lines share a fit index, or dist_pc is missing
+
+    Example:
+        >>> lines = calculate_fluxes(cube, fetch_hitran_lines(6.0, 7.0, "H2"))
+        >>> fit = run_fit(lines, dist_pc=140.0, r_au=17.5)
+        >>> ax = plot(fit)
+    """
+    chosen = []
+    for row, line in enumerate(lines, start=1):
+        # Never fit a line with no real A_ul/E_u/g_u
+        if not line.get('hitran_matched', True) and any(key not in line for key in ('a_coeff', 'e_upper', 'Gp')):
+            raise ValueError(f"Line {row} has no HITRAN match and is missing A_ul/E_u/g_u. "
+                             "Add them, or leave the line out.")
+        is_upper_limit = bool(line.get('upper_limit'))
+        # An upper limit is fitted with its flux limit. If it has none, with its flux.
+        flux = line.get('flux_upper_limit') if is_upper_limit and line.get('flux_upper_limit') is not None \
+            else line.get('flux')
+        if flux is None:
+            raise ValueError(f"Missing flux for line {row}.")
+        error = line.get('flux_error')
+        if error is None and line.get('flux_error_percent') is not None:
+            error = flux * (line['flux_error_percent'] / 100.0)
+        chosen.append((line, float(flux), None if error is None else float(error), is_upper_limit))
+    if not chosen:
+        raise ValueError("No lines were given.")
+
+    # H2 keys by the line's own j_lower, so the ortho/para check is right for any line selection.
+    keys = _rdm_line_keys([entry[0] for entry in chosen], molecule)
+    fluxes, flux_errors, upper_limits = {}, {}, {}
+    for key, (line, flux, error, is_upper_limit) in zip(keys, chosen):
+        fluxes[key] = flux
+        if error is not None:
+            flux_errors[key] = error
+        if is_upper_limit:
+            upper_limits[key] = True
+    molecular_data = _rdm_build_molecular_data([entry[0] for entry in chosen], keys, molecule)
+    return rotational_diagram(fluxes, flux_errors, molecular_data=molecular_data, OPR=opr, fit_opr=fit_opr,
+                              opr_grid=opr_grid, fit1T=not fit2t, fit2T=fit2t, R=r_au, dist=dist_pc,
+                              upper_limits=upper_limits, molecule=molecule, isotopologue=isotopologue)
+
+
+def fit_summed_spectrum(cubes_and_lines, imported_lines=None, molecule='H2', isotopologue=1, opr=None,
+            fit_opr=False, opr_grid=None, dist_pc=None, r_au=None, min_lines=3,
+            dedup_tol_um=1e-5, contam_lines=None, region_masks=None, imported_region_masks=None,
+            fit2t=False):
+    """Fit one rotational diagram to the summed spectrum of each cube, one line per pair.
+    This is the fit of the summed spectrum of the cubes in one call (each line fitted alone), and it is the
+    "whole-cube summed spectrum" fit that Run Map shows. calculate_fluxes and run_fit are the two buttons. No convolution or reprojection is needed
+    here, since every pixel of every cube is summed. A line can also come from a map that was made
+    before (see load_line_map): the function sums that map, because there is nothing left to fit.
+
+    Args:
+        cubes_and_lines (list): (CubeData, line_dict) pairs, one per line. A line dict has
+            'wavelength', 'a_coeff', 'e_upper', 'Gp', and 'branch'/'j_lower' for H2 S-branch
+            lines (the rows of fetch_hitran_lines or load_line_fluxes). Lines from the same cube
+            repeat that cube in the pairs. Can be empty when every line comes from a loaded map.
+        imported_lines (list, optional): Line dicts from load_line_map
         molecule (str): Species name; 'H2' uses the OPR-capable fitter
         isotopologue (int): HITRAN isotopologue number, ignored for H2
         opr (float, optional): Fixed ortho-para ratio, H2 only
         fit_opr (bool): Grid-search OPR to minimize chi-squared, H2 only
         opr_grid (array, optional): OPR values to search, H2 only
         dist_pc (float): Source distance in parsecs. Required, no default is assumed
-        r_au (float, optional): Emitting region radius in AU. None reports Ncol
-            as a total molecule count instead of a column density
+        r_au (float, optional): Emitting region radius in AU. None reports Ncol as a total
+            molecule count instead of a column density
         min_lines (int): Fewest detected lines needed before fitting
         dedup_tol_um (float): Co-located-line merge tolerance in microns
-        contam_lines (pd.DataFrame, optional): Contaminating lines to give their
-            own component in the fit, same format create_flux_map accepts
+        contam_lines (pd.DataFrame, optional): Contaminating lines to give their own component in
+            the fit, same format create_flux_map accepts
+        region_masks (dict, optional): {CubeData: 2D boolean mask}. Only these pixels are summed for that
+            cube, as with Import Region in the GUI. A cube that is not in the dict sums every pixel.
+        imported_region_masks (dict, optional): {id(line): 2D boolean mask} for a loaded map. A line
+            that is not in the dict sums its whole map.
         fit2t (bool): Report the two-temperature fit instead of 1T
-
-    Returns:
-        dict: 'status' (int, one of STATUS_OK/STATUS_NO_DATA/STATUS_TOO_FEW_LINES/
-            STATUS_FIT_FAILED), 'n_pixels', 'n_lines', and on STATUS_OK also
-            'results' (rotational_diagram()'s own return value, with a '1T' or
-            '2T' entry depending on fit2t); otherwise 'reason' explains why no
-            fit was attempted
-
-    Example:
-        >>> cube = load_cube("data.fits")
-        >>> result = fit_region(cube, line_table)
-        >>> if result['status'] == STATUS_OK:
-        ...     print(result['results']['1T']['T'])
-    """
-    return _rdm_fit_region(cube_data, line_table, mask=mask, molecule=molecule,
-                           isotopologue=isotopologue, opr=opr, fit_opr=fit_opr,
-                           opr_grid=opr_grid, dist_pc=dist_pc, r_au=r_au,
-                           min_lines=min_lines, dedup_tol_um=dedup_tol_um,
-                           contam_lines=contam_lines, fit2t=fit2t)
-
-
-def fit_pixel(cube_data, x, y, line_table, molecule='H2', isotopologue=1, opr=None,
-              fit_opr=False, opr_grid=None, dist_pc=None, r_au=None, min_lines=3,
-              dedup_tol_um=1e-5, contam_lines=None, n_sigma=DEFAULT_DETECTION_SIGMA, fit2t=False):
-    """Fit one rotational diagram to a single pixel's own spectrum.
-    This is fit_region for one pixel instead of a summed region.
-
-    Args:
-        cube_data (CubeData): Loaded cube from load_cube()
-        x (int): Spatial x pixel index
-        y (int): Spatial y pixel index
-        line_table (list): Line dicts, see fit_region
-        molecule, isotopologue, opr, fit_opr, opr_grid, dist_pc, r_au, min_lines, dedup_tol_um, contam_lines, fit2t: Same meaning as in fit_region
-        n_sigma (float): Detection threshold in noise sigmas. A line below it
-            is an upper limit and is left out of the fit. 3.0 by default
-
-    Returns:
-        dict: Same shape as fit_region's return, for this one pixel
-
-    Example:
-        >>> cube = load_cube("data.fits")
-        >>> result = fit_pixel(cube, 21, 21, line_table)
-    """
-    return _rdm_fit_pixel(cube_data, x, y, line_table, molecule=molecule,
-                          isotopologue=isotopologue, opr=opr, fit_opr=fit_opr,
-                          opr_grid=opr_grid, dist_pc=dist_pc, r_au=r_au,
-                          min_lines=min_lines, dedup_tol_um=dedup_tol_um,
-                          contam_lines=contam_lines, n_sigma=n_sigma, fit2t=fit2t)
-
-
-def create_rotational_diagram_map(cube_data, line_table, molecule='H2', isotopologue=1,
-                                   opr=None, fit_opr=False, opr_grid=None, dist_pc=None,
-                                   r_au=None, min_lines=3, dedup_tol_um=1e-5, n_jobs=8,
-                                   contam_lines=None, progress_callback=None, cancel_flag=None,
-                                   n_sigma=DEFAULT_DETECTION_SIGMA, fit2t=False):
-    """Fit a rotational diagram at every pixel of one cube.
-    Same fit as the GUI's Run Map button, run once per pixel.
-
-    Args:
-        cube_data (CubeData): Loaded cube from load_cube()
-        line_table (list): Line dicts, see fit_region
-        molecule, isotopologue, opr, fit_opr, opr_grid, dist_pc, r_au, dedup_tol_um, contam_lines: Same meaning as in fit_region
-        min_lines (int): Fewest lines a pixel needs, checked separately at each
-            pixel -- one pixel can use different lines than its neighbor. Raise
-            this for fit2t (a 2T fit has 4 free parameters, not 2)
-        n_jobs (int): Worker threads, one cube row per task
-        progress_callback (callable, optional): progress_callback(done_pixels, total_pixels)
-        cancel_flag (object, optional): Object with a `.cancelled` attribute, checked
-            between rows so a long-running map can be stopped early
-        n_sigma (float): Detection threshold in noise sigmas, 3.0 by default. A line
-            below it is an upper limit and stays NaN in the maps. Not applied to
-            'region_fit', whose whole-cube sum keeps the 3-sigma rule
-        fit2t (bool): Report the two-temperature fit instead of 1T, at every pixel
-
-    Returns:
-        dict: 'T', 'T_err' (2D float32, K), 'Ncol', 'Ncol_err' (2D float64, cm^-2, or molecules if r_au is None) --
-            component 1 (1T's only component, or 2T's T1); 'T2', 'T2_err',
-            'Ncol2', 'Ncol2_err' (2T's T2 component, all-NaN when fit2t is False);
-            'fit2t', 'n_lines' (2D int, lines used per pixel), 'status' (2D int, one
-            of STATUS_OK/STATUS_NO_DATA/STATUS_TOO_FEW_LINES/STATUS_FIT_FAILED),
-            'region_fit' (the whole-cube-summed anchor fit, same as fit_region's
-            return), plus 'header', 'wave_range', 'molecule', 'dist_pc', 'r_au',
-            'opr', 'kept_lines', 'dropped_lines'
-
-    Raises:
-        ValueError: if a multi-cube list is not on one spatial grid
-
-    Example:
-        >>> cube = load_cube("data.fits")
-        >>> result = create_rotational_diagram_map(cube, line_table, n_jobs=4)
-        >>> print(f"Fitted {(result['status'] == STATUS_OK).sum()} pixels")
-    """
-    return _rdm_create_map(cube_data, line_table, molecule=molecule,
-                           isotopologue=isotopologue, opr=opr, fit_opr=fit_opr,
-                           opr_grid=opr_grid, dist_pc=dist_pc, r_au=r_au,
-                           min_lines=min_lines, dedup_tol_um=dedup_tol_um, n_jobs=n_jobs,
-                           contam_lines=contam_lines, progress_callback=progress_callback,
-                           cancel_flag=cancel_flag, n_sigma=n_sigma, fit2t=fit2t)
-
-
-def fit_region_multi(cubes_and_lines, molecule='H2', isotopologue=1, opr=None,
-                      fit_opr=False, opr_grid=None, dist_pc=None, r_au=None,
-                      min_lines=3, dedup_tol_um=1e-5, contam_lines=None, fit2t=False):
-    """Fit one rotational diagram from several cubes at once, one line per cube.
-    This is fit_region for many cubes instead of one. No convolution or
-    reprojection is needed here, since every pixel of every cube is summed.
-
-    Args:
-        cubes_and_lines (list): (CubeData, line_dict) pairs, one per input cube
-        molecule, isotopologue, opr, fit_opr, opr_grid, dist_pc, r_au, min_lines, dedup_tol_um, contam_lines, fit2t: Same meaning as in fit_region
 
     Returns:
         dict: 'status' (int, one of STATUS_OK/STATUS_TOO_FEW_LINES/STATUS_FIT_FAILED),
@@ -1662,89 +1738,119 @@ def fit_region_multi(cubes_and_lines, molecule='H2', isotopologue=1, opr=None,
     Example:
         >>> cubes_and_lines = [(load_cube("h2_s1.fits"), {"wavelength": 17.034846}),
         ...                    (load_cube("h2_s2.fits"), {"wavelength": 12.278612})]
-        >>> result = fit_region_multi(cubes_and_lines)
+        >>> result = fit_summed_spectrum(cubes_and_lines, dist_pc=140.0)
     """
-    return _rdm_fit_region_multi(cubes_and_lines, molecule=molecule,
-                                 isotopologue=isotopologue, opr=opr, fit_opr=fit_opr,
-                                 opr_grid=opr_grid, dist_pc=dist_pc, r_au=r_au,
-                                 min_lines=min_lines, dedup_tol_um=dedup_tol_um,
-                                 contam_lines=contam_lines, fit2t=fit2t)
+    return _rdm_fit_summed_spectrum(cubes_and_lines, imported_lines, molecule=molecule,
+                        isotopologue=isotopologue, opr=opr, fit_opr=fit_opr,
+                        opr_grid=opr_grid, dist_pc=dist_pc, r_au=r_au,
+                        min_lines=min_lines, dedup_tol_um=dedup_tol_um,
+                        contam_lines=contam_lines, region_masks=region_masks,
+                        imported_region_masks=imported_region_masks, fit2t=fit2t)
 
 
-def create_rotational_diagram_map_multi(cubes_and_lines, molecule='H2', isotopologue=1,
-                                         opr=None, fit_opr=False, opr_grid=None,
-                                         dist_pc=None, r_au=None, min_lines=3,
-                                         dedup_tol_um=1e-5, n_jobs=8, contam_lines=None,
-                                         progress_callback=None, cancel_flag=None, n_sigma=DEFAULT_DETECTION_SIGMA,
-                                         fit2t=False):
-    """Fit a rotational diagram at every pixel of a common grid built from
-    several cubes at different pixel scales, one line per cube. Convolves
-    and reprojects each cube onto that grid first, then fits like Run Map.
+def create_rotational_diagram_map(cubes_and_lines, imported_lines=None, molecule='H2', isotopologue=1,
+                                  opr=None, fit_opr=False, opr_grid=None, dist_pc=None, r_au=None,
+                                  min_lines=3, dedup_tol_um=1e-5, n_jobs=None, contam_lines=None,
+                                  region_fit=None, progress_callback=None, cancel_flag=None,
+                                  region_masks=None, imported_region_masks=None,
+                                  n_sigma=DEFAULT_DETECTION_SIGMA, fit2t=False):
+    """Fit a rotational diagram at every pixel: Calculate Maps, Convolve Maps and Run Map in one call.
+    Each line is fit on the grid of its own cube (calculate_maps), every map is convolved onto the grid
+    of the line with the longest wavelength (convolve_maps), and a diagram is fit at every pixel (run_map).
+    A line can also come from a map that was made before (see load_line_map).
+    Scripts that call this need an ``if __name__ == "__main__":`` guard on Windows/macOS.
 
     Args:
-        cubes_and_lines (list): (CubeData, line_dict) pairs, one per input cube,
-            at least 2
-        molecule, isotopologue, opr, fit_opr, opr_grid, dist_pc, r_au, min_lines, dedup_tol_um, contam_lines, fit2t: Same meaning as in fit_region
-        n_jobs (int): Worker threads for each cube's native-grid extraction
+        cubes_and_lines (list): (CubeData, line_dict) pairs, one per line. Lines from the same cube
+            repeat that cube in the pairs. Can be empty when every line comes from a loaded map.
+        imported_lines (list, optional): Line dicts from load_line_map
+        molecule (str): Species name; 'H2' uses the OPR-capable fitter
+        isotopologue (int): HITRAN isotopologue number, ignored for H2
+        opr (float, optional): Fixed ortho-para ratio, H2 only
+        fit_opr (bool): Grid-search OPR at every pixel, H2 only
+        opr_grid (array, optional): OPR values to search, H2 only
+        dist_pc (float): Source distance in parsecs. Required, no default is assumed
+        r_au (float, optional): Emitting region radius in AU. A map does not use the value: with a
+            radius, N is per cm^2 of each pixel's own area. Without one, N is molecules per pixel
+        min_lines (int): Fewest lines a pixel needs. Raise this for fit2t (a 2T fit has 4 free parameters)
+        dedup_tol_um (float): Co-located-line merge tolerance in microns
+        n_jobs (int, optional): Worker processes for each cube's extraction on its own grid. None uses the
+            CPU cores (at most 8). The available memory can lower any value, as in the GUI.
+        contam_lines (pd.DataFrame, optional): Contaminating lines, same format create_flux_map accepts
+        region_fit (dict, optional): Result of fit_summed_spectrum, to add the fit of the summed region. None runs it here
         progress_callback (callable, optional): progress_callback(done_units, total_units),
-            spanning every native-grid extraction plus the final per-pixel fit
+            spanning every extraction plus the final per-pixel fit
         cancel_flag (object, optional): Object with a `.cancelled` attribute
+        region_masks (dict, optional): {CubeData: 2D boolean mask}. Only these pixels are fitted for that
+            cube, and only these pixels are summed for region_fit.
+        imported_region_masks (dict, optional): {id(line): 2D boolean mask} for a loaded map
         n_sigma (float): Detection threshold in noise sigmas, 3.0 by default. Applies
-            to the native fits only; the convolved maps get no second test. Not applied
-            to 'region_fit', whose whole-cube sum keeps the 3-sigma rule
+            to the fits of the cube lines only; the convolved maps get no second test, and a loaded
+            map is used as it is
 
     Returns:
         dict: 'T', 'T_err' (2D float32, K), 'Ncol', 'Ncol_err' (2D float64, cm^-2, or molecules if r_au is None) --
             component 1; 'T2', 'T2_err', 'Ncol2', 'Ncol2_err' (2T's T2 component,
             all-NaN when fit2t is False); 'fit2t', 'n_lines' (2D int), 'status' (2D
-            int, see create_rotational_diagram_map), 'region_fit' (the whole-cube-
-            summed anchor fit, same as fit_region_multi's return), plus 'dst_wcs'
+            int, one of STATUS_OK/STATUS_NO_DATA/STATUS_TOO_FEW_LINES/STATUS_FIT_FAILED), 'region_fit' (the
+            summed-spectrum fit, same as the return of fit_summed_spectrum), plus 'dst_wcs'
             (the new common-grid WCS), 'molecule', 'dist_pc', 'r_au', 'opr',
             'min_lines', 't_cap', 'worst_pix_arcsec', 'kept_lines', 'dropped_lines'
 
     Raises:
-        ValueError: if fewer than 2 pairs are given, a cube has no readable
-            celestial WCS/pixel scale, or two inputs share no sky coverage
+        ValueError: if no line is given, a map has no celestial WCS or pixel scale, or two inputs
+            share no sky coverage
 
     Example:
         >>> cubes_and_lines = [(load_cube("h2_s1.fits"), {"wavelength": 17.034846}),
         ...                    (load_cube("h2_s2.fits"), {"wavelength": 12.278612})]
-        >>> result = create_rotational_diagram_map_multi(cubes_and_lines, n_jobs=4)
+        >>> result = create_rotational_diagram_map(cubes_and_lines, dist_pc=140.0)
         >>> print(f"Common grid: {result['T'].shape}, worst pixel scale: "
         ...       f"{result['worst_pix_arcsec']:.4f} arcsec")
     """
-    return _rdm_create_map_multi(cubes_and_lines, molecule=molecule,
-                                 isotopologue=isotopologue, opr=opr, fit_opr=fit_opr,
-                                 opr_grid=opr_grid, dist_pc=dist_pc, r_au=r_au,
-                                 min_lines=min_lines, dedup_tol_um=dedup_tol_um,
-                                 n_jobs=n_jobs, contam_lines=contam_lines,
-                                 progress_callback=progress_callback, cancel_flag=cancel_flag,
-                                 n_sigma=n_sigma, fit2t=fit2t)
+    return _rdm_create_map(cubes_and_lines, imported_lines, molecule=molecule,
+                           isotopologue=isotopologue, opr=opr, fit_opr=fit_opr,
+                           opr_grid=opr_grid, dist_pc=dist_pc, r_au=r_au,
+                           min_lines=min_lines, dedup_tol_um=dedup_tol_um,
+                           n_jobs=n_jobs, contam_lines=contam_lines, region_fit=region_fit,
+                           progress_callback=progress_callback, cancel_flag=cancel_flag,
+                           region_masks=region_masks, imported_region_masks=imported_region_masks,
+                           n_sigma=n_sigma, fit2t=fit2t)
 
 
-def fit_pixel_multi(result, x, y, molecule='H2', isotopologue=1, opr=None, fit_opr=False,
+def fit_map_pixel(result, x, y, molecule='H2', isotopologue=1, opr=None, fit_opr=False,
                      opr_grid=None, dist_pc=None, r_au=None, min_lines=3, fit2t=False):
-    """Re-fit one pixel of a create_rotational_diagram_map_multi result.
+    """Re-fit one pixel of a create_rotational_diagram_map result.
     Uses its cached per-line maps instead of redoing the convolution.
 
     Args:
-        result (dict): Output of create_rotational_diagram_map_multi
+        result (dict): Output of create_rotational_diagram_map
         x (int): Spatial x index on the result's common grid
         y (int): Spatial y index on the result's common grid
-        molecule, isotopologue, opr, fit_opr, opr_grid, dist_pc, r_au, min_lines, fit2t: Same meaning as in fit_region
+        molecule (str): Species name; 'H2' uses the OPR-capable fitter
+        isotopologue (int): HITRAN isotopologue number, ignored for H2
+        opr (float, optional): Fixed ortho-para ratio, H2 only
+        fit_opr (bool): Grid-search OPR, H2 only
+        opr_grid (array, optional): OPR values to search, H2 only
+        dist_pc (float): Source distance in parsecs. Required, no default is assumed
+        r_au (float, optional): Emitting region radius in AU. With a radius, N is per cm^2 of that
+            pixel's own area. Without one, N is molecules per pixel
+        min_lines (int): Fewest detected lines needed before fitting
+        fit2t (bool): Report the two-temperature fit instead of 1T
 
     Returns:
-        dict: Same shape as fit_pixel's return, for this pixel of the common grid
+        dict: 'status' (int, one of STATUS_OK/STATUS_NO_DATA/STATUS_TOO_FEW_LINES/STATUS_FIT_FAILED),
+            'n_lines' (int), and on STATUS_OK also 'results' (with '1T' or '2T'); otherwise 'reason'
 
     Raises:
         KeyError: if `result` has no cached per-line maps (predates this
             function, or came from a different map type)
 
     Example:
-        >>> result = create_rotational_diagram_map_multi(cubes_and_lines)
-        >>> refit = fit_pixel_multi(result, 10, 15, fit_opr=True)
+        >>> result = create_rotational_diagram_map(cubes_and_lines)
+        >>> refit = fit_map_pixel(result, 10, 15, fit_opr=True)
     """
-    return _rdm_fit_pixel_multi(result, x, y, molecule=molecule, isotopologue=isotopologue,
+    return _rdm_fit_map_pixel(result, x, y, molecule=molecule, isotopologue=isotopologue,
                                 opr=opr, fit_opr=fit_opr, opr_grid=opr_grid,
                                 dist_pc=dist_pc, r_au=r_au, min_lines=min_lines, fit2t=fit2t)
 
@@ -1755,15 +1861,15 @@ def save_rotational_diagram_map_fits(result, output_path):
     plus T2/T2_err/Ncol2/Ncol2_err when the result is a 2T fit.
 
     Args:
-        result (dict): Output of create_rotational_diagram_map or
-            create_rotational_diagram_map_multi
+        result (dict): Output of create_rotational_diagram_map, run_map or
+            create_rotational_diagram_map
         output_path (str): Destination FITS path
 
     Returns:
         None
 
     Example:
-        >>> result = create_rotational_diagram_map(cube, line_table)
+        >>> result = create_rotational_diagram_map(cubes_and_lines, dist_pc=140.0)
         >>> save_rotational_diagram_map_fits(result, "rot_diag_map.fits")
     """
     _rdm_save_fits(result, output_path)
@@ -1772,32 +1878,31 @@ def save_rotational_diagram_map_fits(result, output_path):
 # --- Rotational Diagram Map API: the steps of Run Map, one at a time ---
 
 from .rotational_diagram_map import (
-    compute_native_line_maps as _rdm_compute_native,
-    combine_line_maps as _rdm_combine,
-    fit_region_mixed as _rdm_fit_region_mixed,
-    create_rotational_diagram_map_mixed as _rdm_create_map_mixed,
+    calculate_maps as _rdm_calculate_maps,
+    run_map as _rdm_combine,
     build_imported_map_payload as _rdm_build_imported_payload,
 )
 from .convolve_reproject import (
-    convolution_plan as _convolution_plan,
-    convolve_maps as _convolve_maps,
+    convolution_preview as _convolution_preview,
+    batch_convolution as _batch_convolution,
     convolve_reproject_maps as _convolve_reproject_maps,
     save_convolved_maps as _save_convolved_maps,
 )
-from .import_map_dialog import _peek_header, _has_real_error
+from .rotational_diagram_map import _peek_header, _has_real_error
 from .line_catalog import match_nearest_hitran_line as _match_nearest_hitran_line
 
 
-def compute_native_line_maps(cubes_and_lines, contam_lines=None, n_jobs=8, dedup_tol_um=1e-5,
+def calculate_maps(cubes_and_lines, contam_lines=None, n_jobs=None, dedup_tol_um=1e-5,
                              progress_callback=None, cancel_flag=None, region_masks=None, n_sigma=DEFAULT_DETECTION_SIGMA):
-    """Fit each line at the native resolution of its own cube. This is the Calculate Maps button of the
-    rotational-diagram window, and the first step of Run Map. The next step is convolve_line_maps.
+    """Fit each line at the original resolution of its own cube. This is the Calculate Maps button of the
+    rotational-diagram window, and the first step of Run Map. The next step is convolve_maps.
     Scripts that call this need an ``if __name__ == "__main__":`` guard on Windows/macOS.
 
     Args:
         cubes_and_lines (list): (CubeData, line_dict) pairs, one per input cube
         contam_lines (pandas.DataFrame, optional): Contaminating lines, or None
-        n_jobs (int): Number of worker processes for each cube
+        n_jobs (int, optional): Number of worker processes for each cube. None uses the CPU cores (at most 8).
+            The available memory can lower any value, as in the GUI.
         dedup_tol_um (float): Co-located-line merge tolerance in microns
         progress_callback (callable, optional): progress_callback(done_pixels, total_pixels)
         cancel_flag (object, optional): Object with a `.cancelled` attribute
@@ -1807,10 +1912,10 @@ def compute_native_line_maps(cubes_and_lines, contam_lines=None, n_jobs=8, dedup
             applies a threshold. The later steps use the maps as they are.
 
     Returns:
-        dict: 'kept_lines', 'dropped_lines', 'native_flux_maps', 'native_flux_error_maps',
-        'native_fit_flux_maps', 'native_status_maps', 'native_ul_ceiling_maps' (lists of 2D arrays, one
-        for each kept line), 'native_wcs', 'native_headers', 'native_shapes', 'native_pix_arcsec',
-        'native_instrument' and 'cube_filenames'. Pass it to convolution_plan, convolve_line_maps
+        dict: 'kept_lines', 'dropped_lines', 'original_flux_maps', 'original_flux_error_maps',
+        'original_fit_flux_maps', 'original_status_maps', 'original_ul_ceiling_maps' (lists of 2D arrays, one
+        for each kept line), 'original_wcs', 'original_headers', 'original_shapes', 'original_pix_arcsec',
+        'original_instrument' and 'cube_filenames'. Pass it to convolution_preview, convolve_maps
         or save_line_maps.
 
     Raises:
@@ -1818,58 +1923,58 @@ def compute_native_line_maps(cubes_and_lines, contam_lines=None, n_jobs=8, dedup
             share no sky coverage
 
     Example:
-        >>> native = compute_native_line_maps([(load_cube("s1.fits"), {"wavelength": 17.0348, ...}),
+        >>> calculated = calculate_maps([(load_cube("s1.fits"), {"wavelength": 17.0348, ...}),
         ...                                    (load_cube("s2.fits"), {"wavelength": 12.2786, ...})])
-        >>> save_line_maps(native, "native_maps")
+        >>> save_line_maps(calculated, "original_maps")
     """
-    return _rdm_compute_native(cubes_and_lines, contam_lines=contam_lines, n_jobs=n_jobs,
+    return _rdm_calculate_maps(cubes_and_lines, contam_lines=contam_lines, n_jobs=n_jobs,
                                dedup_tol_um=dedup_tol_um, progress_callback=progress_callback,
                                cancel_flag=cancel_flag, region_masks=region_masks, n_sigma=n_sigma)
 
 
-def convolution_plan(native_result):
-    """Show what convolve_line_maps will do, without doing it. This is the table that the GUI shows
+def convolution_preview(original_result):
+    """Show what convolve_maps will do, without doing it. This is the table that the GUI shows
     before Convolve Maps and Run Map. The line with the longest wavelength is the reference.
 
     Args:
-        native_result (dict): Result of compute_native_line_maps
+        original_result (dict): Result of calculate_maps
 
     Returns:
         dict: 'worst_pix_arcsec' (pixel scale of the reference line), 'dst_shape' (shape of the output
         grid), 'per_cube' (one dict for each line: 'wavelength', 'instrument', 'filename',
-        'native_pix_arcsec', 'sigma_arcsec', 'sigma_pix') and 'dropped_lines'
+        'original_pix_arcsec', 'sigma_arcsec', 'sigma_pix') and 'dropped_lines'
 
     Raises:
         ValueError: if a line is from an instrument that has no PSF formula (only MIRI and NIRSpec have one)
     """
-    return _convolution_plan(native_result)
+    return _convolution_preview(original_result)
 
 
-def convolve_line_maps(native_result):
-    """Convolve every native line map to the resolution of the line with the longest wavelength, and
+def convolve_maps(original_result):
+    """Convolve every original line map to the resolution of the line with the longest wavelength, and
     reproject it onto the grid of that line. This is the Convolve Maps button of the rotational-diagram
     window, and the second step of Run Map. The error maps go through the same steps.
 
     Args:
-        native_result (dict): Result of compute_native_line_maps (or of merge of imported maps, see
-            create_rotational_diagram_map_mixed)
+        original_result (dict): Result of calculate_maps (or of merge of imported maps, see
+            create_rotational_diagram_map)
 
     Returns:
         dict: 'kept_lines', 'line_flux_maps', 'line_flux_error_maps' (the convolved maps, all on one grid),
-        'dst_wcs', 'dst_shape', 'worst_pix_arcsec', 'reference_wavelength', and the native maps that
-        went in. Pass it to combine_line_maps or save_line_maps.
+        'dst_wcs', 'dst_shape', 'worst_pix_arcsec', 'reference_wavelength', and the original maps that
+        went in. Pass it to run_map or save_line_maps.
 
     Raises:
         ValueError: if a line is from an instrument that has no PSF formula (only MIRI and NIRSpec have one)
 
     Example:
-        >>> convolved = convolve_line_maps(native)
+        >>> convolved = convolve_maps(calculated)
         >>> save_line_maps(convolved, "convolved_maps.zip")
     """
-    return _convolve_reproject_maps(native_result)
+    return _convolve_reproject_maps(original_result)
 
 
-def convolve_maps(paths, wavelengths_um=None):
+def batch_convolution(paths, wavelengths_um=None):
     """Convolve 2D maps to the resolution of the map with the longest wavelength, and reproject every
     map onto the grid of that map. This is the Batch Convolution of the 2D viewer. The maps can be
     any 2D FITS maps of MIRI or NIRSpec lines, for example the Area export of a Gaussian map or a
@@ -1898,19 +2003,19 @@ def convolve_maps(paths, wavelengths_um=None):
             surface brightness, a wavelength is missing, or a convolution gives no valid pixel
 
     Example:
-        >>> result = convolve_maps(["s7_area.fits", "s1_area.fits"])
+        >>> result = batch_convolution(["s7_area.fits", "s1_area.fits"])
         >>> save_convolved_maps(result, "convolved_maps.zip")
     """
-    return _convolve_maps(paths, wavelengths_um=wavelengths_um)
+    return _batch_convolution(paths, wavelengths_um=wavelengths_um)
 
 
 def save_convolved_maps(result, out_path):
-    """Save the maps of convolve_maps as FITS files. Each file is named matched_ and the name of the
+    """Save the maps of batch_convolution as FITS files. Each file is named matched_ and the name of the
     input file. It has the image, and the overlap fraction of each pixel in the extension COVERAGE.
     This is the ZIP file that Batch Convolution of the 2D viewer writes.
 
     Args:
-        result (dict): Result of convolve_maps
+        result (dict): Result of batch_convolution
         out_path (str): Path of a ZIP file (a path that ends with .zip), or of a folder. A folder is
             made if it does not exist.
 
@@ -1918,19 +2023,19 @@ def save_convolved_maps(result, out_path):
         list: The files that were written. For a ZIP file, the names of the files inside it.
 
     Example:
-        >>> save_convolved_maps(convolve_maps(["a.fits", "b.fits"]), "convolved_maps")
+        >>> save_convolved_maps(batch_convolution(["a.fits", "b.fits"]), "convolved_maps")
     """
     return _save_convolved_maps(result, out_path)
 
 
-def combine_line_maps(convolved_result, molecule='H2', isotopologue=1, opr=None, fit_opr=False,
+def run_map(convolved_result, molecule='H2', isotopologue=1, opr=None, fit_opr=False,
                       opr_grid=None, dist_pc=None, r_au=None, min_lines=3, region_fit=None,
                       progress_callback=None, cancel_flag=None, fit2t=False):
     """Fit a rotational diagram at every pixel of the convolved line maps. This is the last step of
-    Run Map. It has no detection threshold of its own. The threshold was set in compute_native_line_maps.
+    Run Map. It has no detection threshold of its own. The threshold was set in calculate_maps.
 
     Args:
-        convolved_result (dict): Result of convolve_line_maps
+        convolved_result (dict): Result of convolve_maps
         molecule (str): Species name. 'H2' uses the fitter with the ortho-para ratio.
         isotopologue (int): HITRAN isotopologue number, not used for H2
         opr (float, optional): Fixed ortho-para ratio, H2 only
@@ -1940,13 +2045,13 @@ def combine_line_maps(convolved_result, molecule='H2', isotopologue=1, opr=None,
         r_au (float, optional): Emitting radius in AU. A map does not use the value: with a radius,
             N is per cm^2 of the area of each pixel. None gives molecules per pixel.
         min_lines (int): Fewest detected lines that a pixel needs for a fit
-        region_fit (dict, optional): Result of fit_region_multi, to add the fit of the summed region
+        region_fit (dict, optional): Result of fit_summed_spectrum, to add the fit of the summed region
         progress_callback (callable, optional): progress_callback(done_pixels, total_pixels)
         cancel_flag (object, optional): Object with a `.cancelled` attribute
         fit2t (bool): Report the two-temperature fit instead of the one-temperature fit
 
     Returns:
-        dict: The same as create_rotational_diagram_map_multi: 'T', 'T_err', 'Ncol', 'Ncol_err', 'T2',
+        dict: The same as create_rotational_diagram_map: 'T', 'T_err', 'Ncol', 'Ncol_err', 'T2',
         'T2_err', 'Ncol2', 'Ncol2_err', 'n_lines', 'status', 'dst_wcs' and more. Save it with
         save_rotational_diagram_map_fits.
     """
@@ -1956,10 +2061,10 @@ def combine_line_maps(convolved_result, molecule='H2', isotopologue=1, opr=None,
                         cancel_flag=cancel_flag, fit2t=fit2t)
 
 
-def import_line_map(fits_path, species=None, wavelength=None, error_pct=None):
+def load_line_map(fits_path, species=None, wavelength=None, error_pct=None):
     """Read a flux map that was made before, for example by Export of the Gaussian map, as one line
     of a rotational diagram. This is the Load Maps (Import Map) button. The line has no cube. Its map
-    goes straight into create_rotational_diagram_map_mixed.
+    goes straight into create_rotational_diagram_map.
 
     The species and the wavelength come from the FITS header (the MOLECULE and LINEWAVE keywords) when
     it has them. A value that you give replaces the header value. The Einstein A, the upper energy and
@@ -1982,8 +2087,8 @@ def import_line_map(fits_path, species=None, wavelength=None, error_pct=None):
             or the file has no 2D image with a celestial WCS
 
     Example:
-        >>> line = import_line_map("s1_gaussian_area_map.fits", error_pct=20.0)
-        >>> result = create_rotational_diagram_map_mixed([(cube, other_line)], [line])
+        >>> line = load_line_map("s1_gaussian_area_map.fits", error_pct=20.0)
+        >>> result = create_rotational_diagram_map([(cube, other_line)], [line])
     """
     found = _peek_header(fits_path)
     if species is None and found.get("MOLECULE"):
@@ -2032,65 +2137,6 @@ def import_line_map(fits_path, species=None, wavelength=None, error_pct=None):
     return line
 
 
-def fit_region_mixed(cubes_and_lines, imported_lines, molecule='H2', isotopologue=1, opr=None,
-                     fit_opr=False, opr_grid=None, dist_pc=None, r_au=None, min_lines=3,
-                     dedup_tol_um=1e-5, contam_lines=None, region_masks=None,
-                     imported_region_masks=None, fit2t=False):
-    """Fit one rotational diagram to the summed region, with some lines from cubes and some from
-    imported maps (see import_line_map). The same as fit_region_multi, plus the imported lines.
-
-    Args:
-        cubes_and_lines (list): (CubeData, line_dict) pairs for the lines that come from cubes. Can be empty.
-        imported_lines (list): Line dicts from import_line_map
-        molecule, isotopologue, opr, fit_opr, opr_grid, dist_pc, r_au, min_lines, dedup_tol_um, contam_lines, fit2t: The same as in fit_region_multi
-        region_masks (dict, optional): {CubeData: 2D boolean mask}. Only these pixels are summed for that cube.
-        imported_region_masks (dict, optional): {id(line): 2D boolean mask} for an imported line. A line
-            that is not in the dict sums its whole map.
-
-    Returns:
-        dict: The same as fit_region_multi
-    """
-    return _rdm_fit_region_mixed(cubes_and_lines, imported_lines, molecule=molecule,
-                                 isotopologue=isotopologue, opr=opr, fit_opr=fit_opr, opr_grid=opr_grid,
-                                 dist_pc=dist_pc, r_au=r_au, min_lines=min_lines, dedup_tol_um=dedup_tol_um,
-                                 contam_lines=contam_lines, region_masks=region_masks,
-                                 imported_region_masks=imported_region_masks, fit2t=fit2t)
-
-
-def create_rotational_diagram_map_mixed(cubes_and_lines, imported_lines, molecule='H2', isotopologue=1,
-                                        opr=None, fit_opr=False, opr_grid=None, dist_pc=None, r_au=None,
-                                        min_lines=3, dedup_tol_um=1e-5, n_jobs=8, contam_lines=None,
-                                        region_fit=None, progress_callback=None, cancel_flag=None,
-                                        region_masks=None, imported_region_masks=None, n_sigma=DEFAULT_DETECTION_SIGMA,
-                                        fit2t=False):
-    """Make a rotational-diagram map from lines that come from cubes and lines that come from imported
-    maps (see import_line_map). The same as create_rotational_diagram_map_multi, plus the imported lines.
-    Scripts that call this need an ``if __name__ == "__main__":`` guard on Windows/macOS.
-
-    Args:
-        cubes_and_lines (list): (CubeData, line_dict) pairs for the lines that come from cubes. Can be empty.
-        imported_lines (list): Line dicts from import_line_map
-        molecule, isotopologue, opr, fit_opr, opr_grid, dist_pc, r_au, min_lines, dedup_tol_um, n_jobs, contam_lines, progress_callback, cancel_flag, n_sigma, fit2t: The same as in create_rotational_diagram_map_multi
-        region_fit (dict, optional): Result of fit_region_mixed, to add the fit of the summed region
-        region_masks (dict, optional): {CubeData: 2D boolean mask}. Only these pixels are fitted for that cube.
-        imported_region_masks (dict, optional): {id(line): 2D boolean mask} for an imported line
-
-    Returns:
-        dict: The same as create_rotational_diagram_map_multi
-
-    Raises:
-        ValueError: if no line is given, a map has no celestial WCS or pixel scale, or two inputs
-            share no sky coverage
-    """
-    return _rdm_create_map_mixed(cubes_and_lines, imported_lines, molecule=molecule,
-                                 isotopologue=isotopologue, opr=opr, fit_opr=fit_opr, opr_grid=opr_grid,
-                                 dist_pc=dist_pc, r_au=r_au, min_lines=min_lines, dedup_tol_um=dedup_tol_um,
-                                 n_jobs=n_jobs, contam_lines=contam_lines, region_fit=region_fit,
-                                 progress_callback=progress_callback, cancel_flag=cancel_flag,
-                                 region_masks=region_masks, imported_region_masks=imported_region_masks,
-                                 n_sigma=n_sigma, fit2t=fit2t)
-
-
 # --- Map Saving API: the FITS files of the Save and Export buttons ---
 
 from .map_export import (
@@ -2120,7 +2166,7 @@ def save_gaussian_map(cube_data, maps, parameter, out_path, lam_min, lam_max, pe
         rest_label (str, optional): Short text that names the rest line, for the header
         systemic_velocity (float): Systemic velocity in km/s that the Velocity map is relative to
         species (str, optional): Species of the line, for example 'H2'. For the Area map only. It adds the
-            HITRAN constants of the nearest line, so import_line_map can read the file.
+            HITRAN constants of the nearest line, so load_line_map can read the file.
 
     Returns:
         None
@@ -2129,7 +2175,8 @@ def save_gaussian_map(cube_data, maps, parameter, out_path, lam_min, lam_max, pe
         ValueError: if the parameter is not known, or the Velocity map has no rest_wavelength
 
     Example:
-        >>> maps = create_gaussian_map(cube, lam_min=17.02, lam_max=17.05, lambda_0=17.0348)
+        >>> fit = fit_line(cube.wavelength, cube.spectrum, 17.02, 17.05, noise_min=17.06, noise_max=17.12)
+        >>> maps = create_gaussian_map(cube, fit, lambda_0=17.0348)
         >>> save_gaussian_map(cube, maps, 'area', 's1_area.fits', 17.02, 17.05,
         ...                   peak_wavelength=17.0348, species='H2')
     """
@@ -2185,26 +2232,26 @@ def save_flux_map(result, out_path, species=None, cube_data=None):
 
 def save_line_maps(result, output_path, molecule=None):
     """Save the flux map of every line of a rotational-diagram result. This is the Save Maps button of the
-    rotational-diagram window, without the PNG files. The native maps go in 'Flux Maps/fits' and the
+    rotational-diagram window, without the PNG files. The original maps go in 'Flux Maps/fits' and the
     convolved maps in 'Convolved Maps/fits'. Each file is <species>_<flux or convolved>_<wavelength>um.fits.
 
     Args:
-        result (dict): Result of compute_native_line_maps (native maps), convolve_line_maps (convolved maps),
-            create_rotational_diagram_map (native maps) or create_rotational_diagram_map_multi (both)
+        result (dict): Result of calculate_maps (original maps), convolve_maps (convolved maps)
+            or create_rotational_diagram_map (both)
         output_path (str): A folder, or a path that ends in .zip to write one zip file
         molecule (str, optional): Species name for the file names and headers. None uses the one in the
             result, or 'H2'.
 
     Returns:
-        dict: {'Flux Maps': number of native maps written, 'Convolved Maps': number of convolved maps
+        dict: {'Flux Maps': number of original maps written, 'Convolved Maps': number of convolved maps
         written}. A group that the result does not have is not in the dict.
 
     Raises:
         ValueError: if the result has no line maps
 
     Example:
-        >>> native = compute_native_line_maps(cubes_and_lines)
-        >>> convolved = convolve_line_maps(native)
+        >>> calculated = calculate_maps(cubes_and_lines)
+        >>> convolved = convolve_maps(calculated)
         >>> save_line_maps(convolved, "convolved_maps.zip")
     """
     return _save_line_maps(result, output_path, molecule=molecule)
@@ -2226,7 +2273,7 @@ from .unit_converter import doppler_velocity_to_wavelength_factor as _doppler_fa
 def make_region_mask(shape, coords, target_shape, verts=None):
     """Make a boolean mask of a region from its shape and its pixel coordinates. The mask has True for the
     pixels that the region touches, the same as a region that you draw in the GUI. Use it as mask in
-    extract_region_spectrum or fit_region.
+    extract_region_spectrum, or in the region_masks of fit_summed_spectrum.
 
     Args:
         shape (str): 'POINT', 'RECTANGLE', 'CIRCLE', 'ELLIPSE' or 'POLYGON'
@@ -2279,7 +2326,7 @@ def load_region(path, cube_data):
 
     Returns:
         numpy.ndarray: 2D boolean array, shape (ny, nx) of the cube. Use it as mask in
-        extract_region_spectrum or fit_region, or in region_masks.
+        extract_region_spectrum, or in the region_masks of fit_summed_spectrum.
 
     Raises:
         ValueError: if the file is not a region file, the cube has no celestial WCS, or the region
@@ -2321,16 +2368,16 @@ def load_line_fluxes(path):
         path (str): Path of the CSV file
 
     Returns:
-        list: One dict for each valid row. It is the line_table of fit_region and
-        create_rotational_diagram_map. A row with flux and flux_error also gives the fluxes for
-        rotational_diagram.
+        list: One dict for each valid row. Each dict is a line for the (cube, line) pairs of
+        fit_summed_spectrum and create_rotational_diagram_map. A row with flux and flux_error
+        also gives the fluxes for rotational_diagram.
 
     Raises:
         ValueError: if the file is empty, has no species or wavelength column, or has no valid row
 
     Example:
         >>> lines = load_line_fluxes("H2_lines.csv")
-        >>> result = fit_region(cube, lines)
+        >>> result = fit_summed_spectrum([(cube, line) for line in lines], dist_pc=140.0)
     """
     return _load_line_fluxes_csv(path)
 
@@ -2342,8 +2389,8 @@ def save_rotational_fit(path, results, header_text=None):
 
     Args:
         path (str): Path of the CSV file to write
-        results (dict): The 'results' of fit_region or fit_pixel, or the result of rotational_diagram.
-            It must have '_plot_data'.
+        results (dict): The 'results' of fit_summed_spectrum or fit_map_pixel, or the result of
+            rotational_diagram. It must have '_plot_data'.
         header_text (str, optional): Text for the "#" lines at the top. None writes the single numbers
             of the '1T' and '2T' entries.
 
@@ -2354,7 +2401,7 @@ def save_rotational_fit(path, results, header_text=None):
         ValueError: if results has no '_plot_data'
 
     Example:
-        >>> fit = fit_region(cube, lines)
+        >>> fit = fit_summed_spectrum([(cube, line) for line in lines], dist_pc=140.0)
         >>> save_rotational_fit("fit.csv", fit['results'])
     """
     _save_rotational_fit_csv(path, results, header_text=header_text)
@@ -2470,31 +2517,52 @@ def _levels_text(levels):
     return levels if isinstance(levels, str) else ", ".join(str(level) for level in levels)
 
 
-def contour_levels(image, levels="3, 5, 10", sigma=None):
-    """Turn contour levels into the pixel values where the lines are drawn. These are the levels
-    of the contour tools of the 2D viewer and of Superimposition.
+def plot_contours(image, levels="3, 5, 10", sigma=None, ax=None, color="white", linewidth=1.0):
+    """Find the contour lines of an image and draw them. This is Plot Contour in the 2D viewer.
+    Without ax, the function draws the image and the lines in a new figure.
 
     A number N is a multiple of sigma: the median of the image plus N times sigma. A number with a
     % sign, for example '50%', is that percent of the largest finite pixel. The median and sigma
-    come from a sigma-clipped fit of the image.
+    come from a sigma-clipped fit of the image. A level outside the range of the data has no line,
+    and a warning names it.
 
     Args:
         image (numpy.ndarray): 2D array of pixel values
         levels (str or list): Levels, for example '3, 5, 50%' or [3, 5, '50%']
         sigma (float, optional): Sigma in the unit of the image. None measures it from the image.
+        ax (matplotlib.axes.Axes, optional): Axes to draw the lines on. With None, the function makes a
+            new figure and shows the image there first.
+        color (str): Color of the lines
+        linewidth (float): Width of the lines
 
     Returns:
-        list: The pixel values, from low to high
+        dict: 'levels' (the pixel values of the lines that were drawn, from low to high), 'segments'
+        (the lines with their levels, a list of (level, vertices) tuples, where vertices is an (N, 2)
+        array of x and y) and 'ax' (the axes)
 
     Raises:
         ValueError: if a level or sigma is not a number, no level is given, a percent is not above 0,
-            the image has no finite pixel, or sigma is not above 0
+            the image has no finite pixel, sigma is not above 0, or every level is outside the data range
 
     Example:
         >>> found = load_image("map.fits")
-        >>> contour_levels(found['image'], "3, 5, 50%")
+        >>> contours = plot_contours(found['image'], "3, 5, 50%")
+        >>> print(contours['levels'])
     """
-    return _contour_levels(image, _levels_text(levels), "" if sigma is None else str(sigma))
+    pixel_levels = _contour_levels(image, _levels_text(levels), "" if sigma is None else str(sigma))
+    inside, skipped = _levels_inside_data(image, pixel_levels)
+    if not inside:
+        raise ValueError("Every level is outside the data range of the source image.")
+    if skipped:
+        warnings.warn(f"No contour is drawn at {skipped}. The level is outside the data range of the source image.")
+    segments = _image_contour_segments(image, inside)
+    if ax is None:
+        import matplotlib.pyplot as plt
+        _, ax = plt.subplots()
+        ax.imshow(image, origin="lower", cmap="gray")
+    for _level, vertices in segments:
+        ax.plot(vertices[:, 0], vertices[:, 1], color=color, linewidth=linewidth)
+    return {"levels": [float(level) for level in inside], "segments": segments, "ax": ax}
 
 
 def save_contours(filename, image, header, levels="3, 5, 10", sigma=None, image_name=None, on_header=None):
@@ -2511,7 +2579,7 @@ def save_contours(filename, image, header, levels="3, 5, 10", sigma=None, image_
         filename (str): Path of the text file to write
         image (numpy.ndarray): 2D array of pixel values, where the levels are measured
         header (astropy.io.fits.Header): Header of the image
-        levels (str or list): Levels, see contour_levels
+        levels (str or list): Levels, see plot_contours
         sigma (float, optional): Sigma in the unit of the image. None measures it from the image.
         image_name (str, optional): Name of the image, for the header of the file. With None, the
             file has no lines about the image, its map name and the unit of the levels.
@@ -2522,7 +2590,7 @@ def save_contours(filename, image, header, levels="3, 5, 10", sigma=None, image_
         None
 
     Raises:
-        ValueError: if the levels are wrong (see contour_levels), or every level is outside the data range
+        ValueError: if the levels are wrong (see plot_contours), or every level is outside the data range
         OSError: if the file cannot be written
 
     Example:
@@ -2661,6 +2729,574 @@ def superimpose(rows, figsize=(7, 6)):
     return figure
 
 
+# --- Plotting API: the spectrum plot of the main window ---
+
+_MARKER_ORDER = ('fit_left', 'peak', 'fit_right', 'noise_left', 'noise_right')
+
+
+def _markers_of_fit(fit):
+    """Give the markers that a single-line fit keeps, as {marker name: wavelength}.
+
+    Args:
+        fit (GaussianFitResult): Result of fit_line or load_fit.
+
+    Returns:
+        dict: The markers that the fit has. Empty if it has none.
+    """
+    found = {}
+    if getattr(fit, 'fit_window', None) is not None:
+        found['fit_left'], found['fit_right'] = fit.fit_window
+    if getattr(fit, 'peak_marker', None) is not None:
+        found['peak'] = fit.peak_marker
+    if getattr(fit, 'noise_window', None) is not None:
+        found['noise_left'], found['noise_right'] = fit.noise_window
+    return found
+
+
+def _new_figure(figsize, default, layout=None):
+    """Make a new pyplot figure for a plot of the API.
+
+    Args:
+        figsize (tuple): Size in inches given by the caller, or None.
+        default (tuple): Size in inches that the window of the main application uses for this plot.
+        layout (str): Layout engine name, for example 'tight', or None.
+
+    Returns:
+        matplotlib.figure.Figure: The new figure.
+    """
+    import matplotlib.pyplot as plt
+    return plt.figure(figsize=figsize or default, layout=layout)
+
+
+def _settle_tight_layout(figure):
+    """Draw a figure that has the tight layout once, so its margins are the ones that the window shows.
+    The window draws such a figure once when it updates the plot and again when it shows it, and each draw
+    refines the margins a little. One draw here gives the same margins.
+
+    Args:
+        figure (matplotlib.figure.Figure): The figure of a plot.
+
+    Returns:
+        None
+    """
+    figure.canvas.draw()
+
+
+def _needs_own_figure(kind, ax):
+    """Raise an error if the caller gave axes to a plot that makes its own axes.
+
+    Args:
+        kind (str): Name of the plot, for the message.
+        ax (matplotlib.axes.Axes): The axes that the caller gave, or None.
+
+    Returns:
+        None
+
+    Raises:
+        ValueError: if ax is not None.
+    """
+    if ax is not None:
+        raise ValueError(f"{kind} has its own axes and colorbar, so ax cannot be used with it.")
+
+
+def _region_parts(region):
+    """Split a region description into its shape, coordinates and polygon vertices.
+
+    Args:
+        region (tuple): (shape, coords) or (shape, coords, verts), see plot.
+
+    Returns:
+        parts (tuple): (shape, coords, verts), with the shape in capitals and verts None when not given.
+
+    Raises:
+        ValueError: if the region is not a tuple of two or three items.
+    """
+    if not isinstance(region, (tuple, list)) or len(region) not in (2, 3):
+        raise ValueError("A region is (shape, coords) or (shape, coords, verts).")
+    shape, coords = str(region[0]).upper(), region[1]
+    verts = region[2] if len(region) == 3 else None
+    return shape, coords, verts
+
+
+def slice_stats(cube_data, index, region=None):
+    """Give the statistics of a slice, as the stats panel of a slice shows them: the minimum, maximum, mean, sum and
+    standard deviation of the pixels, and the color range of the plot. With a region, the numbers are for the pixels
+    of the region. With a 'POINT' region, they are for that one pixel.
+
+    Args:
+        cube_data (CubeData): Loaded cube from load_cube()
+        index (int): Index of the slice along the spectral axis
+        region (tuple, optional): (shape, coords) or (shape, coords, verts), see plot. None uses the whole slice
+
+    Returns:
+        dict: 'min', 'max', 'mean', 'sum' and 'std' (in the unit of the cube), 'spectrum_sum' (the sum in the unit
+        of the spectra, which equals the region spectrum at this slice), 'n_pixels', 'unit' and 'text' (the text of
+        the stats panel). For a 'POINT', the keys are 'x', 'y', 'value', 'unit' and 'text'
+
+    Raises:
+        ValueError: if the cube has no slices, the index is outside the cube, the region is not valid, or the region
+            has no pixel in the slice
+
+    Example:
+        >>> stats = slice_stats(cube, 700, region=('CIRCLE', (10, 24, 8, 22)))
+        >>> print(stats['text'])
+    """
+    from .scale_dialog import (ScaleSettings, whole_image_stats_text, region_stats_lines, pixel_stats_lines,
+                               stats_with_scaling)
+    from .unit_converter import clean_flux_unit, slice_sum_text
+
+    if getattr(cube_data, 'cube', None) is None:
+        raise ValueError("Slice statistics need a loaded cube.")
+    if not -cube_data.cube.shape[0] <= index < cube_data.cube.shape[0]:
+        raise ValueError(f"The cube has {cube_data.cube.shape[0]} slices. Slice {index} is outside it.")
+    image = cube_data.get_slice(index % cube_data.cube.shape[0])
+    flux_unit = getattr(cube_data, 'flux_unit', '')
+    unit = clean_flux_unit(flux_unit) if flux_unit else ""
+    sum_text = lambda total: slice_sum_text(cube_data, total)
+    whole = whole_image_stats_text(image, unit, ScaleSettings(), sum_text)
+    if region is None:
+        values = image
+    else:
+        shape, coords, verts = _region_parts(region)
+        if shape == 'POINT':
+            x, y = int(round(coords[0])), int(round(coords[1]))
+            if not (0 <= y < image.shape[0] and 0 <= x < image.shape[1]):
+                raise ValueError(f"The pixel ({x}, {y}) is outside the slice.")
+            value = float(image[y, x])
+            text = stats_with_scaling(pixel_stats_lines(x, y, value, unit), whole)
+            return {'x': x, 'y': y, 'value': value, 'unit': unit, 'text': text}
+        values = image[_make_region_mask(shape, coords, image.shape, verts=verts)]
+        if values.size == 0:
+            raise ValueError("The region has no pixel in this slice.")
+    total = float(np.nansum(values))
+    text = whole if region is None else stats_with_scaling(region_stats_lines(values, unit, sum_text), whole)
+    return {'min': float(np.nanmin(values)), 'max': float(np.nanmax(values)), 'mean': float(np.nanmean(values)),
+            'sum': total, 'std': float(np.nanstd(values)), 'spectrum_sum': total * cube_data.spectrum_scale,
+            'n_pixels': int(values.size), 'unit': unit, 'text': text}
+
+
+def _plot_slice(cube, index, side, cmap, ax, figsize, grid, region=None):
+    """Plot one slice of a cube with the drawing code of the slice panels of the main window.
+
+    Args:
+        cube (CubeData): Loaded cube.
+        index (int): Index of the slice along the spectral axis.
+        side (str): 'left' or 'right', the name in the title.
+        cmap (str): Colormap name, or None for the default of the main window.
+        ax (matplotlib.axes.Axes): Must be None. A slice needs its own axes.
+        figsize (tuple): Size of the new figure, in inches, or None.
+        grid (bool): True to show the RA/Dec grid. It needs complete sky coordinates in the header.
+        region (tuple): A region to draw, see plot, or None.
+
+    Returns:
+        matplotlib.axes.Axes: The axes with the slice.
+
+    Raises:
+        ValueError: if the first argument is not a cube, ax is given, or the index is outside the cube.
+    """
+    from .visualization import SlicePlotter, slice_title
+    from .region_selector import region_patch
+    from .unit_converter import clean_flux_unit
+    from .utils import make_2d_wcs
+
+    if getattr(cube, 'cube', None) is None:
+        raise ValueError("A slice needs a loaded cube as the first argument.")
+    _needs_own_figure("A slice", ax)
+    if not -cube.cube.shape[0] <= index < cube.cube.shape[0]:
+        raise ValueError(f"The cube has {cube.cube.shape[0]} slices. Slice {index} is outside it.")
+    index = index % cube.cube.shape[0]
+    wave = float(_as_float_array(cube.wavelength)[index])
+    plotter = SlicePlotter(_new_figure(figsize, (4, 4)))
+    plotter.set_wcs(make_2d_wcs(cube.header))
+    flux_unit = getattr(cube, 'flux_unit', '')
+    plotter.plot_slice(cube.get_slice(index), slice_title(side.capitalize(), index, wave, cube.wave_unit),
+                       cmap=cmap, flux_unit=clean_flux_unit(flux_unit) if flux_unit else "")
+    if grid and plotter.wcs is not None:
+        plotter.set_grid(True)
+    if region is not None:
+        shape, coords, verts = _region_parts(region)
+        if shape == 'POINT':
+            plotter.update_pixel_marker(coords[0], coords[1])
+        else:
+            plotter.ax.add_patch(region_patch(shape, coords, verts))
+    return plotter.ax
+
+
+# Parameter names of the plots of a Gaussian map: the API name, and the name in the Parameter box of the window.
+_GAUSSIAN_MAP_NAMES = {
+    'area': 'Area (AUC)', 'area_error': 'Area Error', 'amplitude': 'Amplitude', 'center': 'Center',
+    'velocity': 'Velocity', 'sigma': 'Sigma', 'fwhm': 'FWHM', 'chi2': 'chi2 (fit quality)',
+    'fit_status': 'Fit Status', 'success_mask': 'Success Mask', 'residuals': 'Residuals',
+}
+
+
+def _plot_gaussian_map(maps, parameter, cube, window, cmap, rest_wavelength, rest_species, systemic_velocity,
+                       ax, figsize):
+    """Plot one parameter of a Gaussian map with the drawing code of the Gaussian map window.
+
+    Args:
+        maps (dict): Result of create_gaussian_map.
+        parameter (str): A key of _GAUSSIAN_MAP_NAMES.
+        cube (CubeData): The cube that the map was fitted on, for the units.
+        window (tuple): (low, high) fit window, or None to use the one that the map keeps.
+        cmap (str): Colormap name, or None for the default colormap of the parameter.
+        rest_wavelength (float): Rest wavelength in um (vacuum), for the velocity map.
+        rest_species (str): Species of the rest line, for the title of the velocity map.
+        systemic_velocity (float): Systemic velocity in km/s, for the velocity map.
+        ax (matplotlib.axes.Axes): Must be None.
+        figsize (tuple): Size of the new figure, in inches, or None.
+
+    Returns:
+        matplotlib.axes.Axes: The axes with the map.
+
+    Raises:
+        ValueError: if the parameter is not known, no cube or window is given, or the velocity map has no rest line.
+    """
+    from .visualization import draw_gaussian_map, gaussian_map_parameter_units
+
+    _needs_own_figure("A Gaussian map", ax)
+    if parameter not in _GAUSSIAN_MAP_NAMES:
+        raise ValueError(f"Unknown parameter '{parameter}'. Use one of: {', '.join(_GAUSSIAN_MAP_NAMES)}.")
+    if cube is None:
+        raise ValueError("A Gaussian map needs cube=, the cube that it was fitted on, for the units.")
+    window = window if window is not None else maps.get('fit_window')
+    if window is None:
+        raise ValueError("This map does not keep its fit window. Give window=(low, high).")
+    velocity = None
+    if parameter == 'velocity':
+        if rest_wavelength is None:
+            raise ValueError("The velocity map needs rest_wavelength= (um, vacuum), as the window asks for a rest line.")
+        velocity = create_velocity_map(cube, maps, rest_wavelength, systemic_velocity)
+    units = gaussian_map_parameter_units(
+        getattr(cube, 'flux_unit', None) or 'unknown unit', cube.wave_unit, getattr(cube, 'header', None),
+        (min(window) + max(window)) / 2.0)
+    figure = _new_figure(figsize, (8, 6), 'tight')
+    axes = figure.add_subplot(111)
+    draw_gaussian_map(figure, axes, maps, _GAUSSIAN_MAP_NAMES[parameter], units, cmap or "Default",
+                      velocity=velocity, rest_species=rest_species, systemic_velocity=systemic_velocity)
+    _settle_tight_layout(figure)
+    return axes
+
+
+_FLUX_MAP_KINDS = ('flux', 'detection', 'contam_flux', 'contam_detection')
+
+
+def _plot_flux_map(result, parameter, species, cmap, ax, figsize):
+    """Plot one map of a flux map result with the drawing code of the flux map window.
+
+    Args:
+        result (dict): Result of create_flux_map.
+        parameter (str): 'flux', 'detection', 'contam_flux' or 'contam_detection'.
+        species (str): Species of the target lines, for the title, or None to use the one that the map keeps.
+        cmap (str): Colormap name, or None for 'viridis'.
+        ax (matplotlib.axes.Axes): Must be None.
+        figsize (tuple): Size of the new figure, in inches, or None.
+
+    Returns:
+        matplotlib.axes.Axes: The axes with the map.
+
+    Raises:
+        ValueError: if the parameter is not known, or the result has no contaminating-line maps.
+    """
+    from .visualization import flux_map_view, draw_flux_map
+    from .unit_converter import flux_map_units
+
+    _needs_own_figure("A flux map", ax)
+    if parameter not in _FLUX_MAP_KINDS:
+        raise ValueError(f"Unknown parameter '{parameter}'. Use one of: {', '.join(_FLUX_MAP_KINDS)}.")
+    if parameter.startswith('contam') and result.get('contam_flux_map') is None:
+        raise ValueError("This flux map has no contaminating-line maps. Give a contamination catalog to create_flux_map.")
+    label = flux_map_units(result.get('flux_unit'), result.get('header'))['flux_unit_label']
+    view = flux_map_view(parameter, result['flux_map'], result['detection_map'], result.get('contam_flux_map'),
+                         result.get('contam_detection_map'), species or result.get('species') or 'Target', label)
+    figure = _new_figure(figsize, (7, 6), 'tight')
+    axes = draw_flux_map(figure, view, cmap or 'viridis')
+    _settle_tight_layout(figure)
+    return axes
+
+
+_ROT_MAP_NAMES = ('temperature', 'temperature_error', 'column_density', 'column_density_error', 'lines_used',
+                  'fit_mask')
+
+
+def _plot_rot_diagram_map(result, parameter, cmap, ax, figsize):
+    """Plot one parameter of a rotational diagram map with the drawing code of the map window.
+
+    Args:
+        result (dict): Result of run_map or create_rotational_diagram_map.
+        parameter (str): One of _ROT_MAP_NAMES.
+        cmap (str): Colormap name, or None for 'inferno'.
+        ax (matplotlib.axes.Axes): Must be None.
+        figsize (tuple): Size of the new figure, in inches, or None.
+
+    Returns:
+        matplotlib.axes.Axes: The axes of the map (the left one, for a 2T fit).
+
+    Raises:
+        ValueError: if the parameter is not known.
+    """
+    from .visualization import draw_rot_diagram_map
+
+    _needs_own_figure("A rotational diagram map", ax)
+    if parameter not in _ROT_MAP_NAMES:
+        raise ValueError(f"Unknown parameter '{parameter}'. Use one of: {', '.join(_ROT_MAP_NAMES)}.")
+    figure = _new_figure(figsize, (12, 6) if result.get('fit2t') else (7, 6))
+    left, _right = draw_rot_diagram_map(figure, result, _ROT_MAP_NAMES.index(parameter), cmap or 'inferno',
+                                        result.get('r_au'))
+    return left if left is not None else figure.axes[0]
+
+
+def _plot_line_map(result, line, cmap, ax, figsize):
+    """Plot the flux map of one line of a Calculate Maps or Convolve Maps result, as the PNG of Save Maps.
+
+    Args:
+        result (dict): Result of calculate_maps, convolve_maps or run_map.
+        line (float or int): Wavelength of the line in um (the nearest line is used), or its index.
+        cmap (str): Colormap name, or None for 'inferno'.
+        ax (matplotlib.axes.Axes): Must be None.
+        figsize (tuple): Size of the new figure, in inches, or None.
+
+    Returns:
+        matplotlib.axes.Axes: The axes with the map.
+
+    Raises:
+        ValueError: if the result has no line maps or no line is near the wavelength.
+    """
+    from .visualization import draw_line_flux_map
+
+    _needs_own_figure("A line map", ax)
+    # A Convolve Maps result also keeps the original maps. It has a common grid (dst_wcs): then the maps are the convolved ones.
+    maps = (result.get('line_flux_maps') if result.get('dst_wcs') is not None
+            else result.get('original_flux_maps') or result.get('line_flux_maps'))
+    lines = result.get('kept_lines')
+    if not maps or not lines:
+        raise ValueError("This result has no line maps.")
+    if isinstance(line, (int, np.integer)) and not isinstance(line, bool):
+        index = int(line)
+    else:
+        wavelengths = np.array([row['wavelength'] for row in lines], dtype=float)
+        index = int(np.argmin(np.abs(wavelengths - float(line))))
+        if abs(wavelengths[index] - float(line)) > 0.01:
+            raise ValueError(f"No line within 0.01 um of {float(line):.4f} um. The lines are: "
+                             + ", ".join(f"{w:.4f}" for w in wavelengths))
+    figure = _new_figure(figsize, (7, 5.5))
+    return draw_line_flux_map(figure, maps[index], lines[index]['wavelength'], cmap)
+
+
+def _plot_pixel_fit(maps, cube, pixel, window, ax, figsize):
+    """Plot the stored fit of one pixel of a Gaussian map, as the window of a click on the map does.
+
+    Args:
+        maps (dict): Result of create_gaussian_map.
+        cube (CubeData): The cube that the map was fitted on.
+        pixel (tuple): (x, y) pixel.
+        window (tuple): (low, high) fit window, or None to use the one that the map keeps.
+        ax (matplotlib.axes.Axes): Must be None.
+        figsize (tuple): Size of the new figure, in inches, or None.
+
+    Returns:
+        matplotlib.axes.Axes: The axes with the plot.
+
+    Raises:
+        ValueError: if no cube, pixel or window is given.
+    """
+    from .visualization import draw_pixel_fit
+
+    _needs_own_figure("The fit of a pixel", ax)
+    if cube is None or pixel is None:
+        raise ValueError("The fit of a pixel needs cube= and pixel=(x, y).")
+    window = window if window is not None else maps.get('fit_window')
+    if window is None:
+        raise ValueError("This map does not keep its fit window. Give window=(low, high).")
+    figure = _new_figure(figsize, (8, 6), 'tight')
+    x, y = pixel
+    draw_pixel_fit(figure, cube.cube, cube.wavelength, window[0], window[1], maps, y, x,
+                   getattr(cube, 'flux_unit', '') or '', cube.wave_unit)
+    _settle_tight_layout(figure)
+    return figure.axes[0]
+
+
+def _plot_diagram(result, highlight, ax, figsize):
+    """Plot the rotational diagram of a fit with the drawing code of the fit windows.
+
+    Args:
+        result (dict): Result of rotational_diagram (the style of the Run Fit window), of fit_summed_spectrum (the same
+            style), or of fit_map_pixel (the style of the window of a pixel of the map).
+        highlight (str): 'T1' or 'T2' to bold that component of a pixel fit, or None.
+        ax (matplotlib.axes.Axes): Must be None.
+        figsize (tuple): Size of the new figure, in inches, or None.
+
+    Returns:
+        matplotlib.axes.Axes: The axes with the diagram.
+
+    Raises:
+        ValueError: if the result has no fit to draw.
+    """
+    from .visualization import draw_rot_diagram, plot_rot_diagram
+
+    _needs_own_figure("A rotational diagram", ax)
+    if '_plot_data' in result:
+        plot_data, pixel_style = result['_plot_data'], False
+    elif isinstance(result.get('results'), dict) and '_plot_data' in result['results']:
+        plot_data, pixel_style = result['results']['_plot_data'], 'n_pixels' not in result
+    else:
+        raise ValueError("This result has no fit to draw. Check its 'status'.")
+    if pixel_style:
+        figure = _new_figure(figsize, (6.5, 5))
+        axes = figure.add_subplot(111)
+        plot_rot_diagram(axes, plot_data, highlight=highlight)
+        figure.set_layout_engine("tight")
+        return axes
+    figure = _new_figure(figsize, (6, 5))
+    return draw_rot_diagram(figure, plot_data)
+
+
+def plot(data, what=None, *, continuum=None, fit=None, markers=None, xlim=None, ax=None, wave_unit='um',
+         figsize=None, slice=None, side='left', cmap=None, grid=True, region=None, cube=None, pixel=None, window=None,
+         rest_wavelength=None, rest_species=None, systemic_velocity=0.0, species=None, highlight=None):
+    """Plot a result the way the main application does, with the same drawing code, so the plot is the
+    same as in the window. What is drawn depends on the first argument:
+
+    * a loaded cube: its spectrum (with ``continuum``, ``fit`` and ``markers``), or with ``slice=`` one slice (with
+      ``region=`` a region drawn on it)
+    * wavelengths and ``what`` = the flux: a spectrum, with the same overlays
+    * the result of create_gaussian_map, with ``what`` = 'area', 'area_error', 'amplitude', 'center',
+      'velocity', 'sigma', 'fwhm', 'chi2', 'fit_status', 'success_mask' or 'residuals' (needs ``cube=``), or
+      ``what='fit'`` with ``pixel=(x, y)``: the stored fit of one pixel, as a click on the map shows it
+    * the result of create_flux_map, with ``what`` = 'flux', 'detection', 'contam_flux' or 'contam_detection'
+    * the result of run_map or create_rotational_diagram_map, with ``what`` = 'temperature',
+      'temperature_error', 'column_density', 'column_density_error', 'lines_used' or 'fit_mask'
+    * the result of calculate_maps, convolve_maps or run_map, with ``what`` = the wavelength of a line (the nearest
+      line is used) or its index: the flux map of that line, as the PNG of Save Maps
+    * the result of rotational_diagram, fit_summed_spectrum or fit_map_pixel: the rotational diagram of the fit
+
+    This function loads PyQt5 when you call it, but it opens no window.
+
+    Args:
+        data (CubeData, array-like or dict): What to plot, see above
+        what (array-like, str, float or int, optional): The flux of a spectrum, the parameter of a map, or the
+            line of a line map. See above
+        continuum (array-like, optional): Continuum of a spectrum, same length as the wavelengths
+        fit (GaussianFitResult or list, optional): For a spectrum: the result of fit_line or load_fit, or the
+            result of fit_hitran_lines (the multi-Gaussian fit, with its contaminating lines)
+        markers (dict or bool, optional): For a spectrum: {marker name: wavelength} with the names 'fit_left',
+            'peak', 'fit_right', 'noise_left' and 'noise_right'. None draws the markers that a single-line fit
+            keeps. False draws none
+        xlim (tuple, optional): For a spectrum: (low, high) wavelength range to show. The flux axis fits the data
+        ax (matplotlib.axes.Axes, optional): For a spectrum: axes to draw on. None makes a new figure. The other
+            plots have their own axes and colorbar, so they cannot use it
+        wave_unit (str): Unit of the wavelengths of a spectrum that is not a cube, for example 'um'
+        figsize (tuple, optional): Size of the new figure, in inches. None uses the size that the window uses
+        slice (int, optional): Index of a slice of the cube to plot, instead of the spectrum
+        side (str): 'left' or 'right': the name that the title of a slice shows
+        cmap (str, optional): Colormap. None uses the default of the plot in the window
+        grid (bool): Show the RA/Dec grid on a slice. The main window starts with the grid on
+        region (tuple, optional): A region to draw on a slice, as the main window draws a selection: (shape, coords)
+            or (shape, coords, verts). Shape is 'RECTANGLE', 'CIRCLE', 'ELLIPSE' (coords = (xmin, xmax, ymin, ymax)),
+            'POLYGON' (coords = None, verts = (N, 2) pixel vertices) or 'POINT' (coords = (x, y)). See make_region_mask
+        cube (CubeData, optional): For a Gaussian map: the cube it was fitted on, for the units and the pixel spectrum
+        pixel (tuple, optional): (x, y) pixel of a Gaussian map, with ``what='fit'``
+        window (tuple, optional): (low, high) fit window of a Gaussian map. None uses the one that the map keeps
+        rest_wavelength (float, optional): Rest wavelength in um (vacuum) for the velocity map
+        rest_species (str, optional): Species of the rest line, for the title of the velocity map
+        systemic_velocity (float): Systemic velocity in km/s, for the velocity map
+        species (str, optional): Species of the target lines of a flux map, for the title
+        highlight (str, optional): 'T1' or 'T2': bold that component in the diagram of a pixel fit
+
+    Returns:
+        matplotlib.axes.Axes: The axes with the plot (the left panel for a 2T map)
+
+    Raises:
+        ValueError: if the data cannot be plotted, a parameter is not known, or an argument that the plot needs
+            is missing
+
+    Example:
+        >>> fit = fit_line(cube.wavelength, cube.spectrum, 6.89, 6.93, noise_min=6.95, noise_max=7.05)
+        >>> ax = plot(cube, continuum=fit_auto_continuum(cube.wavelength, cube.spectrum), fit=fit)
+        >>> maps = create_gaussian_map(cube, fit)
+        >>> ax = plot(maps, 'area', cube=cube)
+    """
+    from types import SimpleNamespace
+    from .visualization import (SpectrumPlotter, draw_marker, draw_continuum, draw_multi_gaussian_fits,
+                                draw_spectrum_legend)
+
+    if isinstance(data, dict):
+        if 'is_detection' in data and 'amplitude' in data:
+            if what == 'fit':
+                return _plot_pixel_fit(data, cube, pixel, window, ax, figsize)
+            return _plot_gaussian_map(data, what, cube, window, cmap, rest_wavelength, rest_species,
+                                      systemic_velocity, ax, figsize)
+        if 'flux_map' in data and 'detection_map' in data:
+            return _plot_flux_map(data, what, species, cmap, ax, figsize)
+        if 'kept_lines' in data and isinstance(what, (int, float, np.number)) and not isinstance(what, bool):
+            return _plot_line_map(data, what, cmap, ax, figsize)
+        if 'T' in data and 'status' in data:
+            return _plot_rot_diagram_map(data, what, cmap, ax, figsize)
+        if 'kept_lines' in data and ('original_flux_maps' in data or 'line_flux_maps' in data):
+            return _plot_line_map(data, what, cmap, ax, figsize)
+        if '_plot_data' in data or isinstance(data.get('results'), dict):
+            return _plot_diagram(data, highlight, ax, figsize)
+        raise ValueError("This result cannot be plotted. See the documentation of plot for the results it knows.")
+
+    if hasattr(data, 'spectrum') and hasattr(data, 'wavelength'):
+        cube_data = data
+        if slice is not None:
+            return _plot_slice(cube_data, slice, side, cmap, ax, figsize, grid, region)
+        wavelength, wave_unit = cube_data.wavelength, cube_data.wave_unit
+        flux = cube_data.spectrum if what is None else what
+        unit_source = cube_data
+    else:
+        if what is None:
+            raise ValueError("Give the flux, or give a loaded cube.")
+        wavelength, flux = data, what
+        unit = getattr(flux, 'unit', None)
+        unit_source = SimpleNamespace(spectrum_flux_unit='' if unit is None else unit.to_string(), flux_unit='',
+                                      wave_unit=wave_unit)
+    wl = _as_float_array(wavelength)
+    values = _as_float_array(flux)
+    if len(wl) != len(values):
+        raise ValueError(f"The wavelengths ({len(wl)}) and the flux ({len(values)}) have different lengths.")
+
+    if ax is None:
+        figure = _new_figure(figsize, (10, 4))
+    else:
+        figure = ax.figure
+    plotter = SpectrumPlotter(figure, wl, wave_unit, ax=ax)
+    plotter.cube_data = unit_source
+    plotter.plot_spectrum(values)
+    axes = plotter.ax
+
+    handles = [plotter.global_line]
+    if continuum is not None:
+        handles.append(draw_continuum(axes, wl, _as_float_array(continuum)))
+
+    if markers is None and fit is not None and not isinstance(fit, list):
+        markers = _markers_of_fit(fit)
+    if markers:
+        for name in _MARKER_ORDER:
+            if name in markers:
+                handles.append(draw_marker(axes, name, markers[name]))
+
+    if fit is not None:
+        if isinstance(fit, list):
+            targets = [{'line': {'species': row.get('species'), 'transition': row.get('transition')}, 'result': row['result']}
+                       for row in fit if row.get('success')]
+            handles += draw_multi_gaussian_fits(axes, targets, list(getattr(fit, 'contaminants', ())))
+        else:
+            plotter.plot_gaussian_fit(fit)
+            handles += plotter.gauss_fit_artists
+    draw_spectrum_legend(axes, handles)
+
+    if xlim is not None:
+        axes.set_xlim(*xlim)
+        in_range = (wl >= min(xlim)) & (wl <= max(xlim)) & np.isfinite(values)
+        if in_range.any():
+            low, high = float(values[in_range].min()), float(values[in_range].max())
+            margin = 0.05 * (high - low if high > low else 1.0)
+            axes.set_ylim(low - margin, high + margin)
+    return axes
+
+
 def doppler_shift_factor(velocity):
     """Give the number that moves observed wavelengths to rest wavelengths for a systemic velocity.
     This is the multiplicative Doppler shift of the GUI: rest = observed / (1 + v/c).
@@ -2720,8 +3356,8 @@ __all__ = [
     'extract_region_spectrum',
     'save_spectrum',
     # Continuum
-    'fit_continuum',
-    'snap_continuum_points',
+    'fit_auto_continuum',
+    'select_continuum_points',
     'fit_custom_continuum',
     'save_continuum_points',
     'load_continuum_points',
@@ -2731,7 +3367,6 @@ __all__ = [
     # Gaussian Fitting
     'fit_line',
     'fit_hitran_lines',
-    'measure_equivalent_width',
     'create_gaussian_map',
     'find_rest_lines',
     'create_velocity_map',
@@ -2742,23 +3377,20 @@ __all__ = [
     # Rotational Diagram
     'rotational_diagram',
     # Rotational Diagram Map
-    'fit_region',
-    'fit_pixel',
+    'calculate_fluxes',
+    'run_fit',
+    'load_contaminating_lines',
+    'fit_summed_spectrum',
     'create_rotational_diagram_map',
-    'fit_region_multi',
-    'create_rotational_diagram_map_multi',
-    'fit_pixel_multi',
+    'fit_map_pixel',
     'save_rotational_diagram_map_fits',
     # Rotational Diagram Map, one step at a time
-    'compute_native_line_maps',
-    'convolution_plan',
-    'convolve_line_maps',
+    'calculate_maps',
+    'convolution_preview',
     'convolve_maps',
     'save_convolved_maps',
-    'combine_line_maps',
-    'import_line_map',
-    'fit_region_mixed',
-    'create_rotational_diagram_map_mixed',
+    'run_map',
+    'load_line_map',
     # Map Saving
     'save_gaussian_map',
     'save_gaussian_maps',
@@ -2775,11 +3407,14 @@ __all__ = [
     'load_image',
     'rotate_image',
     'save_image_fits',
-    'contour_levels',
+    'plot_contours',
     'save_contours',
     'load_contours',
     'superimpose',
+    'batch_convolution',
     # Helpers
+    'plot',
+    'slice_stats',
     'doppler_shift_factor',
     'fetch_hitran_lines',
     'STATUS_OK',

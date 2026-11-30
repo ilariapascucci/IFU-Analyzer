@@ -10,8 +10,15 @@
 # nirspec_disp/ is committed: the JWST NIRSpec resolving-power tables get_spectral_resolution reads.
 !/nirspec_disp/*.fits
 
+# notebooks/ is committed: the API tour notebook, run by test_api_notebook.py.
+!/notebooks/*.ipynb
+# notebooks/output/ holds the files that the notebook writes. They are not committed.
+/notebooks/output/
+
 # Ignore any large data folders
 /data/
+# scratch/ holds local outputs and personal notebooks.
+/scratch/
 # hitran_local/ is committed: the offline HITRAN starter pack, built by
 # warm_hitran_cache.py. Only on-demand fetches (in hitran_cache/) are ignored.
 /hitran_cache/

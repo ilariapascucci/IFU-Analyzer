@@ -17,16 +17,14 @@ from .unit_converter import (
 from .gaussian_fitter import fit_status_map, STATUS_NO_DATA, DEFAULT_DETECTION_SIGMA
 from .fits_export import build_line_map_header, write_fits_product, set_instrument_keywords, _ascii_safe
 from .line_catalog import fetch_hitran_data, match_nearest_hitran_line
-from .scale_dialog import ScaleSettings, build_norm
-from .visualization import draw_map
+from .scale_dialog import ScaleSettings
+from .visualization import draw_gaussian_map, gaussian_map_parameter_units, GAUSSIAN_MAP_CATEGORICAL as _CATEGORICAL_PARAMS
 from .gui_mixins import MapResultsDialogMixin, ProgressWorker, make_selectable
 
 # Parameters that flag pixels instead of measuring a quantity.
-_CATEGORICAL_PARAMS = ("Fit Status", "Success Mask")
 
 # Default colors for the categorical Fit Status map, in STATUS_* code order:
 # neutral grey for pixels with nothing to fit, amber for limits, green for detections.
-STATUS_COLORS = ['#e6e6e6', '#e8b021', '#2e9e5b']
 from PyQt5.QtCore import pyqtSignal
 from PyQt5.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
@@ -34,7 +32,6 @@ from PyQt5.QtWidgets import (
 )
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
-from matplotlib.colors import ListedColormap
 
 
 class GaussianMapWorker(ProgressWorker):
@@ -43,7 +40,7 @@ class GaussianMapWorker(ProgressWorker):
     error = pyqtSignal(str)  # Emits error message if failed
     progress = pyqtSignal(int, int)  # (current, total) - emits progress updates
     
-    def __init__(self, cube, wavelength, lam_min, lam_max, n_jobs=8, fac_above_stdres=DEFAULT_DETECTION_SIGMA,
+    def __init__(self, cube, wavelength, lam_min, lam_max, n_jobs=None, fac_above_stdres=DEFAULT_DETECTION_SIGMA,
                  noise_min=None, noise_max=None, header=None, wave_unit=None, flux_unit=None, lambda_0=None):
         """
         Initialize Gaussian map fitting worker.
@@ -53,7 +50,8 @@ class GaussianMapWorker(ProgressWorker):
             wavelength: 1D wavelength array (numpy array or astropy Quantity)
                        If Quantity, it will be automatically handled by fit_gaussians_per_pixel
             lam_min, lam_max: Wavelength range bounds for fitting (scalars)
-            n_jobs: Number of parallel jobs (default: 8)
+            n_jobs: Number of worker processes. None uses the CPU cores (at most 8), and the available
+                memory can lower any value.
             fac_above_stdres: Detection threshold (default: 3.0)
             noise_min, noise_max: Optional noise limits
             header: FITS header for unit/metadata information
@@ -271,11 +269,11 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
             None
 
         Returns:
-            unit (str): Flux unit string, defaulting to 'native'.
+            unit (str): Flux unit string, defaulting to 'unknown unit'.
         """
         if hasattr(self.cube_data, 'flux_unit') and self.cube_data.flux_unit:
             return self.cube_data.flux_unit
-        return 'native'  # Default fallback
+        return 'unknown unit'  # Default fallback
     
     def _get_parameter_units(self):
         """Determine unit strings for all parameters based on instrument/data.
@@ -286,32 +284,10 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
         Returns:
             units (dict): parameter -> (unit_label, colormap) pairs.
         """
-        # Ask unit_converter what the maps are in, not pattern-matched BUNIT:
-        # that previously mislabeled units (e.g. an uppercased micron symbol).
         header = getattr(self.cube_data, 'header', None)
         lam_mid = (min(self.gauss_left_x, self.gauss_right_x)
                    + max(self.gauss_left_x, self.gauss_right_x)) / 2.0
-        labels = gaussian_map_unit_labels(
-            self.flux_unit, self.wave_unit, header=header, wavelength=lam_mid)
-        wave_display = labels['wave']
-        area_unit = labels['area']
-
-        return {
-            'Area (AUC)': (f'Area [{area_unit}]', 'viridis'),
-            'Area Error': (f'Area error [{area_unit}]', 'viridis'),
-            # Amplitude stays in the cube's native flux unit -- not CGS-converted, unlike Area.
-            'Amplitude': (f'Amplitude [{self.flux_unit}]', 'plasma'),
-            'Center': (f'Center [{wave_display}]', 'twilight'),
-            'Velocity': ('Velocity [km/s]', 'coolwarm'),
-            'Sigma': (f'Sigma [{wave_display}]', 'cividis'),
-            'FWHM': (f'FWHM [{wave_display}]', 'cividis'),
-            'chi2 (fit quality)': ('chi^2 [dimensionless]', 'RdYlGn_r'),
-            # A ListedColormap rather than a name: three fixed colors for three states.
-            # Picking a named colormap from the dropdown resamples it to three shades.
-            'Fit Status': ('Outcome [0=no data, 1=upper limit, 2=detection]',
-                           ListedColormap(STATUS_COLORS)),
-            'Success Mask': ('Success [1=yes, 0=no]', 'gray'),
-        }
+        return gaussian_map_parameter_units(self.flux_unit, self.wave_unit, header, lam_mid)
     
     def _setup_ui(self):
         """Initialize dialog UI components.
@@ -488,75 +464,26 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
         # Get dynamic units for all parameters
         param_units = self._get_parameter_units()
 
-        # Select data based on parameter
-        if param_name == "Area (AUC)":
-            data = self.results['area']
-            title = "Integrated Area Under Gaussian (AUC)"
-            unit_label, default_cmap = param_units['Area (AUC)']
-        elif param_name == "Area Error":
-            data = self.results['area_error']
-            title = "Area Error"
-            unit_label, default_cmap = param_units['Area Error']
-        elif param_name == "Amplitude":
-            data = self.results['amplitude']
-            title = "Gaussian Peak Amplitude"
-            unit_label, default_cmap = param_units['Amplitude']
-        elif param_name == "Center":
-            data = self.results['center']
-            title = "Gaussian Center Position"
-            unit_label, default_cmap = param_units['Center']
-        elif param_name == "Velocity":
-            data, reason = self._velocity_map()
-            if data is None:
+        velocity = None
+        if param_name == "Velocity":
+            velocity, reason = self._velocity_map()
+            if velocity is None:
                 ax.axis('off')
                 ax.text(0.5, 0.5, f"Velocity map unavailable:\n{reason}", ha='center', va='center',
                         transform=ax.transAxes, wrap=True)
                 self._map_on_screen = False
                 self.canvas.draw()
                 return
-            title = f"Velocity vs. {self.rest_line['species']} Rest Line"
-            if self.systemic_velocity != 0.0:
-                title += f", relative to systemic velocity {self.systemic_velocity:+.2f} km/s"
-            unit_label, default_cmap = param_units['Velocity']
-        elif param_name == "Sigma":
-            data = self.results['sigma']
-            title = "Gaussian Width (sigma)"
-            unit_label, default_cmap = param_units['Sigma']
-        elif param_name == "FWHM":
-            data = self.results['fwhm']
-            title = "Full Width at Half Maximum"
-            unit_label, default_cmap = param_units['FWHM']
-        elif param_name == "chi2 (fit quality)":
-            data = self.results['r_squared']
-            title = "Reduced chi^2 (approx 1 is good fit)"
-            unit_label, default_cmap = param_units['chi2 (fit quality)']
-        elif param_name == "Fit Status":
-            # A Left/Right region fit NaNs out everything outside the selection; those
-            # pixels were never evaluated, which is the same as having no data here.
-            data = np.nan_to_num(fit_status_map(self.results), nan=float(STATUS_NO_DATA))
-            title = "Fit Status (0=no data, 1=upper limit, 2=detection)"
-            unit_label, default_cmap = param_units['Fit Status']
-        elif param_name == "Success Mask":
-            data = self.results['success'].astype(float)
-            title = "Successful Fits (1=success, 0=failed)"
-            unit_label, default_cmap = param_units['Success Mask']
-        elif param_name == "Residuals":
-            self._handle_residuals_display(ax)
-            return
-        
-        # Get selected colormap (use default if "Default" selected)
-        cmap_selection = self.cmap_combo.currentText()
-        cmap = default_cmap if cmap_selection == "Default" else cmap_selection
-        
-        # Store the unit label that's being displayed (for export later)
-        self._current_unit_label = unit_label
-        
-        settings = ScaleSettings() if param_name in _CATEGORICAL_PARAMS else self.scale_settings
-        norm, data = build_norm(data, settings)
 
-        # Plot with NaN handling
-        draw_map(self.fig, ax, data, norm, cmap, title, unit_label)
-
+        # The map and its colorbar label come from the same function as the API plot. The label is
+        # stored for the export later. The residual map has none, so it keeps the previous one.
+        unit_label = draw_gaussian_map(
+            self.fig, ax, self.results, param_name, param_units, self.cmap_combo.currentText(),
+            self.scale_settings, velocity=velocity,
+            rest_species=self.rest_line['species'] if self.rest_line else None,
+            systemic_velocity=self.systemic_velocity)
+        if unit_label is not None:
+            self._current_unit_label = unit_label
         self.canvas.draw()
 
     def _on_param_changed(self):
@@ -931,41 +858,6 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
             return
         dlg.exec_()
 
-    def _handle_residuals_display(self, ax):
-        """Handle residuals display with export button.
-
-        Args:
-            ax (matplotlib.axes.Axes): Axes to draw the residuals map on.
-
-        Returns:
-            None
-        """
-        if 'residuals_cube' in self.results:
-            residual_cube = self.results['residuals_cube']
-            # Show middle wavelength slice
-            mid_idx = residual_cube.shape[0] // 2
-            data = residual_cube[mid_idx]
-            
-            title = "Normalized Residuals (Middle Wavelength)"
-            default_cmap = 'seismic'
-            
-            # Get selected colormap (use default if "Default" selected)
-            cmap_selection = self.cmap_combo.currentText()
-            cmap = default_cmap if cmap_selection == "Default" else cmap_selection
-            
-            norm, data = build_norm(data, self.scale_settings)
-
-            # Plot
-            draw_map(self.fig, ax, data, norm, cmap, title, "Residuals")
-        else:
-            # Fallback if residuals not in results
-            data = np.zeros((self.results['success'].shape[0], self.results['success'].shape[1]))
-            title = "Residuals (not computed)"
-            cmap = 'gray'
-            draw_map(self.fig, ax, data, None, cmap, title)
-        
-        self.canvas.draw()
-    
     def _export_residuals(self):
         """Export residuals cube to FITS file.
 

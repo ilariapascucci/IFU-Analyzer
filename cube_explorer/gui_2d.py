@@ -28,7 +28,6 @@ from matplotlib.figure import Figure
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from PyQt5.QtCore import Qt
 from .file_dialogs import open_file_name, open_file_names, save_file_name
-from .convolution_plan_dialog import confirm_convolution_plan
 from .gui import CollapsibleButtonGroup, build_group_bar
 from .gui_sizing import fit_to_screen, ResponsiveButtonColumn
 from .visualization import SlicePlotter, apply_wcs_grid, hide_wcs_grid
@@ -39,7 +38,7 @@ from .table_export import (
 )
 from .region_selector import RegionSelector
 from .gui_region_selection import RegionSelectionMixin
-from .gui_mixins import DualPanelViewMixin
+from .gui_mixins import DualPanelViewMixin, confirm_convolution_preview
 from .icon_loader import set_button_icon
 from .utils import (
     detect_instrument, detect_instrument_from_header, psf_fwhm_arcsec, get_pixel_size_arcsec, make_2d_wcs,
@@ -209,8 +208,8 @@ class HduHeaderDialog(QDialog):
         self._show_header()
 
 
-def _convolution_plan_row(filename, header, wavelength, pix_arcsec, ref_wavelength, ref_header):
-    """Describe one image for the convolution plan table.
+def _convolution_preview_row(filename, header, wavelength, pix_arcsec, ref_wavelength, ref_header):
+    """Describe one image for the convolution preview table.
     The kernel is the Gaussian that raises the PSF of the image to the PSF of the reference.
 
     Args:
@@ -222,7 +221,7 @@ def _convolution_plan_row(filename, header, wavelength, pix_arcsec, ref_waveleng
         ref_header (astropy.io.fits.Header): Header of the reference image.
 
     Returns:
-        row (dict): The keys that confirm_convolution_plan needs.
+        row (dict): The keys that confirm_convolution_preview needs.
     """
     instrument = detect_instrument_from_header(header)
     fwhm_in = psf_fwhm_arcsec(wavelength, instrument)
@@ -230,7 +229,7 @@ def _convolution_plan_row(filename, header, wavelength, pix_arcsec, ref_waveleng
     sigma_arcsec = max(0.0, (fwhm_target / gaussian_sigma_to_fwhm) ** 2
                        - (fwhm_in / gaussian_sigma_to_fwhm) ** 2) ** 0.5
     return {"wavelength": wavelength, "instrument": instrument, "filename": filename,
-            "native_pix_arcsec": pix_arcsec, "sigma_arcsec": sigma_arcsec,
+            "original_pix_arcsec": pix_arcsec, "sigma_arcsec": sigma_arcsec,
             "sigma_pix": sigma_arcsec / pix_arcsec}
 
 
@@ -305,7 +304,7 @@ class BatchMatchResolutionDialog(QDialog):
         self.process_btn.setStyleSheet("background-color: #4CAF50; color: white; font-weight: bold; padding: 8px 16px;")
         self.process_btn.setToolTip(
             "Convolve every file to the longest-wavelength file's PSF,\n"
-            "reprojected onto that file's own native grid.\n"
+            "reprojected onto that file's own grid.\n"
             "MIRI and NIRSpec only."
         )
         self.process_btn.clicked.connect(self.process_and_zip)
@@ -355,7 +354,7 @@ class BatchMatchResolutionDialog(QDialog):
     def process_and_zip(self):
         """"Process & Download ZIP" button: convolve every file to the
         longest-wavelength file's PSF (psf_fwhm_arcsec, MIRI and NIRSpec only),
-        reprojected onto that file's own native grid.
+        reprojected onto that file's own grid.
 
         Args:
             None
@@ -444,9 +443,9 @@ class BatchMatchResolutionDialog(QDialog):
             # ---- 5. Longest wavelength = reference (largest PSF) ---
             ref_info, ref_header = convolution_reference(images_data)
 
-            # ---- 5b. Show the plan, and ask before the slow part ---------
+            # ---- 5b. Show the preview, and ask before the slow part ---------
             QApplication.restoreOverrideCursor()
-            rows = [_convolution_plan_row(info['filename'], info['header'], info['wavelength_um'],
+            rows = [_convolution_preview_row(info['filename'], info['header'], info['wavelength_um'],
                                           info['pix_scale'], ref_info['wavelength_um'], ref_header)
                     for info in images_data]
             header_text = (f"Every image is convolved to the PSF of {ref_info['filename']} "
@@ -454,13 +453,13 @@ class BatchMatchResolutionDialog(QDialog):
                            f"image ({ref_info['shape'][1]} x {ref_info['shape'][0]} px).")
             footer_text = ("Every pixel outside the footprint of an image is NaN for that image.\n\n"
                            "Convolve all images and save the ZIP file?")
-            if not confirm_convolution_plan(self, rows, header_text, footer_text,
-                                            "Batch Convolution -- plan", "Convolve"):
+            if not confirm_convolution_preview(self, rows, header_text, footer_text,
+                                            "Batch Convolution -- preview", "Convolve"):
                 return
             QApplication.setOverrideCursor(Qt.WaitCursor)
 
             # ---- 6. Convolve + reproject every other file onto the -------
-            #         reference's own native grid.
+            #         reference's own grid.
             try:
                 result = convolve_loaded_maps(images_data, ref_info, ref_header)
             except EmptyConvolutionError as error:
@@ -482,7 +481,7 @@ class BatchMatchResolutionDialog(QDialog):
             final_msg = (
                 f"Batch Convolution complete!\n\n"
                 f"All {len(images_data)} images reprojected onto "
-                f"{ref_info['filename']}'s native grid "
+                f"{ref_info['filename']}'s original grid "
                 f"({ref_info['wavelength_um']:.4f} um reference, "
                 f"{ref_info['shape'][1]} × {ref_info['shape'][0]} px):\n\n"
                 f"Flux audit (output_total / input_total):\n"
@@ -773,7 +772,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         self.pair_convolution_btn = QPushButton("Pair Convolution")
         self.pair_convolution_btn.setToolTip(
             "Convolve the shorter-wavelength panel to match the longer-\n"
-            "wavelength panel's PSF, reprojected onto its own native grid.\n"
+            "wavelength panel's PSF, reprojected onto its own grid.\n"
             "MIRI and NIRSpec only."
         )
         self.pair_convolution_btn.clicked.connect(self.prompt_and_match_resolution)
@@ -781,7 +780,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         self.batch_convolution_btn = QPushButton("Batch Convolution")
         self.batch_convolution_btn.setToolTip(
             "Select multiple 2D FITS files. All are convolved to the\n"
-            "longest-wavelength file's PSF and reprojected onto its native\n"
+            "longest-wavelength file's PSF and reprojected onto its own\n"
             "grid. Result is downloaded as a ZIP. MIRI and NIRSpec only."
         )
         self.batch_convolution_btn.clicked.connect(self._open_batch_match_dialog)
@@ -2281,7 +2280,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
     def prompt_and_match_resolution(self):
         """"Pair" button: convolve the shorter-wavelength panel to the
         longer-wavelength panel's PSF (psf_fwhm_arcsec, MIRI and NIRSpec only),
-        reprojecting onto its own native grid -- no padded WCS.
+        reprojecting onto its own grid -- no padded WCS.
 
         Args:
             None
@@ -2373,9 +2372,9 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         bunit = fine_header.get('BUNIT', '') if fine_header is not None else ''
 
         rows = [
-            _convolution_plan_row(self.filename_left if conv_side == "left" else self.filename_right,
+            _convolution_preview_row(self.filename_left if conv_side == "left" else self.filename_right,
                                   fine_header, conv_wl, fine_pix, ref_wl, ref_header),
-            _convolution_plan_row(self.filename_left if ref_side == "left" else self.filename_right,
+            _convolution_preview_row(self.filename_left if ref_side == "left" else self.filename_right,
                                   ref_header, ref_wl, pix_l if ref_side == "left" else pix_r, ref_wl, ref_header),
         ]
         header_text = (f"Convolve the {conv_side} image ({conv_wl:.4f} µm) to the PSF of the {ref_side} image "
@@ -2384,7 +2383,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         mode = "surface-brightness mode" if is_per_solid_angle_unit(bunit) else "flux mode"
         footer_text = (f"BUNIT: {bunit} ({mode}). Algorithm: gaussian_convolve_match and reproject_flux_maps "
                        "(MIRI and NIRSpec PSF formulas).\n\nProceed?")
-        if not confirm_convolution_plan(self, rows, header_text, footer_text, "Convolve", "Convolve"):
+        if not confirm_convolution_preview(self, rows, header_text, footer_text, "Convolve", "Convolve"):
             return
 
         try:
@@ -2407,7 +2406,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             out_header = build_resample_header(
                 ref_header, result_img.shape, bunit=bunit or None,
                 history=(f"Convolve: sigma={sigma_arcsec:.4f}\"; "
-                        f"reprojected onto {ref_side}'s native grid "
+                        f"reprojected onto {ref_side}'s original grid "
                         f"(ref wavelength {ref_wl:.4f} um)"),
                 description=_convolved_description(fine_header, ref_wl),
                 line_header=fine_header,

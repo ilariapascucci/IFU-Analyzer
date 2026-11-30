@@ -27,7 +27,7 @@ from PyQt5.QtWidgets import QMessageBox
 
 from .file_dialogs import open_file_name, save_file_name
 from . import region_io
-from .scale_dialog import scaling_stats_text
+from .scale_dialog import whole_image_stats_text, region_stats_lines, pixel_stats_lines, stats_with_scaling
 from .utils import make_2d_wcs
 from .visualization import format_sky_position
 
@@ -228,20 +228,8 @@ class RegionSelectionMixin:
         if image is None:
             return "Intensity:\n-"
         scale_settings = self.slice1_scale if target == 'left' else self.slice2_scale
-        mn, mx, mean = np.nanmin(image), np.nanmax(image), np.nanmean(image)
-        total_sum, std = np.nansum(image), np.nanstd(image)
-        unit = self._region_flux_unit(target)
-        unit_line = f"[{unit}]:\n" if unit else ""
-        return (
-            f"Intensity (data)\n{unit_line}"
-            f"min={mn:.3e}\n"
-            f"max={mx:.3e}\n"
-            f"mean={mean:.3e}\n"
-            f"{self._region_sum_text(target, total_sum)}\n"
-            f"std={std:.3e}\n"
-            f"\n"
-            + scaling_stats_text(image, scale_settings)
-        )
+        return whole_image_stats_text(image, self._region_flux_unit(target), scale_settings,
+                                      lambda total: self._region_sum_text(target, total))
 
     def _on_slice_hover(self, event, target):
         """Live cursor readout (pixel, RA, Dec and value) as the mouse moves over a panel.
@@ -499,30 +487,10 @@ class RegionSelectionMixin:
 
         selected_area = image[full_mask]
         if selected_area.size > 0:
-            mn = np.nanmin(selected_area)
-            mx = np.nanmax(selected_area)
-            mean = np.nanmean(selected_area)
-            total_sum = np.nansum(selected_area)
-            std = np.nanstd(selected_area)
-
             stats_label = self.stats1_label if target == "left" else self.stats2_label
-            current_text = stats_label.text().split("\n")
-            slice_stats = [line for line in current_text if self._region_slice_stat_keep(line)]
-
-            unit = self._region_flux_unit(target)
-            # Unit on its own line so the narrow stats panel doesn't clip it.
-            region_stats = ["Intensity (Area Selected)" if unit else "Intensity (Area Selected):"]
-            if unit:
-                region_stats.append(f"[{unit}]:")
-            region_stats += [
-                f"min={mn:.3e}",
-                f"max={mx:.3e}",
-                f"mean={mean:.3e}",
-                self._region_sum_text(target, total_sum),
-                f"std={std:.3e}",
-            ]
-            combined_stats = region_stats + [""] + slice_stats if slice_stats else region_stats
-            stats_label.setText("\n".join(combined_stats))
+            region_stats = region_stats_lines(selected_area, self._region_flux_unit(target),
+                                              lambda total: self._region_sum_text(target, total))
+            stats_label.setText(stats_with_scaling(region_stats, stats_label.text(), self._region_slice_stat_keep))
 
         canvas.draw()
         self._region_on_change(target, "select")
@@ -798,20 +766,10 @@ class RegionSelectionMixin:
             else:
                 self.last_selection_right = sel
 
-            current_text = stats_label.text().split("\n")
-            slice_stats = [line for line in current_text if self._region_slice_stat_keep(line)]
-
-            unit = self._region_flux_unit(target)
-            # Unit on its own line so the narrow stats column doesn't clip it.
-            pixel_stats = [f"Pixel: (x={x}, y={y})", f"Intensity={intensity:.3e}"]
-            if unit:
-                pixel_stats.append(f"[{unit}]")
             ra, dec = self._region_pixel_coords(target, x, y)
-            if ra is not None and dec is not None:
-                pixel_stats += [f"RA={ra:.6f}°", f"DEC={dec:.6f}°"]
-            pixel_stats += self._region_pixel_extra_lines(target, x, y)
-            combined_stats = pixel_stats + [""] + slice_stats if slice_stats else pixel_stats
-            stats_label.setText("\n".join(combined_stats))
+            pixel_stats = pixel_stats_lines(x, y, intensity, self._region_flux_unit(target), ra, dec,
+                                            self._region_pixel_extra_lines(target, x, y))
+            stats_label.setText(stats_with_scaling(pixel_stats, stats_label.text(), self._region_slice_stat_keep))
 
             if selector.interactive_patch is not None:
                 selector.interactive_patch.disconnect()

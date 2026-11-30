@@ -1,7 +1,7 @@
 """
 Worker and result dialog for the pixel-by-pixel rotational diagram map.
 
-CalculateNativeMapsWorker and CombineMapsWorker run Run Map's stages off the GUI thread.
+CalculateMapsWorker and CombineMapsWorker run Run Map's stages off the GUI thread.
 RotDiagMapResultsDialog shows the maps and re-fits a pixel's diagram on click.
 """
 
@@ -17,7 +17,7 @@ from PyQt5.QtWidgets import (
     QWidget, QMessageBox, QTextEdit,
 )
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg, NavigationToolbar2QT
-from matplotlib.figure import Figure, SubplotParams
+from matplotlib.figure import Figure
 
 from .file_dialogs import save_file_name
 from .gui_mixins import CancellableWorker, MapResultsDialogMixin, make_legend_checkbox, make_panel_button, make_selectable
@@ -25,10 +25,10 @@ from .unit_converter import CGS_FLUX_NAME, cgs_flux_label
 from .gui_sizing import fit_to_screen
 from .rotational_diagram_map import (
     save_rotational_diagram_map_fits,
-    fit_pixel, fit_pixel_multi, compute_native_line_maps, combine_line_maps,
-    fit_region_multi, fit_region_mixed,
+    fit_map_pixel, calculate_maps, run_map,
+    fit_summed_spectrum,
     STATUS_OK, STATUS_NO_DATA, STATUS_TOO_FEW_LINES, STATUS_FIT_FAILED,
-    NATIVE_PX_UL, NATIVE_PX_DETECTION,
+    ORIGINAL_PX_UL, ORIGINAL_PX_DETECTION,
 )
 from .rotational_diagram_h2_fitter import model_1T, model_2T
 from .fits_export import build_line_map_header, write_fits_product
@@ -40,32 +40,23 @@ from .gui_region_selection import RegionSelectionMixin
 from .visualization import SlicePlotter, draw_map
 from .colormap_dialog import ColorMapDialog
 from .scale_dialog import ScaleDialog, ScaleSettings, build_norm, scaling_stats_text
-
-# Display combo: label -> (1T/T1 key, T2 key or None, colour-bar label).
-# 2T draws T1/T2 as two side-by-side panels; a None hot_key stays single.
-# {unit} is filled in by column_unit(): cm⁻² with a radius, molecules without.
-_PARAMS = [
-    ("Temperature", "T", "T2", "T (K)"),
-    ("Temperature error", "T_err", "T2_err", "dT (K)"),
-    ("Column density", "Ncol", "Ncol2", "N_u ({unit})"),
-    ("Column density error", "Ncol_err", "Ncol2_err", "dN_u ({unit})"),
-    ("Lines used", "n_lines", None, "detections"),
-    ("Fit mask", "status", None, "1 = fitted"),
-]
-# Parameters that count or flag pixels instead of measuring a quantity.
-_CATEGORICAL_KEYS = {"n_lines", "status"}
+from .visualization import (
+    ROT_DIAGRAM_MAP_PARAMS as _PARAMS, ROT_DIAGRAM_CATEGORICAL_KEYS as _CATEGORICAL_KEYS, column_unit,
+    rot_diagram_map_data, draw_rot_diagram_map, plot_rot_diagram,
+)
 
 
-class CalculateNativeMapsWorker(CancellableWorker):
+
+class CalculateMapsWorker(CancellableWorker):
     """
     Background thread for the multi-cube "Calculate Maps" button: computes
-    each line's own flux map at its cube's native resolution (stage 1 of the
+    each line's own flux map at its cube's original resolution (stage 1 of the
     multi-cube map pipeline), without convolving or fitting a temperature.
 
     Args:
         cubes_and_lines (list): (CubeData, line_dict) pairs, one per input cube
         kwargs (dict): contam_lines/n_jobs/dedup_tol_um/region_masks/n_sigma,
-            passed straight to compute_native_line_maps
+            passed straight to calculate_maps
 
     Returns:
         None
@@ -92,7 +83,7 @@ class CalculateNativeMapsWorker(CancellableWorker):
 
     def run(self):
         """
-        Run compute_native_line_maps and emit finished/error.
+        Run calculate_maps and emit finished/error.
 
         Args:
             None
@@ -101,7 +92,7 @@ class CalculateNativeMapsWorker(CancellableWorker):
             None
         """
         try:
-            result = compute_native_line_maps(
+            result = calculate_maps(
                 self.cubes_and_lines, progress_callback=self._emit_progress,
                 cancel_flag=self, **self.kwargs,
             )
@@ -117,17 +108,17 @@ class CombineMapsWorker(CancellableWorker):
     """
     Background thread for Run Map's fast path: recombines already-convolved
     per-line flux maps (Calculate Maps + Convolve Maps already ran) into a
-    rotational diagram map, without repeating native extraction or convolution.
+    rotational diagram map, without repeating original-grid extraction or convolution.
 
     Args:
-        convolved_result (dict): Output of convolve_line_maps
+        convolved_result (dict): Output of convolve_maps
         cubes_and_lines (list): (CubeData, line_dict) pairs, needed only to
-            recompute region_fit (fit_region_multi needs the real cubes)
+            recompute region_fit (fit_summed_spectrum needs the real cubes)
         region_masks (dict): {CubeData: boolean mask}, restricting
             region_fit's own summed spectrum the same way the imported
-            region already restricts the cached native/convolved maps.
+            region already restricts the cached original/convolved maps.
         kwargs (dict): molecule/isotopologue/opr/fit_opr/opr_grid/dist_pc/
-            r_au/min_lines/fit2t, passed to fit_region_multi and combine_line_maps.
+            r_au/min_lines/fit2t, passed to fit_summed_spectrum and run_map.
             An n_sigma entry is ignored: the convolved maps carry no threshold
 
     Returns:
@@ -143,12 +134,11 @@ class CombineMapsWorker(CancellableWorker):
         """Store the inputs for run() to consume on the worker thread.
 
         Args:
-            convolved_result (dict): Output of convolve_line_maps.
+            convolved_result (dict): Output of convolve_maps.
             cubes_and_lines (list): (CubeData, line_dict) pairs.
             region_masks (dict): {CubeData: boolean mask}, or None.
             imported_lines (list): Line dicts with an 'imported_map' payload,
-                or None/empty -- routes region_fit through fit_region_mixed
-                instead of fit_region_multi when non-empty.
+                or None/empty. They count toward region_fit.
             kwargs (dict): molecule/isotopologue/opr/fit_opr/opr_grid/dist_pc/r_au/min_lines.
 
         Returns:
@@ -164,7 +154,7 @@ class CombineMapsWorker(CancellableWorker):
 
     def run(self):
         """
-        Recompute region_fit, run combine_line_maps, and emit finished/error.
+        Recompute region_fit, run run_map, and emit finished/error.
 
         Args:
             None
@@ -175,23 +165,15 @@ class CombineMapsWorker(CancellableWorker):
         try:
             kept_pairs, _ = _dedupe_colocated(
                 list(self.cubes_and_lines), 1e-5, line_of=lambda p: p[1])
-            if self.imported_lines:
-                region_fit = fit_region_mixed(
-                    kept_pairs, self.imported_lines, molecule=self.kwargs["molecule"],
-                    isotopologue=self.kwargs["isotopologue"], opr=self.kwargs["opr"],
-                    fit_opr=self.kwargs["fit_opr"], opr_grid=self.kwargs["opr_grid"],
-                    dist_pc=self.kwargs["dist_pc"], r_au=self.kwargs["r_au"],
-                    min_lines=self.kwargs["min_lines"], region_masks=self.region_masks,
-                    fit2t=self.kwargs.get("fit2t", False),
-                )
-            else:
-                region_fit = fit_region_multi(
-                    kept_pairs, molecule=self.kwargs["molecule"], isotopologue=self.kwargs["isotopologue"],
-                    opr=self.kwargs["opr"], fit_opr=self.kwargs["fit_opr"], opr_grid=self.kwargs["opr_grid"],
-                    dist_pc=self.kwargs["dist_pc"], r_au=self.kwargs["r_au"], min_lines=self.kwargs["min_lines"],
-                    region_masks=self.region_masks, fit2t=self.kwargs.get("fit2t", False),
-                )
-            result = combine_line_maps(
+            region_fit = fit_summed_spectrum(
+                kept_pairs, self.imported_lines, molecule=self.kwargs["molecule"],
+                isotopologue=self.kwargs["isotopologue"], opr=self.kwargs["opr"],
+                fit_opr=self.kwargs["fit_opr"], opr_grid=self.kwargs["opr_grid"],
+                dist_pc=self.kwargs["dist_pc"], r_au=self.kwargs["r_au"],
+                min_lines=self.kwargs["min_lines"], region_masks=self.region_masks,
+                fit2t=self.kwargs.get("fit2t", False),
+            )
+            result = run_map(
                 self.convolved_result, molecule=self.kwargs["molecule"], isotopologue=self.kwargs["isotopologue"],
                 opr=self.kwargs["opr"], fit_opr=self.kwargs["fit_opr"], opr_grid=self.kwargs["opr_grid"],
                 dist_pc=self.kwargs["dist_pc"], r_au=self.kwargs["r_au"], min_lines=self.kwargs["min_lines"],
@@ -204,19 +186,6 @@ class CombineMapsWorker(CancellableWorker):
                 self.finished.emit(result)
         except Exception as exc:
             self.error.emit(f"{exc}\n{traceback.format_exc()}")
-
-
-def column_unit(r_au):
-    """
-    The unit of N: cm⁻² with an emitting radius, molecules without one.
-
-    Args:
-        r_au (float): Emitting radius in au, or None if the user left it empty
-
-    Returns:
-        unit (str): "cm⁻²" or "molecules"
-    """
-    return "molecules" if r_au is None else "cm⁻²"
 
 
 def input_lines(r_au, dist_pc, per_pixel=False):
@@ -296,7 +265,7 @@ def region_result_text(region, r_au, dist_pc):
     Run-Fit-style block for the whole-cube summed spectrum.
 
     Args:
-        region (dict): create_rotational_diagram_map's 'region_fit' entry, or None
+        region (dict): The 'region_fit' entry of a map result, or None
         r_au (float): Emitting radius in au, or None
         dist_pc (float): Distance in pc
 
@@ -322,7 +291,7 @@ def pixel_result_text(x, y, out, r_au, dist_pc):
     Args:
         x (int): Spatial x index
         y (int): Spatial y index
-        out (dict): fit_pixel output
+        out (dict): fit_map_pixel output
         r_au (float): Emitting radius in au, or None
         dist_pc (float): Distance in pc
 
@@ -356,57 +325,6 @@ def pixel_result_html(text, highlight=None):
         escaped = html.escape(line)
         lines.append(f"<b>{escaped}</b>" if line.startswith(bold_prefixes) else escaped)
     return '<div style="white-space: pre-wrap;">' + "\n".join(lines) + "</div>"
-
-
-def plot_rot_diagram(ax, plot_data, highlight=None):
-    """
-    Draw one rotational diagram on `ax`, the same style as show_results --
-    one dashed 1T line, or both 2T components plus their combined curve.
-
-    Args:
-        ax (matplotlib.axes.Axes): Target axes
-        plot_data (dict): The fitter's '_plot_data' (E_arr, y_arr, y_err,
-            popt1, popt2)
-        highlight (str): "T1" or "T2" to bold that component's line and
-            legend entry -- which map panel a click came from, so it's
-            unambiguous which temperature that panel was showing.
-
-    Returns:
-        None
-    """
-    e_arr = np.asarray(plot_data["E_arr"], dtype=float)
-    y_arr = np.asarray(plot_data["y_arr"], dtype=float)
-    y_err = np.asarray(plot_data["y_err"], dtype=float)
-    popt1 = plot_data.get("popt1")
-    popt2 = plot_data.get("popt2")
-
-    ax.errorbar(e_arr, y_arr / np.log(10), yerr=y_err / np.log(10), fmt="o",
-                color="black", markersize=6, capsize=4, zorder=3, label="Detection")
-    if len(e_arr) > 1:
-        e_fit = np.linspace(np.min(e_arr), np.max(e_arr), 200)
-        if popt2 is not None:
-            a1, t1, a2, t2 = popt2
-            y_warm = a1 - e_fit / t1
-            lw1 = 4.0 if highlight == "T1" else 2.5
-            ax.plot(e_fit, y_warm / np.log(10), ":", linewidth=lw1, color="blue",
-                    label=f"T1: {t1:.0f} K")
-            y_hot = a2 - e_fit / t2
-            lw2 = 4.0 if highlight == "T2" else 2.5
-            ax.plot(e_fit, y_hot / np.log(10), ":", linewidth=lw2, color="orange",
-                    label=f"T2: {t2:.0f} K")
-            ax.plot(e_fit, model_2T(e_fit, *popt2) / np.log(10), "-", linewidth=3,
-                    color="red", label="2-component model")
-        elif popt1 is not None:
-            ax.plot(e_fit, model_1T(e_fit, *popt1) / np.log(10), "--", linewidth=2, label="1T")
-        ax.set_xlim(np.min(e_arr) - 500, np.max(e_arr) + 500)
-    ax.set_xlabel("E_u (K)", fontsize=12, fontweight="bold")
-    ax.set_ylabel("log(N_u / g_u)", fontsize=12, fontweight="bold")
-    ax.grid(True, alpha=0.3, linestyle="--")
-    legend = ax.legend(fontsize=10, loc="upper right")
-    if highlight in ("T1", "T2"):
-        for text in legend.get_texts():
-            if text.get_text().startswith(highlight + ":"):
-                text.set_fontweight("bold")
 
 
 def attach_rot_diagram_hover(canvas, ax, plot_data, hit_radius_pt=5):
@@ -579,24 +497,20 @@ class RotDiagMapResultsDialog(QDialog):
     Map viewer for a rotational diagram map, with per-pixel diagram on click.
 
     Args:
-        result (dict): Output of create_rotational_diagram_map
-        cube_or_list (CubeData or list): Same cube(s) the map was built from
-        line_table (list): Same line list, for re-fitting a clicked pixel
-        fit_kwargs (dict): molecule/isotopologue/opr/... for fit_pixel
+        result (dict): Output of create_rotational_diagram_map or run_map
+        fit_kwargs (dict): molecule/isotopologue/opr/... for fit_map_pixel
         parent (QWidget): Parent widget
 
     Returns:
         None
     """
 
-    def __init__(self, result, cube_or_list, line_table, fit_kwargs, parent=None):
+    def __init__(self, result, fit_kwargs, parent=None):
         """Store the map result and build the viewer UI.
 
         Args:
-            result (dict): Output of create_rotational_diagram_map.
-            cube_or_list (CubeData or list): Same cube(s) the map was built from.
-            line_table (list): Same line list, for re-fitting a clicked pixel.
-            fit_kwargs (dict): molecule/isotopologue/opr/... for fit_pixel.
+            result (dict): Output of create_rotational_diagram_map or run_map.
+            fit_kwargs (dict): molecule/isotopologue/opr/... for fit_map_pixel.
             parent (QWidget): Parent widget.
 
         Returns:
@@ -604,8 +518,6 @@ class RotDiagMapResultsDialog(QDialog):
         """
         super().__init__(parent)
         self.result = result
-        self.cube_or_list = cube_or_list
-        self.line_table = line_table
         self.fit_kwargs = fit_kwargs
         self.fit2t = result.get("fit2t", False)
         self.pixel_select_enabled = True
@@ -721,30 +633,14 @@ class RotDiagMapResultsDialog(QDialog):
         Returns:
             None
         """
-        label, key, hot_key, cbar_label = _PARAMS[self.param_combo.currentIndex()]
-        cbar_label = cbar_label.format(unit=column_unit(self.fit_kwargs["r_au"]))
-        self.fig.clear()
-        # clear() drops the axes but not tight_layout()'s last spacing fix,
-        # so repeated redraws keep tightening further -- reset it each time.
-        self.fig.subplotpars = SubplotParams()
-
+        index = self.param_combo.currentIndex()
+        _, key, hot_key, _ = _PARAMS[index]
         self._update_scale_buttons(key, hot_key)
-        if self.fit2t and hot_key is not None:
-            ax_left = self.fig.add_subplot(121)
-            ax_right = self.fig.add_subplot(122)
-            self._draw_panel(ax_left, key, f"{label} (T1, lower T)", cbar_label, self.scale_t1)
-            self._draw_panel(ax_right, hot_key, f"{label} (T2, higher T)", cbar_label, self.scale_t2)
-            # Remembered so a click can tell which component's map it landed
-            # on (see _on_canvas_click) -- only meaningful with two panels.
-            self._ax_left, self._ax_right = ax_left, ax_right
-        else:
-            ax = self.fig.add_subplot(111)
-            # Lines used/Fit mask stay single-panel even in 2T mode (no
-            # hot_key) -- T1's own scale button covers that one panel.
-            self._draw_panel(ax, key, label, cbar_label, self.scale_t1)
-            self._ax_left, self._ax_right = None, None
-
-        self.fig.tight_layout()
+        # Remembered so a click can tell which component's map it landed
+        # on (see _on_canvas_click) -- only meaningful with two panels.
+        self._ax_left, self._ax_right = draw_rot_diagram_map(
+            self.fig, self.result, index, self.cmap_combo.currentText(), self.fit_kwargs["r_au"],
+            self.scale_t1, self.scale_t2)
         self.canvas.draw()
 
     def _on_param_changed(self):
@@ -789,13 +685,7 @@ class RotDiagMapResultsDialog(QDialog):
         Returns:
             data (np.ndarray): The map values, NaN where not fitted
         """
-        status = self.result["status"]
-        if key == "status":
-            return (status == STATUS_OK).astype(float)
-        data = np.asarray(self.result[key], dtype=float)
-        if key != "n_lines":
-            data = np.where(status == STATUS_OK, data, np.nan)
-        return data
+        return rot_diagram_map_data(self.result, key)
 
     def _open_scale_dialog(self, which):
         """
@@ -820,31 +710,6 @@ class RotDiagMapResultsDialog(QDialog):
         else:
             self.scale_t2 = dialog.result_settings
         self._update_plot()
-
-    def _draw_panel(self, ax, key, title, cbar_label, settings):
-        """
-        Draw one map parameter on `ax`, with its own colorbar.
-
-        Args:
-            ax (matplotlib.axes.Axes): Target axes
-            key (str): Result dict key to plot ("status" draws as binary)
-            title (str): Axes title (overridden for "status")
-            cbar_label (str): Colorbar label
-            settings (ScaleSettings): This panel's own scale and color range
-
-        Returns:
-            None
-        """
-        data = self._panel_data(key)
-        if key == "status":
-            cmap, title = "gray", "Fit mask  (white = fitted, black = no fit)"
-        else:
-            cmap = self.cmap_combo.currentText()
-        if key in _CATEGORICAL_KEYS:
-            settings = ScaleSettings()
-
-        norm, shown = build_norm(data, settings)
-        draw_map(self.fig, ax, shown, norm, cmap, title, cbar_label)
 
     def _on_canvas_click(self, event):
         """
@@ -886,13 +751,11 @@ class RotDiagMapResultsDialog(QDialog):
         Returns:
             None
         """
-        if self.cube_or_list is not None:
-            fit_fn = lambda: fit_pixel(self.cube_or_list, x, y, self.line_table, **self.fit_kwargs)
-        elif "_flux_maps" in self.result:
-            # Convolved/reprojected multi-cube map: re-fit from the already-
+        if "_flux_maps" in self.result:
+            # Convolved/reprojected map: re-fit from the already-
             # computed per-line flux maps instead of re-running convolution.
             multi_kwargs = {k: v for k, v in self.fit_kwargs.items() if k != "n_sigma"}
-            fit_fn = lambda: fit_pixel_multi(self.result, x, y, **multi_kwargs)
+            fit_fn = lambda: fit_map_pixel(self.result, x, y, **multi_kwargs)
         else:
             QMessageBox.information(
                 self, "Not available for this map",
@@ -1007,7 +870,7 @@ class RotDiagMapResultsDialog(QDialog):
         if self.fit2t:
             n_ceiling += int(np.sum(ok & (self.result["T2"] >= 0.99 * t_cap)))
         lines += ["PIXEL STATUS:", f"  Fitted:     {n_ok:,} ({100 * n_ok / total:.1f}%)"]
-        lines.append(f"    of which T pinned at the ceiling (≥ {t_cap:.0f} K): {n_ceiling:,}")
+        lines.append(f"    of which T at the highest value that the fit allows (≥ {t_cap:.0f} K): {n_ceiling:,}")
         lines.append(f"  Not fitted: {total - n_ok:,}")
         lines.append(f"    no data: {int(np.sum(status == STATUS_NO_DATA)):,}")
         lines.append(f"    too few lines (< {min_lines} detections): {int(np.sum(status == STATUS_TOO_FEW_LINES)):,}")
@@ -1056,11 +919,11 @@ class SelectCubeRegionDialog(QDialog, RegionSelectionMixin):
     own panels run on. Upper-limit pixels show their fitted flux.
 
     Args:
-        entries (list): One dict per cube-fit line: 'label' (str), 'file' (str,
+        entries (list): One dict per line fitted from a cube: 'label' (str), 'file' (str,
             the source cube's file name), 'wavelength'
             (float, um), 'header' (astropy.io.fits.Header), 'fit_flux',
             'status', 'ceiling' (2D arrays: fitted flux incl. upper limits,
-            NATIVE_PX_* codes, n-sigma flux ceiling).
+            ORIGINAL_PX_* codes, n-sigma flux ceiling).
         n_sigma (float): Detection threshold the maps were calculated with.
         parent (QWidget): Parent widget.
 
@@ -1340,11 +1203,11 @@ class SelectCubeRegionDialog(QDialog, RegionSelectionMixin):
             lines (list): Text lines to show.
         """
         code = int(self.current_entry["status"][iy, ix])
-        if code == NATIVE_PX_DETECTION:
+        if code == ORIGINAL_PX_DETECTION:
             return ["Detection"]
-        if code == NATIVE_PX_UL:
+        if code == ORIGINAL_PX_UL:
             ceiling = float(self.current_entry["ceiling"][iy, ix])
-            return [f"Upper limit ({self.n_sigma:g}σ)", f"Ceiling={ceiling:.3e}"]
+            return [f"Upper limit ({self.n_sigma:g}σ)", f"Flux limit={ceiling:.3e}"]
         return ["No fit"]
 
     def _region_pixel_extra_lines(self, target, x, y):

@@ -87,7 +87,7 @@ The "Contour" button in the side column of each panel opens a menu: "Plot Contou
 - **Save Contour (.txt):** writes all contour path vertices as pixel coordinates and RA/Dec (degrees) with the sigma-level labels. The file is human-readable.
 - **Load Contour:** reads a saved contour (`.txt` or `.csv`) and draws it on the panel of the button through the WCS mapping. The contour lines up on an image with a different pixel scale or orientation. You can save a loaded contour with "Save Contour...". The new file has the levels and the positions on that panel, and the "Image", "Map" and "Level unit" lines of the file that you loaded.
 - **If the image has no complete sky coordinates:** the RA and Dec columns of a saved file are empty, and the message after the save says so.
-- **In a script:** use `contour_levels(image, levels, sigma)` for the levels, `save_contours(filename, image, header, levels, sigma, image_name, on_header)` to save a contour file, and `load_contours(filename, header)` to read one. They write and read the same files as the buttons. Give `on_header` to draw the lines on the pixel grid of another image, as "Other Image (Match WCS)" does. `load_contours` returns the arrays `x` and `y`, and `segments`, the lines with their levels. Draw the arrays with `ax.plot(lines['x'], lines['y'])`. A warning tells you about a level outside the data range, and about a file or image with no sky coordinates.
+- **In a script:** use `plot_contours(image, levels, sigma)` to draw the contour lines of an image (Plot Contour), `save_contours(filename, image, header, levels, sigma, image_name, on_header)` to save a contour file, and `load_contours(filename, header)` to read one. They write and read the same files as the buttons. Give `on_header` to draw the lines on the pixel grid of another image, as "Other Image (Match WCS)" does. `load_contours` returns the arrays `x` and `y`, and `segments`, the lines with their levels. Draw the arrays with `ax.plot(lines['x'], lines['y'])`. A warning tells you about a level outside the data range, and about a file or image with no sky coordinates.
 
 #### Superimposition
 
@@ -131,10 +131,10 @@ Match two images of one field to the same spatial resolution. This is the standa
 
 - **Input:** two MIRI or NIRSpec images in a flux-per-pixel unit, one in each panel. The images must overlap on the sky. A surface-brightness unit such as MJy/sr is rejected.
 - Each image needs its line wavelength. The tool reads it from the `LINEWAVE` header key (written by the rotational-diagram "Save Maps"), or from the middle of `LAMMIN` and `LAMMAX` (written by the Gaussian-map export). If the header has neither, the tool asks for the wavelength.
-- Open the **Convolution** group and click **Pair Convolution** to open the confirmation table. It has one row for each image: the line wavelength, the file, the pixel scale, the native PSF, and the kernel width. The reference image is marked. The line above the table gives the output grid. It is the same table that Run Map and Convolve Maps show in the rotational diagram window.
+- Open the **Convolution** group and click **Pair Convolution** to open the confirmation table. It has one row for each image: the line wavelength, the file, the pixel scale, the original PSF, and the kernel width. The reference image is marked. The line above the table gives the output grid. It is the same table that Run Map and Convolve Maps show in the rotational diagram window.
 - The image with the **longer wavelength** is the reference, because its PSF is wider. The tool convolves the other image with a Gaussian kernel up to the reference PSF.
 - Kernel width: `σ = √(σ_ref² − σ_image²)`. Each σ comes from the PSF FWHM of the instrument at the line wavelength. MIRI: `FWHM(") = 0.033 × λ(µm) + 0.106`. NIRSpec: an approximate quadratic fit.
-- The tool then reprojects the convolved image onto the **native pixel grid of the reference image**, and it conserves the flux.
+- The tool then reprojects the convolved image onto the **original pixel grid of the reference image**, and it conserves the flux.
 - The output is a 2-HDU FITS file: the image, and a `COVERAGE` extension (the per-pixel overlap fraction, 0 to 1).
 - If both panels have the same wavelength, the tool shows a "nothing to convolve" message and does not run.
 - The save dialog shows a flux audit: the input total, the output total, and `Ratio out/in`. A ratio close to 1 (within about 1%) means that the flux is conserved. A clearly lower ratio means that part of the image falls outside the grid of the reference image. A small deviation can also come from NaN pixels at the edge of the image footprint.
@@ -146,7 +146,7 @@ Bring several images to one resolution in a single step.
 - Open the **Convolution** group and click **Batch Convolution** to open the batch dialog.
 - Click **+ Add FITS Files** to add two or more 2D FITS files. The requirements are the same as for Pair: MIRI or NIRSpec, a flux-per-pixel unit, and an overlap on the sky.
 - The tool reads or asks for the line wavelength of each file, as in Pair.
-- The file with the **longest wavelength** is the reference. The tool convolves every other file to the PSF of the reference and reprojects it onto the native grid of the reference. The reference file is not smoothed.
+- The file with the **longest wavelength** is the reference. The tool convolves every other file to the PSF of the reference and reprojects it onto the original grid of the reference. The reference file is not smoothed.
 - Click **Process & Download ZIP**, choose a save path, and check the confirmation table (the same table as for Pair, with one row for each file). Click **Convolve** to start. The `.zip` file has one `matched_<name>.fits` file for each input. All files are on the same grid, ready for a pixel-by-pixel comparison.
 - Each output FITS file includes the `COVERAGE` extension.
 - The completion dialog shows the flux audit (the output total divided by the input total) for each file.
@@ -188,7 +188,7 @@ Bring several images to one resolution in a single step.
 - **Continuum fitting:**
   - **Automatic mode:** median filter, then peak detection, then iterative sigma clipping, then a cubic-spline fit
     - Adjustable parameters: window size, sigma threshold, peak-exclusion width, iterations, and smoothing factor
-    - Mask Spectrum: you can mask one or more wavelength ranges, for example a dip or a group of lines. The fit does not use the points in a masked range. The continuum crosses the range as a smooth curve between the two sides. In a script, give the ranges as `mask_ranges=[(low, high), ...]` to `fit_continuum`, or in the `continuum_params` of the other functions.
+    - Mask Spectrum: you can mask one or more wavelength ranges, for example a dip or a group of lines. The fit does not use the points in a masked range. The continuum crosses the range as a smooth curve between the two sides. In a script, give the ranges as `mask_ranges=[(low, high), ...]` to `fit_auto_continuum`, or in the `continuum_params` of the other functions.
     - The fitted continuum is shown in orange over the original spectrum before any subtraction.
     - One click subtracts the continuum from the whole spectrum.
   - **Custom interactive mode:**
@@ -264,25 +264,35 @@ print(f"Line centre: {result.center:.4f} um, FWHM: {result.fwhm:.4f} um")
 | Task                | Functions                                                                                                   |
 | ------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Load data           | `load_cube`, `load_spectrum`, `load_fit`, `extract_pixel_spectrum`, `extract_region_spectrum`, `save_spectrum` |
-| Continuum           | `fit_continuum`, `fit_custom_continuum`, `snap_continuum_points`, `save_continuum_points`, `load_continuum_points`, `save_continuum_masks`, `load_continuum_masks`, `save_continuum_cubes` |
-| Gaussian fitting    | `fit_line`, `fit_hitran_lines`, `measure_equivalent_width`, `create_gaussian_map`, `create_velocity_map`, `export_residual_cube` |
+| Continuum           | `fit_auto_continuum`, `fit_custom_continuum`, `select_continuum_points`, `save_continuum_points`, `load_continuum_points`, `save_continuum_masks`, `load_continuum_masks`, `save_continuum_cubes` |
+| Gaussian fitting    | `fit_line`, `fit_hitran_lines`, `create_gaussian_map`, `create_velocity_map`, `export_residual_cube` |
 | Flux                | `extract_flux`, `create_flux_map`                                                                           |
 | Save maps (FITS)    | `save_gaussian_map`, `save_gaussian_maps`, `save_flux_map`, `save_line_maps`, `save_rotational_diagram_map_fits` |
-| Rotational diagrams | `rotational_diagram`, `fit_region`, `fit_pixel`, `create_rotational_diagram_map`, and the `_multi` versions for cubes at different pixel scales |
-| Regions             | `make_region_mask`, `save_region`, `load_region` |
-| 2D images           | `load_image`, `rotate_image`, `save_image_fits`, `contour_levels`, `save_contours`, `load_contours`, `superimpose` |
+| Rotational diagrams | `calculate_fluxes` ("Calculate Fluxes"), `run_fit` ("Run Fit", from the line fluxes), `rotational_diagram` (the same fit from your own flux numbers), `create_rotational_diagram_map` ("Calculate Maps", "Convolve Maps" and "Run Map" in one call), `fit_summed_spectrum` (the fit of the summed spectrum of the cubes, as Run Map shows it), `fit_map_pixel` (a click on a pixel of the map), `load_contaminating_lines` ("Load Contaminating Lines") |
+| Regions and slices  | `make_region_mask`, `save_region`, `load_region`, `slice_stats` (the stats panel of a slice or a region) |
+| 2D images           | `load_image`, `rotate_image`, `save_image_fits`, `save_contours`, `load_contours`, `superimpose`, `batch_convolution` |
 | Rotational-diagram tables | `save_line_fluxes`, `load_line_fluxes`, `save_rotational_fit` |
+| Plots               | `plot` (spectrum with continuum, fit and markers), `plot_contours` |
 | Helpers             | `fetch_hitran_lines`, `doppler_shift_factor` |
-| Rotational-diagram map, one step at a time | `compute_native_line_maps`, `convolution_plan`, `convolve_line_maps`, `combine_line_maps`, `import_line_map`, `fit_region_mixed`, `create_rotational_diagram_map_mixed` |
+| Rotational-diagram map, one step at a time | `calculate_maps`, `convolution_preview`, `convolve_maps`, `run_map`, `load_line_map` |
 
 - Each function has a docstring with its arguments and an example. Use `help(function_name)` to read it.
+- In a script or a notebook, import only from `cube_explorer.api`. The other modules can change without notice, and some of them need PyQt5.
+- `notebooks/api_tour.ipynb` calls the functions on the sample data in `docs_data/`, one workflow after the other. `python test_api_notebook.py` runs every cell and prints [OK] or [ERROR]. It takes about 10 minutes.
+- `calculate_fluxes(cubes, lines)` is "Calculate Fluxes": it sums the spectrum of the cube that covers each line (inside a region if you give `region_masks`) and fits the lines of one cube together. `run_fit(lines, dist_pc=...)` is "Run Fit": it fits the rotational diagram to those fluxes, with `fit_opr=True` for the Fit OPR box and `opr_grid` for its Advanced boxes. A line that is an upper limit is fitted with its flux limit, as the window does.
+- `slice_stats(cube, index, region=...)` gives the numbers and the text of the stats panel of a slice, for the whole slice, a region or one pixel. `plot(cube, slice=index, region=...)` draws the region on the slice. A region is `(shape, coords)`, for example `('CIRCLE', (10, 24, 8, 22))`, or `('POLYGON', None, vertices)`, or `('POINT', (x, y))`.
+- `plot` draws the plots of the main application with the same drawing code, so a plot from the API is the same plot as in the window (I compared the pixels). It picks the plot from what you give it: a cube or wavelengths and flux (a spectrum, with `continuum=`, `fit=` and the markers Fit Left, Peak, Fit Right, Noise Left and Noise Right), a cube with `slice=` (one slice), the result of `create_gaussian_map` (`plot(maps, 'area', cube=cube)`, and `plot(maps, 'fit', cube=cube, pixel=(x, y))` for the fit of one pixel), the result of `create_flux_map` (`'flux'`, `'detection'`, `'contam_flux'`, `'contam_detection'`), the result of `run_map` or `create_rotational_diagram_map` (`'temperature'`, `'column_density'`, and so on), the result of `calculate_maps` or `convolve_maps` with the wavelength of a line (the flux map of that line, as the PNG of Save Maps), and the result of `rotational_diagram`, `fit_summed_spectrum` or `fit_map_pixel` (the rotational diagram). A spectrum plot returns the matplotlib axes and accepts `ax=` and `xlim=`. The other plots have their own axes and a colorbar. The function loads PyQt5 when you call it, but it opens no window.
+- The equivalent width of a line is `fit.equivalent_width` on the result of `fit_line`. It is the "Equivalent Width" of the Gaussian Fit Results window.
+- `create_gaussian_map(cube, fit)` takes the fit window and the noise region from the markers of a `fit_line` result (`fit.fit_window`, `fit.noise_window`), as the GUI takes them from Fit Left, Fit Right, Noise Left and Noise Right. The fit must have a noise region, because the GUI asks for one. You can also give `lam_min`, `lam_max`, `noise_min` and `noise_max` instead of a fit.
 - `cube.spectrum`, `extract_pixel_spectrum`, and `extract_region_spectrum` give an astropy quantity: Jy for a cube in MJy/sr, the same as the GUI. The fit functions read the unit from the quantity, so `header=cube.header` still gives the right flux in erg/s/cm². The cube itself (`cube.cube`, `cube.header`, the slices, and the maps) stays in MJy/sr. For plain numbers, use `cube.spectrum.value`.
 - The save functions write the files of the Export and Save buttons of the GUI. `save_gaussian_map` and `save_flux_map` write one FITS file. `save_line_maps` writes the flux map of each line in a folder, or in one .zip file, as "Save Maps" does. It writes no PNG files.
 - `save_region` and `load_region` use the region file of "Save Region" and "Import Region" in the GUI. The file holds sky coordinates, so a region saved on one cube loads on another image of the same field. A polygon can change by a few pixels on its edge when it loads, because the sky coordinates are rounded.
-- `save_line_fluxes` and `load_line_fluxes` use the CSV file of "Save Fluxes" and "Import from CSV". `load_line_fluxes` matches each line to HITRAN, and its result is the `line_table` of `fit_region`. `save_rotational_fit` is "Save Fit". A row that cannot be read, and a flux that is not a number, give a warning that says which line. The `upper_limit` column must hold 1, 0, true, false, yes or no. Any other value stops the load.
+- `save_line_fluxes` and `load_line_fluxes` use the CSV file of "Save Fluxes" and "Import from CSV". `load_line_fluxes` matches each line to HITRAN, and each line of its result goes to `run_fit` (the "Run Fit" button), as do the lines that `calculate_fluxes` gives. `save_rotational_fit` is "Save Fit". A row that cannot be read, and a flux that is not a number, give a warning that says which line. The `upper_limit` column must hold 1, 0, true, false, yes or no. Any other value stops the load.
 - **The rotational-diagram functions need the distance to the source.** Give `dist` (for `rotational_diagram`) or `dist_pc` (for all the others), in pc. There is no default value, the same as the "Distance (pc)" box of the GUI. A missing distance, or a value that is not above 0, stops the function with a message.
-- The rotational-diagram buttons "Calculate Maps", "Convolve Maps" and "Run Map" are `compute_native_line_maps`, `convolve_line_maps` and `combine_line_maps`. Save the maps between the steps with `save_line_maps`. `import_line_map` is "Load Maps".
+- The rotational-diagram buttons "Calculate Maps", "Convolve Maps" and "Run Map" are `calculate_maps`, `convolve_maps` and `run_map`. Save the maps between the steps with `save_line_maps`. `load_line_map` is "Load Maps".
 - The map functions use several processes. On Windows and macOS, put the code of your script under `if __name__ == "__main__":`.
+- The map functions choose the number of workers from your CPU cores and your free memory, as the GUI does. A fit of the whole cube uses at most 8 processes, and the Flux Map uses at most 4 threads. Give `n_jobs` to choose another number. The free memory can still lower it.
+- `extract_flux` and `create_flux_map` read the target lines from a CSV file with the columns `species` and `wavelength` (the file of "Import from CSV" in the GUI), or from an ECSV file with the columns `species` and `line_wave_um`.
 
 ---
 
@@ -435,7 +445,7 @@ python main.py
    - Click "Select Points" again to start over. Unpressing it, or clicking Home, removes the points and the custom continuum.
    - Save the points with "Save Points" before you subtract, and save the result with "Save Spectrum".
    - "Load Points" loads the points of a saved file. It starts the point selection if the selection is not on, so you do not need to click "Select Points" first. The loaded points replace the points on the plot. If the file gives no flux unit, a message says which unit the points use. A line that is not `wavelength, flux` is skipped, and a message lists the skipped lines. The other lines still load. In a script, `load_continuum_points` gives a warning for the skipped lines.
-   - In a script, use `snap_continuum_points`, `fit_custom_continuum`, `save_continuum_points`, and `load_continuum_points`. A click in the GUI gives the sample of the spectrum that is nearest to the click, with the flux of that sample. `snap_continuum_points(wavelength, flux, wavelengths)` gives the same points for the wavelengths that you choose. `fit_custom_continuum(wavelength, flux, points)` fits the same natural cubic spline, and the result is the same as the GUI result. The two file functions read and write the same file as "Save Points" and "Load Points".
+   - In a script, use `select_continuum_points`, `fit_custom_continuum`, `save_continuum_points`, and `load_continuum_points`. A click in the GUI gives the sample of the spectrum that is nearest to the click, with the flux of that sample. `select_continuum_points(wavelength, flux, wavelengths)` gives the same points for the wavelengths that you choose. `fit_custom_continuum(wavelength, flux, points)` fits the same natural cubic spline, and the result is the same as the GUI result. The two file functions read and write the same file as "Save Points" and "Load Points".
 
    **Pixel-by-Pixel.** Click "Pixel-by-Pixel". The tool fits the continuum at every pixel. It saves the continuum cube and the continuum-subtracted cube as two FITS files.
    - Automatic: click "Automatic", then "Set Parameters and Save". Set the fit parameters, then choose the base file name.
@@ -484,7 +494,7 @@ python main.py
    **Pair Convolution (resolution matching, two images).** Open the "Convolution" group.
    - Load two MIRI or NIRSpec flux-per-pixel images of the same field into the left panel and the right panel.
    - Click "Pair Convolution". If a header has no `LINEWAVE` key
-   - The confirmation table shows each image with its line wavelength, pixel scale, native PSF, and kernel width, and the output grid size above it. The image with the longer wavelength is the reference.
+   - The confirmation table shows each image with its line wavelength, pixel scale, original PSF, and kernel width, and the output grid size above it. The image with the longer wavelength is the reference.
    - Click "Convolve" to run, then choose a save path. The output FITS file has a 2-HDU layout (image and `COVERAGE`).
    - The success dialog shows the flux audit: the input total, the output total, and `Ratio out/in`.
    - If both panels have the same wavelength, a message explains that there is nothing to convolve.
@@ -531,7 +541,7 @@ python main.py
    **Temperature map (every pixel):**
    - Load the cubes with "Load Cubes". To add a flux map that you made in another tool, use "Load Maps".
    - Click "Calculate Maps". The tool asks for the detection threshold (3σ is the default) and makes one flux map for each checked line. If you check another line later, it makes only the map of the new line. It keeps the other maps, unless you change the threshold, the contaminating lines, or the cubes. Double-click "View" in the "Map" column to see a map.
-   - Click "Convolve Maps" to put all maps on one grid at the coarsest resolution. It needs two or more lines. It shows its plan first. Double-click "View" in the "Convolved Map" column to see a map.
+   - Click "Convolve Maps" to put all maps on one grid at the coarsest resolution. It needs two or more lines. It shows its preview first. Double-click "View" in the "Convolved Map" column to see a map.
    - Click "Run Map". It needs at least 3 lines (5 lines for a 2T fit). The results window shows the temperature map, and a click on a pixel refits the diagram of that pixel.
    - Uncheck and check lines without a new calculation. The flux maps stay, and the "Map" and "Convolved Map" links stay. "Run Map" works at once if all checked lines are in the last convolution and the coarsest checked line is the reference line of that convolution. If you uncheck the coarsest line, or check a line that is not in the last convolution, "Run Map" is off until you click "Convolve Maps" again. "Convolve Maps" uses the flux maps that you already have. It does not fit them again.
    - Click "Save Maps" to save the maps as FITS and PNG files in one zip file.
@@ -569,7 +579,10 @@ python main.py
 ```
 IFU-Analyzer/
 ├── main.py                                   # Application entry point (GUI)
-├── example_basic_api.py                      # Scripted, non-GUI analysis example
+├── notebooks/
+│   └── api_tour.ipynb                        # A tour of the functions of api.py on the sample data in docs_data/
+├── test_api_notebook.py                      # Runs every cell of api_tour.ipynb and prints [OK] or [ERROR]
+├── test_docs_api.py                          # Runs the code examples of the user guide
 ├── warm_hitran_cache.py                      # Builds the offline HITRAN starter pack in hitran_local/
 ├── cube_explorer/
 │   ├── __init__.py
@@ -581,13 +594,11 @@ IFU-Analyzer/
 │   ├── gui_gaussian.py                       # Gaussian-fitting mixin (single-line, full-cube, multi-Gaussian)
 │   ├── gui_flux_map.py                       # Flux-map mixin
 │   ├── gui_spectrum.py                       # Spectrum-plot mixin (tabs, normalisation, overplot)
-│   ├── gui_spectrum_file.py                  # Load Spectrum button, spectrum-only mode, error bars
-│   ├── gui_fit_file.py                       # Load Fit and Load Fits buttons
+│   ├── gui_spectrum_file.py                  # Load Spectrum, Load Fit and Load Fits buttons, spectrum-only mode, error bars
 │   ├── fit_file.py                           # Gaussian fit file writer and reader (GUI-free)
 │   ├── spectrum_file.py                      # Text-file spectrum reader (GUI-free)
-│   ├── spectrum_load_dialog.py               # Dialog for the columns and units of a spectrum file
 │   ├── gui_region_selection.py               # Shared region-selection controller (main window and 2D viewer)
-│   ├── gui_mixins.py                         # Shared helpers for the two-panel windows and the map dialogs
+│   ├── gui_mixins.py                         # Shared helpers for the two-panel windows, the map dialogs and the convolution preview table
 │   ├── gui_rotational_diagram.py             # Rotational-diagram analyzer window
 │   ├── gui_2d.py                             # 2D FITS dual viewer (WCS, rotation, contours, superimpose, resolution matching)
 │   ├── superimposition_dialog.py             # Pair and Batch Superimposition windows: contour and image rows drawn over one base image
@@ -597,13 +608,12 @@ IFU-Analyzer/
 │   ├── continuum_cube.py                     # Per-pixel continuum fits that write the continuum and continuum-subtracted cubes
 │   ├── rotational_diagram_h2_fitter.py       # H2 rotational-diagram temperature fits (1T and 2T)
 │   ├── rotational_diagram_general_fitter.py  # Rotational-diagram fits for non-H2 species
-│   ├── rotational_diagram_map.py             # Pixel-by-pixel rotational-diagram maps
+│   ├── rotational_diagram_map.py             # Rotational-diagram maps and fits, and the header checks for the Load Maps button
 │   ├── rotational_diagram_map_dialogs.py     # Workers and dialogs for the rotational-diagram maps
 │   ├── convolve_reproject.py                 # PSF-matching convolution and reprojection (2D viewer and rotational-diagram maps)
-│   ├── import_map_dialog.py                  # Header checks for the Load Maps button
 │   ├── fits_export.py                        # Shared FITS headers and writers for the map exports
 │   ├── region_io.py                          # Save and load a region as sky coordinates
-│   ├── visualization.py                      # SpectrumPlotter and SlicePlotter rendering classes
+│   ├── visualization.py                      # SpectrumPlotter and SlicePlotter, and the drawing functions that the API plot() shares with the GUI
 │   ├── region_selector.py                    # Matplotlib region-selector widgets
 │   ├── scale_dialog.py                       # Colour-scale and colour-range dialog (Linear, Log, Power)
 │   ├── colormap_dialog.py                    # Colormap-selection dialog
@@ -624,6 +634,7 @@ IFU-Analyzer/
 ├── hitran_local/                             # Offline HITRAN starter pack
 ├── lst_local/                                # LST line catalog (.lst) and its ReadMe, for the Velocity map rest-line table
 ├── nirspec_disp/                             # JWST NIRSpec resolving-power tables
+├── docs_data/                                # Sample cubes, maps, spectra and line lists for the docs and the notebook
 ├── docs/                                     # Sphinx documentation sources
 └── data/                                     # Local sample FITS files (not tracked)
 ```

@@ -6,7 +6,7 @@ import numpy as np
 from matplotlib.text import Text
 from PyQt5.QtWidgets import QTabBar, QCheckBox, QPushButton, QMenu
 
-from .visualization import HIDDEN_LEGEND_GROUPS, LEGEND_GROUPS, draw_spectrum_legend
+from .visualization import HIDDEN_LEGEND_GROUPS, LEGEND_GROUPS, draw_spectrum_legend, draw_continuum, draw_zero_level
 
 
 class GuiSpectrumMixin:
@@ -306,13 +306,13 @@ class GuiSpectrumMixin:
             return None
         if sel.get("shape") == "POINT":
             x, y = sel["coords"]
-            native = self.cube_data.get_pixel_spectrum(x, y)
+            raw = self.cube_data.get_pixel_spectrum(x, y)
         else:
             mask = sel.get("mask")
             if mask is None:
                 return None
-            native = self.cube_data.compute_region_spectrum(mask)
-        return None if native is None else self.cube_data.to_spectrum_units(native)
+            raw = self.cube_data.compute_region_spectrum(mask)
+        return None if raw is None else self.cube_data.to_spectrum_units(raw)
 
     def _get_tab_raw_flux(self, tab):
         """Return `tab`'s own raw flux array (before continuum subtraction or
@@ -449,14 +449,10 @@ class GuiSpectrumMixin:
         """
         ax = self.spec_plotter.ax
         if self._continuum_line_artist is None or self._continuum_line_artist.axes is not ax:
-            self._continuum_line_artist, = ax.plot(
-                [], [], color='orange', linewidth=2, linestyle='-', label='Continuum', zorder=10
-            )
+            self._continuum_line_artist = draw_continuum(ax)
             self._continuum_line_artist.set_visible(False)
         if self._continuum_zero_line is None or self._continuum_zero_line.axes is not ax:
-            self._continuum_zero_line = ax.axhline(
-                0, color='lightgrey', linestyle=':', linewidth=1.5, alpha=0.8, label='Zero Level', zorder=3
-            )
+            self._continuum_zero_line = draw_zero_level(ax)
             self._continuum_zero_line.set_visible(False)
 
     def _refresh_active_spectrum_tab(self):

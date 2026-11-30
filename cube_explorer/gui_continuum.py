@@ -1089,7 +1089,7 @@ class GuiContinuumMixin:
         take_resolution_notes()  # drop the warnings of an earlier run
         self.continuum_cube_worker = ContinuumCubeWorker(
             self.cube_data, continuum_path, contsub_path, continuum_params=params,
-            anchor_wavelengths=anchor_wavelengths, n_jobs=8)
+            anchor_wavelengths=anchor_wavelengths)
         self.continuum_cube_worker.finished.connect(self._on_continuum_cubes_complete)
         self.continuum_cube_worker.error.connect(self._on_continuum_cubes_error)
         self.continuum_cube_worker.progress.connect(self._on_continuum_cubes_progress)
@@ -1125,7 +1125,7 @@ class GuiContinuumMixin:
             return None
         slices = np.abs(tab_wavelength[None, :] - x_values[:, None]).argmin(axis=1)
         if len(np.unique(slices)) < 3:
-            QMessageBox.warning(self, "Too Few Points", "Custom anchors need at least 3 different wavelengths.")
+            QMessageBox.warning(self, "Too Few Points", "A custom continuum needs at least 3 points at different wavelengths.")
             return None
         wavelength = self.cube_data.wavelength
         return np.asarray(wavelength.value if hasattr(wavelength, 'value') else wavelength, dtype=float)[slices]

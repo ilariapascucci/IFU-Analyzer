@@ -13,15 +13,15 @@ from PyQt5.QtWidgets import (
 )
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
-from astropy import units as u
 
 from .file_dialogs import save_file_name
 from .gui_sizing import fit_to_screen
 from .fits_export import build_2d_export_header, build_line_map_header, write_fits_product
-from .scale_dialog import ScaleSettings, build_norm
-from .visualization import draw_map
+from .scale_dialog import ScaleSettings
+from .visualization import flux_map_view, flux_map_percentile_mask, draw_flux_map
 from .gui_mixins import CancellableWorker, MapResultsDialogMixin, make_selectable
-from .unit_converter import CGS_FLUX_NAME, clean_flux_unit
+from .unit_converter import flux_map_units
+from .line_catalog import target_species_label
 
 
 class FluxMapWorker(CancellableWorker):
@@ -30,14 +30,14 @@ class FluxMapWorker(CancellableWorker):
     finished = pyqtSignal(dict)       # Results dict
     error = pyqtSignal(str)           # Error message
     
-    def __init__(self, cube_data, target_catalog, contam_catalog, n_jobs=4, wave_min=None, wave_max=None, excluded_wavelengths=None, continuum_params=None):
+    def __init__(self, cube_data, target_catalog, contam_catalog, n_jobs=None, wave_min=None, wave_max=None, excluded_wavelengths=None, continuum_params=None):
         """Store flux-map fit inputs for run() to use.
 
         Args:
             cube_data (CubeData): Loaded cube to extract flux from.
             target_catalog (pandas.DataFrame): Target line catalog.
             contam_catalog (pandas.DataFrame): Contaminating lines, or None.
-            n_jobs (int): Number of parallel worker threads.
+            n_jobs (int): Number of parallel worker threads. None uses the CPU cores, at most 4.
             wave_min (float): Minimum wavelength to fit, or None.
             wave_max (float): Maximum wavelength to fit, or None.
             excluded_wavelengths (set): Wavelengths excluded from the fit.
@@ -99,26 +99,7 @@ class FluxMapWorker(CancellableWorker):
 class FluxMapResultsDialog(MapResultsDialogMixin, QDialog):
     """Display flux extraction results with interactive viewer"""
 
-    @staticmethod
-    def _species_label(catalog):
-        """Species label for map titles/stats -- e.g. 'H2', 'CO'. Assumes a
-        single target species per run, so this takes the first non-empty
-        'species' value; 'Target' is the fallback when none can be determined.
-
-        Args:
-            catalog (pd.DataFrame or None): The target catalog, expected to have a
-                'species' column (same DataFrame passed to create_flux_map())
-
-        Returns:
-            label (str): e.g. 'H2', 'CO', or 'Target'
-        """
-        if catalog is None or len(catalog) == 0 or 'species' not in catalog.columns:
-            return 'Target'
-        for s in catalog['species'].dropna():
-            s = str(s).strip()
-            if s:
-                return s
-        return 'Target'
+    _species_label = staticmethod(target_species_label)
 
     def __init__(self, flux_map, detection_map, header=None, wave_range=None,
                  wavelength=None, cube_data=None, target_catalog=None, contam_catalog=None,
@@ -166,57 +147,9 @@ class FluxMapResultsDialog(MapResultsDialogMixin, QDialog):
         self.parent_gui = parent  # Reference to parent GUI for syncing species dialog
         self.flux_unit_output = flux_unit or ''  # Output unit from the extractor. Empty means the header decides.
 
-        # Extract units from FITS header using astropy units
-        try:
-            # If flux_unit_output was provided (from conversion), use that directly
-            if self.flux_unit_output:
-                if self.flux_unit_output == CGS_FLUX_NAME:
-                    self.flux_unit_str = CGS_FLUX_NAME
-                    self.bunit_str = CGS_FLUX_NAME
-                    self.flux_unit_base = u.erg / (u.s * u.cm**2)
-                    self.flux_unit = self.flux_unit_base
-                else:
-                    self.flux_unit_str = self.flux_unit_output
-                    self.bunit_str = self.flux_unit_output
-                    self.flux_unit_base = self.flux_unit_output
-                    self.flux_unit = self.flux_unit_output
-            else:
-                bunit_str = header.get('BUNIT') if header else None
-                if not bunit_str:
-                    # The unit is not known. It is flagged as UNKNOWN, as the extractor does, and not guessed.
-                    self.flux_unit_str = self.bunit_str = 'UNKNOWN'
-                    self.flux_unit_base = self.flux_unit = 'UNKNOWN'
-                else:
-                    # Try to parse as astropy unit, fallback to string if it fails
-                    try:
-                        self.flux_unit_base = u.Unit(bunit_str)
-                    except (ValueError, TypeError):
-                        # If it's not a valid astropy unit, use it as-is for display
-                        self.flux_unit_base = bunit_str
-
-                    # Flux unit is base flux unit per wavelength
-                    if isinstance(self.flux_unit_base, u.UnitBase):
-                        self.flux_unit = self.flux_unit_base * u.um
-                        self.flux_unit_str = f"{self.flux_unit_base} um"
-                        self.bunit_str = f"{self.flux_unit_base}"
-                    else:
-                        self.flux_unit_str = f"{self.flux_unit_base} um"
-                        self.bunit_str = self.flux_unit_base
-        except Exception:
-            # The unit could not be read. It is flagged as UNKNOWN and not guessed.
-            self.flux_unit_str = self.flux_unit_output if self.flux_unit_output else 'UNKNOWN'
-            self.bunit_str = self.flux_unit_output if self.flux_unit_output else 'UNKNOWN'
-            if self.flux_unit_output == CGS_FLUX_NAME:
-                self.flux_unit_base = u.erg / (u.s * u.cm**2)
-                self.flux_unit = self.flux_unit_base
-            else:
-                self.flux_unit_base = self.flux_unit = self.flux_unit_str
-
-        # FITS files keep the ASCII names above. The window shows the same unicode units as the maps.
-        flux_unit = getattr(self, 'flux_unit', None)
-        self.flux_unit_label = (flux_unit.to_string('unicode') if isinstance(flux_unit, u.UnitBase)
-                                else str(self.flux_unit_str))
-        self.bunit_label = clean_flux_unit(str(self.bunit_str))
+        # The unit texts of the map: the same function gives them to the API plot.
+        for name, value in flux_map_units(self.flux_unit_output, header).items():
+            setattr(self, name, value)
 
         self.setWindowTitle(f"{self.species_label} Flux Map Results")
         fit_to_screen(self, 780, 840)
@@ -511,16 +444,15 @@ class FluxMapResultsDialog(MapResultsDialogMixin, QDialog):
         """
         param = self.param_combo.currentText()
         if param == f"{self.species_label} Flux":
-            return (self.flux_map, f"{self.species_label} Flux",
-                    f"Integrated {self.species_label} Flux ({self.flux_unit_label})", True)
-        if param == "Contam Flux":
-            return (self.contam_flux_map, "Contaminating-Line Flux",
-                    f"Integrated Contam Flux ({self.flux_unit_label})", True)
-        if param == "Contam Detection Count":
-            return (self.contam_detection_map.astype(float), "Contaminating Lines Detected",
-                    "Number of Lines", False)
-        return (self.detection_map.astype(float), f"{self.species_label} Lines Detected",
-                "Number of Lines", False)
+            kind = "flux"
+        elif param == "Contam Flux":
+            kind = "contam_flux"
+        elif param == "Contam Detection Count":
+            kind = "contam_detection"
+        else:
+            kind = "detection"
+        return flux_map_view(kind, self.flux_map, self.detection_map, self.contam_flux_map,
+                             self.contam_detection_map, self.species_label, self.flux_unit_label)
 
     @staticmethod
     def _percentile_mask(data, is_flux):
@@ -534,9 +466,7 @@ class FluxMapResultsDialog(MapResultsDialogMixin, QDialog):
         Returns:
             mask (numpy.ndarray): Boolean array, or None to use every finite pixel.
         """
-        if not is_flux:
-            return None
-        return np.isfinite(data) & (data != 0)
+        return flux_map_percentile_mask(data, is_flux)
 
     def _scale_dialog_inputs(self):
         """Give the flux map and its percentile mask to the scale dialog.
@@ -559,16 +489,9 @@ class FluxMapResultsDialog(MapResultsDialogMixin, QDialog):
         Returns:
             None
         """
-        self.fig.clear()
-        ax = self.fig.add_subplot(111)
-
-        cmap = self.cmap_combo.currentText()
-        data, title, cbar_label, is_flux = self._current_map()
-        self.scale_btn.setEnabled(is_flux)
-        settings = self.scale_settings if is_flux else ScaleSettings()
-
-        norm, shown = build_norm(data, settings, self._percentile_mask(data, is_flux))
-        draw_map(self.fig, ax, shown, norm, cmap, title, cbar_label)
+        view = self._current_map()
+        self.scale_btn.setEnabled(view[3])
+        draw_flux_map(self.fig, view, self.cmap_combo.currentText(), self.scale_settings)
         self.canvas.draw()
     
     def _export_to_fits(self):

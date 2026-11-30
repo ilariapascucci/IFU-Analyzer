@@ -76,7 +76,7 @@ class SpeciesDialog(QDialog, SortableCheckboxTableMixin):
         )
         for weak in _dropped:
             print(f"[species dialog] default-deselected {self.get_row_wavelength(weak):.6f} um "
-                  f"(A={weak.get('a_coeff') or 0:.3e}) -- co-located duplicate")
+                  f"(A={weak.get('a_coeff') or 0:.3e}) -- duplicate at the same wavelength")
         self._dedup_dropped_keys = {self._row_key(r) for r in _dropped}
 
         layout = QVBoxLayout(self)

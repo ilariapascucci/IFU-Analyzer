@@ -585,7 +585,7 @@ def _reduce_to_target(quantity, target, wavelength, wave_astropy_unit, header):
     (for example MJy/sr) also needs the pixel solid angle.
 
     Args:
-        quantity (Quantity): Value to reduce, in its native units
+        quantity (Quantity): Value to reduce, in its cube units
         target (Unit): Unit `quantity` must reach
         wavelength (float): Line center wavelength, in `wave_astropy_unit`
         wave_astropy_unit (Unit): Unit of `wavelength`
@@ -747,7 +747,7 @@ def convert_area_to_cgs(amplitude_mjy_sr, sigma_val, center_val, header, wave_un
     Convert a fitted Gaussian area (A * sigma * sqrt(2*pi)) to erg/s/cm**2 via integrated_flux_to_cgs.
 
     Args:
-        amplitude_mjy_sr (float): Peak amplitude in native flux units
+        amplitude_mjy_sr (float): Peak amplitude in cube flux units
         sigma_val (float): Gaussian sigma in wavelength units (um or Angstrom)
         center_val (float): Line center wavelength in wavelength units (um or Angstrom)
         header (astropy.io.fits.Header): FITS header to extract the pixel scale for the pixel solid angle
@@ -766,7 +766,7 @@ def convert_area_to_cgs(amplitude_mjy_sr, sigma_val, center_val, header, wave_un
         if wave_astropy_unit is None or wave_astropy_unit.physical_type != 'length':
             return None  # A velocity axis, for example, needs a rest wavelength we do not have
 
-        # Gaussian area in native units, A * sigma * sqrt(2*pi), carrying [flux_unit * wave_unit]
+        # Gaussian area in cube units, A * sigma * sqrt(2*pi), carrying [flux_unit * wave_unit]
         area_native = gaussian_area(amplitude_mjy_sr, sigma_val)
 
         return integrated_flux_to_cgs(
@@ -871,3 +871,83 @@ def clean_wave_unit(unit_str):
         cleaned (str): Cleaned unit string suitable for display
     """
     return _clean_unit_str(unit_str, '')
+
+
+def flux_map_units(flux_unit_output, header=None):
+    """
+    Give the unit texts of a flux map. The unit is the output unit of the extractor if there is one. If not,
+    it is the BUNIT of the header times the wavelength unit. A unit that is not known is flagged as UNKNOWN.
+
+    Args:
+        flux_unit_output (str): Unit of the flux that the extractor gave (CGS_FLUX_NAME for erg/s/cm2), or ''
+        header (astropy.io.fits.Header): Header of the cube, or None
+
+    Returns:
+        units (dict): 'flux_unit_str' and 'bunit_str' (ASCII texts for FITS files), 'flux_unit_base' and 'flux_unit'
+            (a unit or a text), 'flux_unit_label' (the unicode text that the plots show) and 'bunit_label'
+    """
+    flux_unit_output = flux_unit_output or ''
+    flux_unit = None
+    try:
+        # If the output unit was given (from the conversion), use that directly
+        if flux_unit_output:
+            if flux_unit_output == CGS_FLUX_NAME:
+                flux_unit_str = bunit_str = CGS_FLUX_NAME
+                flux_unit_base = flux_unit = u.erg / (u.s * u.cm**2)
+            else:
+                flux_unit_str = bunit_str = flux_unit_base = flux_unit = flux_unit_output
+        else:
+            bunit = header.get('BUNIT') if header else None
+            if not bunit:
+                # The unit is not known. It is flagged as UNKNOWN, as the extractor does, and not guessed.
+                flux_unit_str = bunit_str = 'UNKNOWN'
+                flux_unit_base = flux_unit = 'UNKNOWN'
+            else:
+                # Try to parse as astropy unit, fallback to string if it fails
+                try:
+                    flux_unit_base = u.Unit(bunit)
+                except (ValueError, TypeError):
+                    # If it's not a valid astropy unit, use it as-is for display
+                    flux_unit_base = bunit
+
+                # Flux unit is base flux unit per wavelength
+                if isinstance(flux_unit_base, u.UnitBase):
+                    flux_unit = flux_unit_base * u.um
+                    flux_unit_str = f"{flux_unit_base} um"
+                    bunit_str = f"{flux_unit_base}"
+                else:
+                    flux_unit_str = f"{flux_unit_base} um"
+                    bunit_str = flux_unit_base
+    except Exception:
+        # The unit could not be read. It is flagged as UNKNOWN and not guessed.
+        flux_unit_str = flux_unit_output if flux_unit_output else 'UNKNOWN'
+        bunit_str = flux_unit_output if flux_unit_output else 'UNKNOWN'
+        if flux_unit_output == CGS_FLUX_NAME:
+            flux_unit_base = flux_unit = u.erg / (u.s * u.cm**2)
+        else:
+            flux_unit_base = flux_unit = flux_unit_str
+
+    # FITS files keep the ASCII names above. The window shows the same unicode units as the maps.
+    flux_unit_label = (flux_unit.to_string('unicode') if isinstance(flux_unit, u.UnitBase)
+                       else str(flux_unit_str))
+    return {'flux_unit_str': flux_unit_str, 'bunit_str': bunit_str, 'flux_unit_base': flux_unit_base,
+            'flux_unit': flux_unit, 'flux_unit_label': flux_unit_label,
+            'bunit_label': clean_flux_unit(str(bunit_str))}
+
+
+def slice_sum_text(cube_data, total_sum):
+    """Give the text of the sum line in the stats of a slice. The pixels are a surface brightness,
+    but their sum is a flux, so it is shown in the unit of the spectra (Jy for a cube in MJy/sr).
+    The sum then equals the region spectrum at the wavelength of the slice.
+
+    Args:
+        cube_data (CubeData): Loaded cube.
+        total_sum (float): Sum of the pixel values, in the unit of the cube.
+
+    Returns:
+        text (str): "sum[Jy]=..." for a cube in MJy/sr, otherwise "sum=..." in the unit of the cube.
+    """
+    if cube_data.spectrum_scale == 1.0:
+        return f"sum={total_sum:.3e}"
+    unit = clean_flux_unit(cube_data.spectrum_flux_unit)
+    return f"sum[{unit}]={total_sum * cube_data.spectrum_scale:.3e}"

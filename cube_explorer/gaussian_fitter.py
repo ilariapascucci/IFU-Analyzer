@@ -6,7 +6,6 @@ after baseline subtraction. Used for measuring line properties like FWHM,
 equivalent width, and integrated flux.
 """
 
-import os
 from astropy.io import fits
 from dataclasses import dataclass
 from astropy.units import Quantity
@@ -283,6 +282,14 @@ class GaussianFitResult:
     # neighbour lines that have no result of their own. A fit file stores it to build the chunk curve again.
     chunk_model: Optional[dict] = None
 
+    # The markers of a single-line fit, in the unit of the spectrum's wavelength: the left and right
+    # edges of the fit window, the peak marker, and the line-free noise region (low, high). A Gaussian map
+    # takes its window and noise region from these. None when the fit did not get them (a multi-Gaussian
+    # fit, or a fit file that holds no markers).
+    fit_window: Optional[tuple] = None
+    peak_marker: Optional[float] = None
+    noise_window: Optional[tuple] = None
+
     @property
     def fitted_baseline(self):
         """
@@ -296,6 +303,26 @@ class GaussianFitResult:
             fitted (numpy.ndarray): The baseline that the fit used, on x_data
         """
         return fitted_baseline_curve(self.baseline, self.x_data, self.chunk_model)
+
+    @property
+    def equivalent_width(self):
+        """
+        Width of a rectangle at the height of the continuum that has the same area as the line.
+        It is the area divided by the mean continuum that the fit used. It is the value of
+        "Equivalent Width" in the Gaussian Fit Results window.
+
+        Args:
+            None
+
+        Returns:
+            ew (float): Equivalent width in wavelength units, or 0.0 if the fit failed or the mean continuum is not above 0
+        """
+        if not self.success:
+            return 0.0
+        continuum_level = np.mean(self.fitted_baseline)
+        if continuum_level <= 0:
+            return 0.0
+        return self.area_native / continuum_level
 
     def __str__(self):
         """
@@ -492,12 +519,12 @@ def _propagate_area_error(amplitude: float, sigma: float, pcov: Optional[np.ndar
     the same formula flux_map_extractor.py uses for the multi-Gaussian engine.
 
     Args:
-        amplitude (float): Fitted amplitude, native units
-        sigma (float): Fitted sigma, native units
+        amplitude (float): Fitted amplitude, cube units
+        sigma (float): Fitted sigma, cube units
         pcov (array or None): 3x3 covariance matrix from curve_fit ([amplitude,
             center, sigma] order), or None if the fit never produced one
         area (float): Integrated area, in whatever units it's reported in
-        area_native (float): Integrated area in native units
+        area_native (float): Integrated area in cube units
 
     Returns:
         errors (tuple): (amplitude_error, sigma_error, area_error), each
@@ -691,6 +718,34 @@ def _invalid_selection(x_data: np.ndarray, y_data: np.ndarray,
     )
 
 
+def marker_fields(fit_left: Optional[float], fit_right: Optional[float], peak: Optional[float] = None,
+                  noise_left: Optional[float] = None, noise_right: Optional[float] = None) -> dict:
+    """
+    Give the marker fields of a GaussianFitResult from the markers of a single-line fit.
+    The edges of the window and of the noise region can be in any order.
+
+    Args:
+        fit_left (float): One edge of the fit window, or None
+        fit_right (float): The other edge of the fit window, or None
+        peak (float): The peak marker, or None
+        noise_left (float): One edge of the noise region, or None
+        noise_right (float): The other edge of the noise region, or None
+
+    Returns:
+        fields (dict): 'fit_window' (low, high) or None, 'peak_marker' or None, 'noise_window' (low, high)
+            or None. A window with a missing edge is None
+    """
+    def _window(first, second):
+        if first is None or second is None:
+            return None
+        first, second = float(extract_value_from_quantity(first)), float(extract_value_from_quantity(second))
+        return (min(first, second), max(first, second))
+
+    return {'fit_window': _window(fit_left, fit_right),
+            'peak_marker': None if peak is None else float(extract_value_from_quantity(peak)),
+            'noise_window': _window(noise_left, noise_right)}
+
+
 def fit_gaussian_to_line(x1: float, x2: float,
                          spectrum_x: np.ndarray,
                          spectrum_y: np.ndarray,
@@ -704,6 +759,7 @@ def fit_gaussian_to_line(x1: float, x2: float,
     Fit a Gaussian to a spectral line between two selected points.
     The baseline is the fitted continuum if one is given. If not, it is the straight
     line between the flux values at the two window edges.
+    The result keeps the markers of the fit (window, peak and noise region), so a Gaussian map can use them.
 
     Args:
         x1 (float): Left boundary wavelength (scalar or Quantity)
@@ -717,6 +773,41 @@ def fit_gaussian_to_line(x1: float, x2: float,
         wave_unit (str): Wavelength unit string, used for the area's CGS conversion
         continuum (array): Optional fitted continuum, same length as spectrum_y. When given, it
             is the baseline. A continuum with no value where the flux has data fails the fit
+
+    Returns:
+        fit (GaussianFitResult): Fit result; on failure, success is False and message explains why
+    """
+    result = _fit_gaussian_to_line(x1, x2, spectrum_x, spectrum_y, peak_x, noise_min=noise_min,
+                                   noise_max=noise_max, header=header, wave_unit=wave_unit,
+                                   continuum=continuum)
+    for name, value in marker_fields(x1, x2, peak_x, noise_min, noise_max).items():
+        setattr(result, name, value)
+    return result
+
+
+def _fit_gaussian_to_line(x1: float, x2: float,
+                          spectrum_x: np.ndarray,
+                          spectrum_y: np.ndarray,
+                          peak_x: float,
+                          noise_min: Optional[float] = None,
+                          noise_max: Optional[float] = None,
+                          header: Optional[object] = None,
+                          wave_unit: Optional[str] = None,
+                          continuum: Optional[np.ndarray] = None) -> GaussianFitResult:
+    """
+    Do the fit of fit_gaussian_to_line. The arguments are the same.
+
+    Args:
+        x1 (float): Left boundary wavelength (scalar or Quantity)
+        x2 (float): Right boundary wavelength (scalar or Quantity)
+        spectrum_x (array): Full spectrum wavelength array (numpy array or Quantity array)
+        spectrum_y (array): Full spectrum flux array
+        peak_x (float): Explicit peak wavelength the user selected (scalar or Quantity)
+        noise_min (float): Optional left boundary of a line-free noise region
+        noise_max (float): Optional right boundary of a line-free noise region
+        header (astropy.io.fits.Header): Optional FITS header for unit conversion
+        wave_unit (str): Wavelength unit string, used for the area's CGS conversion
+        continuum (array): Optional fitted continuum, same length as spectrum_y
 
     Returns:
         fit (GaussianFitResult): Fit result; on failure, success is False and message explains why
@@ -896,7 +987,7 @@ def fit_gaussian_to_line(x1: float, x2: float,
             area_unit = cgs_flux_label()
         else:
             # Conversion unavailable (no header, or flux is not MJy/sr). Reports the
-            # native area, labeled with its real units, instead of assuming MJy/sr.
+            # cube-unit area, labeled with its real units, instead of assuming MJy/sr.
             area = area_native
             flux_unit = (header.get('BUNIT', 'flux') if header is not None else 'flux')
             area_unit = f"{flux_unit}·{unit.lower() if unit else 'wave'}"
@@ -941,33 +1032,6 @@ def fit_gaussian_to_line(x1: float, x2: float,
             success=False,
             message=f"Error: Fit failed - {str(e)}"
         )
-
-
-def calculate_equivalent_width(fit_result: GaussianFitResult,
-                               continuum_level: Optional[float] = None) -> float:
-    """
-    Calculate equivalent width of the fitted line, EW = Area / F_continuum.
-
-    Args:
-        fit_result (GaussianFitResult): Result from fit_gaussian_to_line
-        continuum_level (float): Mean continuum flux level. Defaults to the mean of the baseline
-            that the fit used (fitted_baseline)
-
-    Returns:
-        ew (float): Equivalent width in wavelength units, or 0.0 if the fit failed or continuum <= 0
-    """
-    if not fit_result.success:
-        return 0.0
-
-    if continuum_level is None:
-        continuum_level = np.mean(fit_result.fitted_baseline)
-    
-    if continuum_level <= 0:
-        return 0.0
-    
-    # For emission lines: EW = Area / Continuum
-    equivalent_width = fit_result.area_native / continuum_level
-    return equivalent_width
 
 
 # Per-pixel outcome codes.
@@ -1436,7 +1500,7 @@ def _fit_summed_spectrum(cube, wave_mask, x_data, x1, x2, x_range, lambda_0_orig
             g_r_squared = float(1 - g_ss_res / g_ss_tot) if g_ss_tot > 0 else None
 
             global_fit_info = {
-                "amplitude": float(g_amp),  # Native flux unit, for example MJy/sr. Not CGS-converted
+                "amplitude": float(g_amp),  # Cube flux unit, for example MJy/sr. Not CGS-converted
                 "center": float(g_center),
                 "sigma": float(g_sigma),
                 "fwhm": float(gaussian_sigma_to_fwhm * g_sigma),
@@ -1490,11 +1554,11 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
 
     Returns:
         results (dict or None): None if cancelled via cancel_event, otherwise 2D parameter maps:
-            'amplitude': Peak amplitude map, native flux unit (not CGS-converted)
+            'amplitude': Peak amplitude map, cube flux unit (not CGS-converted)
             'center': Center wavelength map
             'sigma': Width parameter map
             'fwhm': FWHM map (2*sqrt(2*ln(2)) * sigma)
-            'area': Integrated area map, in erg/s/cm**2 if header is given, else native units
+            'area': Integrated area map, in erg/s/cm**2 if header is given, else cube units
             'amplitude_error': Amplitude uncertainty map, from curve_fit's covariance
             'area_error': Area uncertainty map (_propagate_area_error, NaN where undetected)
             'r_squared': Reduced chi-squared (chi2_red) fit quality map
@@ -1509,6 +1573,7 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
             'wavelength_unit': Unit string, from the Quantity if wavelength was one, else wave_unit
             'center_limits': (lowest, highest) line center a pixel fit may use, in the wavelength
                 unit. A center at either end is stuck at the limit, not freely measured
+            'fit_window': (low, high) wavelengths of the fit window, in the wavelength unit
             'global_fit': dict with the global 1D fit used to seed initial guesses
                 (also carries area/area_error/r_squared and the x_data/y_data/
                 baseline it was fit from, for the Area (AUC) export), or None
@@ -1614,14 +1679,8 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
         spectra_noise_row = cube[noise_wave_mask, row_idx, :] if noise_wave_mask is not None else None
         return row_idx, spectra_row, spectra_noise_row, ctx
 
-    # Determine workers. The memory cap runs even when a caller passes its
-    # own n_jobs (e.g. the GUI's n_jobs=8), not only on the None/auto path.
-    if n_jobs is None:
-        try:
-            cpu = os.cpu_count() or 1
-        except Exception:
-            cpu = 1
-        n_jobs = max(1, min(cpu, 8))
+    # Determine workers. None uses the CPU cores (at most 8). The memory cap runs
+    # also when a caller passes its own n_jobs.
     n_jobs = safe_worker_count(n_jobs)
 
     cancelled = False
@@ -1716,7 +1775,7 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
     print(f"    of which the fit itself failed: {n_failed} ({100*n_failed/total_pixels:.1f}%)")
 
     return {
-        'amplitude': amplitude_map,  # Native flux unit, for example MJy/sr. Not CGS-converted
+        'amplitude': amplitude_map,  # Cube flux unit, for example MJy/sr. Not CGS-converted
         'center': center_map,
         'sigma': sigma_map,
         'fwhm': fwhm_map,
@@ -1735,5 +1794,6 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
         'wavelength_unit': (wavelength.unit.to_string() if isinstance(wavelength, Quantity)
                             else (wave_unit or 'unknown')),
         'global_fit': global_fit_info,  # Global 1D fit used for initial guesses
-        'center_limits': center_limits  # Lowest and highest center a pixel fit may use
+        'center_limits': center_limits,  # Lowest and highest center a pixel fit may use
+        'fit_window': (float(lam_min_orig), float(lam_max_orig))  # The fit window, low to high, for the plots
     }

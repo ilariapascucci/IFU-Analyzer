@@ -23,8 +23,8 @@ Documentation sources:
   - docs/user_guide/rotational_diagram.rst ("Run Map, from a script", "Run Map, multiple
     cubes at different pixel scales")
 
-data/ is gitignored, so a fresh clone has no cubes. Sections needing a FITS file
-report [SKIP] rather than failing.
+The cubes are the sample cubes in docs_data/, which is part of the repository. The MUSE cube is not
+in docs_data/, so that section reports [SKIP] when data/MUSE/ is missing, rather than failing.
 
 Run:
     python test_docs_api.py
@@ -37,11 +37,16 @@ import sys
 # harness concern only -- the snippets themselves stay verbatim.
 os.environ.setdefault("MPLBACKEND", "Agg")
 
-CUBE = os.path.join("data", "MIRI_CITau", "Level3_ch1-long_s3d.fits")
-NIRSPEC_CUBE = os.path.join("data", "NIRSpec", "jw01621-o001_t001_nirspec_g395h-f290lp_s3d.fits")
+# A unit string has characters such as the superscript minus. A console or a log file with a
+# legacy encoding would stop the documented print() calls. Also a harness concern only.
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+CUBE = os.path.join(ROOT, "docs_data", "cubes", "MIRI", "HH30", "jw01282-c1024_t029_miri_ch1-long_s3d.fits")
+NIRSPEC_CUBE = os.path.join(ROOT, "docs_data", "cubes", "NIRSpec", "HH30", "Level3_g395h-f290lp_s3d.fits")
 MUSE_CUBE = os.path.join("data", "MUSE", "ADP.2019-03-04T22_21_26.534.fits")
-MIRI_CH1_LONG = os.path.join("data", "HH30", "jw01282-c1024_t029_miri_ch1-long_s3d.fits")
-MIRI_CH2_LONG = os.path.join("data", "HH30", "jw01282-c1024_t029_miri_ch2-long_s3d.fits")
+MIRI_CH1_LONG = os.path.join(ROOT, "docs_data", "cubes", "MIRI", "HH30", "jw01282-c1024_t029_miri_ch1-long_s3d.fits")
+MIRI_CH2_LONG = os.path.join(ROOT, "docs_data", "cubes", "MIRI", "HH30", "jw01282-c1024_t029_miri_ch2-medium_s3d.fits")
 
 results = []
 
@@ -285,12 +290,9 @@ def api_examples_fit_spectral_lines():
     Returns:
         None
     """
-    from cube_explorer.data_loader import CubeData
-    from cube_explorer.line_catalog import fetch_hitran_data
-    from cube_explorer.api import fit_hitran_lines
+    from cube_explorer.api import load_cube, fetch_hitran_lines, fit_hitran_lines
 
-    cube = CubeData()
-    cube.load_from_file(NIRSPEC_CUBE)
+    cube = load_cube(NIRSPEC_CUBE)
 
     wavelength = cube.wavelength
     spectrum = cube.spectrum
@@ -299,9 +301,8 @@ def api_examples_fit_spectral_lines():
     print(f"Cube shape: {full_cube.shape}")
 
     # Fetch HITRAN Molecular Lines -- line inspection only, not consumed below
-    hitran_lines, _ = fetch_hitran_data(
-        wavelength_min=4.7,
-        wavelength_max=4.8,
+    hitran_lines = fetch_hitran_lines(
+        4.7, 4.8,
         molecule='CO',
         isotopologue=1,
         v_upper=1,
@@ -486,7 +487,7 @@ def cube_returned_keys():
     if maps is None:
         raise RuntimeError("cube fit unavailable - the preceding cube test must run first")
 
-    maps['amplitude']         # Peak amplitude, in the cube's native flux unit (e.g. MJy/sr)
+    maps['amplitude']         # Peak amplitude, in the cube's cube flux unit (e.g. MJy/sr)
     maps['center']            # Line center wavelength
     maps['sigma']             # Gaussian sigma
     maps['fwhm']              # 2.355 * sigma
@@ -497,17 +498,17 @@ def cube_returned_keys():
     maps['fac_above_stdres']  # The threshold that was used
     maps['wavelength_unit']   # Spectral axis unit string
     maps['global_fit']        # The summed-spectrum fit used for initial guesses (also
-                               # native-unit amplitude)
+                               # cube-unit amplitude)
 
     assert 'amp_originalunits' not in maps, \
         "docs claim amp_originalunits was removed -- amplitude is the only amplitude key now"
 
     assert 'amplitude_cgs' not in maps['global_fit'], \
-        "docs claim global_fit's amplitude stays native, not CGS-converted"
+        "docs claim global_fit's amplitude stays in cube units, not CGS-converted"
 
     print(f"All documented keys present; wavelength_unit={maps['wavelength_unit']!r}, "
           f"fac_above_stdres={maps['fac_above_stdres']}, "
-          f"global amplitude={maps['global_fit']['amplitude']:.4e} (native)")
+          f"global amplitude={maps['global_fit']['amplitude']:.4e} (cube units)")
 
 
 # --- Flux: single spectrum / full map API ---

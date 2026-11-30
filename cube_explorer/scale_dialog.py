@@ -219,6 +219,104 @@ def scaling_stats_text(image, settings, mask=None):
     )
 
 
+def whole_image_stats_text(image, unit, settings, sum_text=None):
+    """Return the stats text of a whole image: the data's own min/max/mean/sum/std, then the color
+    range the plot uses. The unit is on its own line so a narrow stats column does not clip it.
+
+    Args:
+        image (numpy.ndarray): 2D array of pixel values.
+        unit (str): Flux unit text, or '' when it is not known.
+        settings (ScaleSettings): The panel's scale settings.
+        sum_text (callable): Function that gives the text of the sum line from the sum, or None for "sum=...".
+
+    Returns:
+        text (str): The stats text.
+    """
+    mn, mx, mean = np.nanmin(image), np.nanmax(image), np.nanmean(image)
+    total_sum, std = np.nansum(image), np.nanstd(image)
+    unit_line = f"[{unit}]:\n" if unit else ""
+    sum_line = sum_text(total_sum) if sum_text is not None else f"sum={total_sum:.3e}"
+    return (
+        f"Intensity (data)\n{unit_line}"
+        f"min={mn:.3e}\n"
+        f"max={mx:.3e}\n"
+        f"mean={mean:.3e}\n"
+        f"{sum_line}\n"
+        f"std={std:.3e}\n"
+        f"\n"
+        + scaling_stats_text(image, settings)
+    )
+
+
+def region_stats_lines(selected, unit, sum_text=None):
+    """Return the stats lines of the pixels of a selected region.
+
+    Args:
+        selected (numpy.ndarray): The pixel values inside the region.
+        unit (str): Flux unit text, or '' when it is not known.
+        sum_text (callable): Function that gives the text of the sum line from the sum, or None for "sum=...".
+
+    Returns:
+        lines (list): The lines of text, without the scaling lines.
+    """
+    mn, mx, mean = np.nanmin(selected), np.nanmax(selected), np.nanmean(selected)
+    total_sum, std = np.nansum(selected), np.nanstd(selected)
+    # Unit on its own line so the narrow stats panel doesn't clip it.
+    lines = ["Intensity (Area Selected)" if unit else "Intensity (Area Selected):"]
+    if unit:
+        lines.append(f"[{unit}]:")
+    lines += [
+        f"min={mn:.3e}",
+        f"max={mx:.3e}",
+        f"mean={mean:.3e}",
+        sum_text(total_sum) if sum_text is not None else f"sum={total_sum:.3e}",
+        f"std={std:.3e}",
+    ]
+    return lines
+
+
+def pixel_stats_lines(x, y, intensity, unit, ra=None, dec=None, extra=()):
+    """Return the stats lines of one selected pixel.
+
+    Args:
+        x (int): Pixel x coordinate.
+        y (int): Pixel y coordinate.
+        intensity (float): Value of the pixel.
+        unit (str): Flux unit text, or '' when it is not known.
+        ra (float): Right ascension of the pixel in degrees, or None.
+        dec (float): Declination of the pixel in degrees, or None.
+        extra (list): More lines to add at the end.
+
+    Returns:
+        lines (list): The lines of text, without the scaling lines.
+    """
+    # Unit on its own line so the narrow stats column doesn't clip it.
+    lines = [f"Pixel: (x={x}, y={y})", f"Intensity={intensity:.3e}"]
+    if unit:
+        lines.append(f"[{unit}]")
+    if ra is not None and dec is not None:
+        lines += [f"RA={ra:.6f}°", f"DEC={dec:.6f}°"]
+    return lines + list(extra)
+
+
+def stats_with_scaling(lines, whole_text, keep=None):
+    """Put the scaling lines of the whole-image stats under the stats lines of a selection.
+
+    Args:
+        lines (list): The stats lines of a region or a pixel.
+        whole_text (str): The stats text of the whole image, or of the panel before the selection.
+        keep (callable): Function that tells which lines of whole_text to keep. None keeps the
+            Scaling, vmin and vmax lines.
+
+    Returns:
+        text (str): The stats text of the selection, with the scaling lines under it.
+    """
+    keep = keep or (lambda line: line.startswith(("Scaling:", "vmin=", "vmax=")))
+    slice_stats = [line for line in whole_text.split("\n") if keep(line)]
+    combined = lines + [""] + slice_stats if slice_stats else lines
+    return "\n".join(combined)
+
+
 class RangeSliderWidget(QWidget):
     """Horizontal dual-handle slider for picking vmin/vmax. Handle positions
     use the same value -> [0, 1] transform the active scale applies to

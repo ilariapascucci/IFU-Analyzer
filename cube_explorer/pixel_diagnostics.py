@@ -16,6 +16,7 @@ import numpy as np
 from .file_dialogs import save_file_name
 from .gui_mixins import make_selectable, make_legend_checkbox
 from .gui_sizing import fit_to_screen
+from .visualization import draw_pixel_fit
 from astropy.stats import gaussian_sigma_to_fwhm
 from .unit_converter import extract_value_from_quantity
 from PyQt5.QtCore import Qt
@@ -27,14 +28,10 @@ from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT
 from matplotlib.figure import Figure
 
 from .gaussian_fitter import (
-    gaussian, calculate_baseline, compute_line_free_noise_std, pixel_fit_status,
-    save_spectrum_and_fit, STATUS_DETECTION, STATUS_UPPER_LIMIT, DEFAULT_DETECTION_SIGMA,
-    MIN_NOISE_POINTS,
+    compute_line_free_noise_std, save_spectrum_and_fit, STATUS_DETECTION, STATUS_UPPER_LIMIT,
+    DEFAULT_DETECTION_SIGMA, MIN_NOISE_POINTS,
 )
 
-# How much spectrum to show on either side of the fit window, as a fraction of the
-# window width. Enough context to judge whether the endpoint baseline is sensible.
-CONTEXT_PAD_FRACTION = 1.5
 
 
 class PixelFitDialog(QDialog):
@@ -212,71 +209,17 @@ class PixelFitDialog(QDialog):
         Returns:
             None
         """
-        row, col = self.row, self.col
-        y_data = self.cube[self.wave_mask, row, col]
-
-        amplitude = self.fit_results['amplitude'][row, col]
-        center = self.fit_results['center'][row, col]
-        sigma = self.fit_results['sigma'][row, col]
-        area = self.fit_results['area'][row, col]
-        chi2_red = self.fit_results['r_squared'][row, col]
-        status = pixel_fit_status(self.fit_results, row, col)
-
-        # Same endpoint-to-endpoint line the fitter subtracts -- local to the fit
-        # window, not the continuum-subtraction tool, putting the Gaussian on a zero baseline.
-        baseline = calculate_baseline(
-            self.x_data[0], y_data[0], self.x_data[-1], y_data[-1], self.x_data, y_data)
-        y_corrected = y_data - baseline
-
-        # Only detections have stored parameters; every other outcome writes NaN.
-        has_curve = (status == STATUS_DETECTION and
-                     np.isfinite(amplitude) and np.isfinite(sigma) and np.isfinite(center))
-        if has_curve:
-            y_fit = gaussian(self.x_data, amplitude, center, sigma)
-            residuals = y_corrected - y_fit
-        else:
-            y_fit = np.full_like(self.x_data, np.nan, dtype=float)
-            residuals = np.full_like(self.x_data, np.nan, dtype=float)
-        # What Save Fit writes: the same curve as the red line, NaN if there is none.
-        self.saved_fit = baseline + y_fit
-
-        self.fig.clear()
-        ax_data = self.fig.add_subplot(1, 1, 1)
-
-        # Context: the surrounding spectrum, so the endpoint baseline can be judged
-        # against what the line actually sits on.
-        width = self.lam_max - self.lam_min
-        pad = CONTEXT_PAD_FRACTION * width
-        ctx_mask = ((self.wavelength >= self.lam_min - pad) &
-                    (self.wavelength <= self.lam_max + pad))
-        if np.count_nonzero(ctx_mask) > np.count_nonzero(self.wave_mask):
-            ax_data.plot(self.wavelength[ctx_mask], self.cube[ctx_mask, row, col],
-                         color='0.75', linewidth=1.0, zorder=1)
-        ax_data.axvspan(self.lam_min, self.lam_max, color='0.92', zorder=0, label='Fit window')
-
-        ax_data.plot(self.x_data, y_data, '-', color='k', linewidth=1.4,
-                     label='Data', zorder=3)
-        ax_data.plot(self.x_data, baseline, '--', color='tab:orange', linewidth=1.8,
-                     label='Local baseline (window endpoints)', zorder=4)
-        if has_curve:
-            ax_data.plot(self.x_data, baseline + y_fit, '-', color='red', linewidth=2,
-                         alpha=0.85, label='Baseline + Gaussian', zorder=5)
-            ax_data.axvline(center, color='red', linestyle=':', linewidth=1.2, alpha=0.6)
-
-        ax_data.set_xlabel(f'Wavelength [{self.wave_unit}]' if self.wave_unit else 'Wavelength')
-        ax_data.set_ylabel(f'Flux [{self.flux_unit}]')
-        ax_data.set_title(f'Pixel (x={col}, y={row})')
-        ax_data.legend(loc='best', fontsize=8)
-        ax_data.grid(True, alpha=0.3)
-        ax_data.set_xlim(self.lam_min - pad, self.lam_max + pad)
-
-        # Residual panel removed 2026-08-20: the old noise estimator read ~0.4x true sigma, so good
-        # fits looked like 5-sigma failures. Fixed by compute_line_free_noise_std; the panel can return.
+        # The plot is drawn by the same function as the API plot. Save Fit writes the same curve as the
+        # red line, NaN if there is none.
+        drawn = draw_pixel_fit(self.fig, self.cube, self.wavelength, self.lam_min, self.lam_max,
+                               self.fit_results, self.row, self.col, self.flux_unit, self.wave_unit)
+        self.saved_fit = drawn['saved_fit']
 
         self.canvas.draw()
 
-        self._update_text(status, amplitude, center, sigma, area, chi2_red,
-                          y_data, y_corrected, residuals, has_curve)
+        self._update_text(drawn['status'], drawn['amplitude'], drawn['center'], drawn['sigma'], drawn['area'],
+                          drawn['chi2_red'], drawn['y_data'], drawn['y_corrected'], drawn['residuals'],
+                          drawn['has_curve'])
 
     def _update_text(self, status, amplitude, center, sigma, area, chi2_red,
                      y_data, y_corrected, residuals, has_curve):

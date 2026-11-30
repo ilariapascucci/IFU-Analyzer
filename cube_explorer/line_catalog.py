@@ -104,10 +104,12 @@ def format_isotopologue_name(iso_name):
 
 # -------------------- HITRAN Utilities --------------------
 
-# Two HITRAN cache directories. hitran_local/ is the committed offline starter
-# pack (see _ALL_ISOTOPOLOGUES_BY_MOLECULE). hitran_cache/ holds on-demand fetches.
-BUNDLED_HITRAN_DIR = 'hitran_local'
-USER_HITRAN_DIR = 'hitran_cache'
+# Two HITRAN cache directories, both inside the repository folder. hitran_local/ is the
+# committed offline starter pack (see _ALL_ISOTOPOLOGUES_BY_MOLECULE). hitran_cache/ holds
+# on-demand fetches. The paths do not depend on the folder the program runs from.
+_REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BUNDLED_HITRAN_DIR = os.path.join(_REPO_DIR, 'hitran_local')
+USER_HITRAN_DIR = os.path.join(_REPO_DIR, 'hitran_cache')
 HITRAN_DIRS = (BUNDLED_HITRAN_DIR, USER_HITRAN_DIR)
 
 _hitran_initialised = False
@@ -850,6 +852,67 @@ def load_custom_line_catalog(filepath):
         raise
     except Exception as e:
         raise RuntimeError(f"Could not read the custom line catalog '{filepath}': {e}") from e
+
+
+def lines_to_catalog(rows):
+    """Convert line rows to the 'line_wave_um'/'species' DataFrame that the Flux Map fit
+    (find_lines and fit_glines) expects. The Flux Map button and the API both use this.
+
+    Args:
+        rows (list): Line row dicts, with the wavelength in 'lambda_micron' or in 'wavelength'.
+
+    Returns:
+        df (pandas.DataFrame): The rows, with the wavelength column renamed to 'line_wave_um'.
+            With no rows, an empty table with the columns line_wave_um and species.
+    """
+    if not rows:
+        return pd.DataFrame(columns=['line_wave_um', 'species'])
+    df = pd.DataFrame(rows)
+    wave_col = 'lambda_micron' if 'lambda_micron' in df.columns else 'wavelength'
+    return df.rename(columns={wave_col: 'line_wave_um'})
+
+
+def target_species_label(catalog):
+    """Give the species label for the titles and statistics of a flux map -- for example 'H2' or 'CO'.
+    It assumes one target species per run, so it takes the first non-empty 'species' value. 'Target' is
+    the label when none can be determined.
+
+    Args:
+        catalog (pd.DataFrame or None): The target catalog, expected to have a 'species' column
+            (the same DataFrame that goes to create_flux_map)
+
+    Returns:
+        label (str): For example 'H2', 'CO', or 'Target'
+    """
+    if catalog is None or len(catalog) == 0 or 'species' not in catalog.columns:
+        return 'Target'
+    for s in catalog['species'].dropna():
+        s = str(s).strip()
+        if s:
+            return s
+    return 'Target'
+
+
+def load_target_lines_catalog(filepath):
+    """Load the target lines of a Flux Map or a flux extraction from a file.
+    A .csv file is a custom line list, the same file that Import from CSV reads in the GUI
+    (columns species and wavelength). Any other file is an ECSV catalog, as load_CO_line_catalog
+    reads it (columns species and line_wave_um).
+
+    Args:
+        filepath (str): Path to the line list.
+
+    Returns:
+        df (pandas.DataFrame): Target lines with the columns line_wave_um and species.
+
+    Raises:
+        FileNotFoundError: if the file does not exist.
+        ValueError: if a CSV file has no 'wavelength' or 'species' column, or no valid row.
+        RuntimeError: if the file cannot be read.
+    """
+    if str(filepath).lower().endswith('.csv'):
+        return lines_to_catalog(load_custom_line_catalog(filepath))
+    return load_CO_line_catalog(filepath)
 
 
 # -------------------- Rest-Line Candidates (velocity map) --------------------

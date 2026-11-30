@@ -31,12 +31,11 @@ from .gui_continuum import GuiContinuumMixin
 from .gui_gaussian import GuiGaussianMixin
 from .gui_flux_map import GuiFluxMapMixin
 from .gui_spectrum import GuiSpectrumMixin
-from .gui_spectrum_file import GuiSpectrumFileMixin
+from .gui_spectrum_file import GuiSpectrumFileMixin, GuiFitFileMixin
 from .spectrum_file import plotted_description, spectrum_header_lines, write_spectrum_file
-from .gui_fit_file import GuiFitFileMixin
 from .gui_region_selection import RegionSelectionMixin
 from .gui_mixins import DualPanelViewMixin, make_vertical_separator
-from .visualization import SpectrumPlotter, SlicePlotter
+from .visualization import SpectrumPlotter, SlicePlotter, slice_title
 from .scale_dialog import ScaleSettings
 from .region_selector import RegionSelector
 from .utils import make_2d_wcs
@@ -48,7 +47,7 @@ from .line_catalog import (
 from .transition_patterns import TRANSITION_PATTERNS
 from .molecule_transition_filters import apply_transition_filter
 from .species_dialog import SpeciesDialog
-from .unit_converter import convert_wavelength, are_units_compatible, clean_flux_unit, clean_wave_unit, doppler_velocity_to_wavelength_factor, extract_value_from_quantity, has_sky_keywords, sky_wcs_problem
+from .unit_converter import slice_sum_text, convert_wavelength, are_units_compatible, clean_flux_unit, doppler_velocity_to_wavelength_factor, extract_value_from_quantity, has_sky_keywords, sky_wcs_problem
 
 
 # Qt value for "no maximum size" on a widget.
@@ -1925,19 +1924,11 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
         stats_label = self.stats1_label if target == "left" else self.stats2_label
 
         # Title with spectral value
+        wave = None
         if hasattr(self.cube_data, 'wavelength') and self.cube_data.wavelength is not None:
             # Extract wavelength value, handling Quantity objects
             wave = extract_value_from_quantity(self.cube_data.wavelength[idx])
-            if self.cube_data.wave_unit == "Å":
-                title = f"{target.capitalize()} Slice (idx={idx}) @ {wave:.6f} {clean_wave_unit(self.cube_data.wave_unit)}"
-            elif self.cube_data.wave_unit == "um":
-                title = f"{target.capitalize()} Slice (idx={idx}) @ {wave:.6f} {clean_wave_unit(self.cube_data.wave_unit)}"
-            elif self.cube_data.wave_unit == "km/s":
-                title = f"{target.capitalize()} Slice (idx={idx}) @ {wave:.1f} km/s"
-            else:
-                title = f"{target.capitalize()} Slice @ idx={idx}"
-        else:
-            title = f"{target.capitalize()} Slice @ idx={idx}"
+        title = slice_title(target.capitalize(), idx, wave, self.cube_data.wave_unit)
         
         # Update plot using stored colormap preference per slice if available
         cmap = getattr(self, 'slice1_cmap' if target == 'left' else 'slice2_cmap', None)
@@ -2032,10 +2023,7 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
         Returns:
             text (str): "sum[Jy]=..." for a cube in MJy/sr, otherwise the sum in the unit of the cube.
         """
-        if self.cube_data.spectrum_scale == 1.0:
-            return super()._region_sum_text(target, total_sum)
-        unit = clean_flux_unit(self.cube_data.spectrum_flux_unit)
-        return f"sum[{unit}]={total_sum * self.cube_data.spectrum_scale:.3e}"
+        return slice_sum_text(self.cube_data, total_sum)
 
     # Pixel readout omits RA/Dec (sky position is often unavailable here) and
     # wavelength (already shown on the spectrum and slice title).

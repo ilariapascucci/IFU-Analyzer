@@ -19,7 +19,7 @@ class ContinuumCubeWorker(QThread):
     progress = pyqtSignal(int, int)  # (current, total) - emits progress updates
 
     def __init__(self, cube_data, continuum_path, contsub_path, continuum_params=None,
-                 anchor_wavelengths=None, n_jobs=8):
+                 anchor_wavelengths=None, n_jobs=None):
         """Build the worker. Call start() to run it.
 
         Args:
@@ -28,7 +28,8 @@ class ContinuumCubeWorker(QThread):
             contsub_path (str): Destination FITS path of the continuum-subtracted cube.
             continuum_params (dict): fit_auto_continuum() keyword arguments, or None for the defaults.
             anchor_wavelengths (array): Anchor wavelengths for the custom fit, or None for the automatic fit.
-            n_jobs (int): Number of worker processes, capped by available memory.
+            n_jobs (int): Number of worker processes. None uses the CPU cores (at most 8), and the
+                available memory can lower any value.
 
         Returns:
             None

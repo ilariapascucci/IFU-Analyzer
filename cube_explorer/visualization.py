@@ -11,6 +11,7 @@ It creates Figure objects that can be embedded in Qt GUIs or saved to disk.
 import numpy as np
 import astropy.units as u
 from matplotlib.axes import Axes
+from matplotlib.figure import SubplotParams
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from astropy.units import Quantity
 
@@ -225,6 +226,155 @@ def draw_spectrum_legend(ax, handles=None):
         ax.get_legend().remove()
 
 
+# Styles of the lines on the spectrum plot. The main window and the API draw the same lines from these.
+MARKER_STYLES = {
+    'fit_left': dict(color='green', linestyle='--', linewidth=1.5, label='Fit Left', alpha=0.7),
+    'peak': dict(color='red', linestyle=':', linewidth=1.0, label='Peak', alpha=0.8),
+    'fit_right': dict(color='purple', linestyle='--', linewidth=1.5, label='Fit Right', alpha=0.7),
+    'noise_left': dict(color='orange', linestyle='--', linewidth=1.3, label='Noise Left', alpha=0.7),
+    'noise_right': dict(color='sienna', linestyle='--', linewidth=1.3, label='Noise Right', alpha=0.7),
+}
+CONTINUUM_STYLE = dict(color='orange', linewidth=2, linestyle='-', label='Continuum', zorder=10)
+ZERO_LEVEL_STYLE = dict(color='lightgrey', linestyle=':', linewidth=1.5, alpha=0.8, label='Zero Level', zorder=3)
+
+
+def draw_marker(ax, name, x):
+    """Draw one marker of a single-line fit as a vertical line.
+
+    Args:
+        ax (matplotlib.axes.Axes): The spectrum axes.
+        name (str): 'fit_left', 'peak', 'fit_right', 'noise_left' or 'noise_right'.
+        x (float): Wavelength of the marker, in the unit of the axis.
+
+    Returns:
+        line (matplotlib.lines.Line2D): The line that was drawn.
+    """
+    return ax.axvline(x, **MARKER_STYLES[name])
+
+
+def draw_continuum(ax, x=(), y=()):
+    """Draw the fitted continuum as a line. Without data, it gives an empty line that can be filled later.
+
+    Args:
+        ax (matplotlib.axes.Axes): The spectrum axes.
+        x (array): Wavelengths of the continuum, or empty.
+        y (array): Continuum values, or empty.
+
+    Returns:
+        line (matplotlib.lines.Line2D): The line that was drawn.
+    """
+    return ax.plot(x, y, **CONTINUUM_STYLE)[0]
+
+
+def draw_zero_level(ax):
+    """Draw the line at zero flux that shows after a continuum is subtracted.
+
+    Args:
+        ax (matplotlib.axes.Axes): The spectrum axes.
+
+    Returns:
+        line (matplotlib.lines.Line2D): The line that was drawn.
+    """
+    return ax.axhline(0, **ZERO_LEVEL_STYLE)
+
+
+def draw_multi_gaussian_fits(ax, fit_results, contam_results=None, to_display=None):
+    """Draw the curves of a multi-Gaussian fit on the spectrum. Each group of lines that the fit solved together
+    gets one baseline, one fitted curve and one filled area. A contaminant gets its own grey curve.
+
+    Args:
+        ax (matplotlib.axes.Axes): The spectrum axes.
+        fit_results (list): {'line', 'result'} dicts for the target lines.
+        contam_results (list): {'line', 'result'} dicts for the contaminants, or None.
+        to_display (callable): Function (x, y) that converts a curve in raw flux to the unit of the plotted
+            spectrum. None draws the curves in raw flux.
+
+    Returns:
+        artists (list): Every line and area that was drawn.
+    """
+    from .flux_map_extractor import DISPLAY_CROP_SIGMA_MULTIPLIER, gaussian
+    if to_display is None:
+        to_display = lambda x, y: np.asarray(y, dtype=float)
+    artists = []
+
+    # Own Gaussian only (not the chunk sum, so neighbors don't bleed in), on
+    # a fine grid, cropped to DISPLAY_CROP_SIGMA_MULTIPLIER.
+    def _own_curve(result):
+        """Build one line's own baseline/fit curve on a fine x-grid.
+
+        Args:
+            result (GaussianFitResult): The line's fit result.
+
+        Returns:
+            curve (tuple): (x_fine, base_fine, fit_fine) arrays.
+        """
+        x_data = result.x_data
+        model = result.y_fit_own if result.y_fit_own is not None else result.y_fit
+        y_abs = np.asarray(model) + result.baseline
+        own_gaussian = gaussian(x_data, result.amplitude, result.center, result.sigma)
+        base_abs = y_abs - own_gaussian
+        half_width = DISPLAY_CROP_SIGMA_MULTIPLIER * abs(result.sigma)
+        lo = max(x_data.min(), result.center - half_width)
+        hi = min(x_data.max(), result.center + half_width)
+        if hi <= lo:
+            return x_data, to_display(x_data, base_abs), to_display(x_data, y_abs)
+        x_fine = np.linspace(lo, hi, 150)
+        base_fine = np.interp(x_fine, x_data, base_abs)
+        fit_fine = base_fine + gaussian(x_fine, result.amplitude, result.center, result.sigma)
+        return x_fine, to_display(x_fine, base_fine), to_display(x_fine, fit_fine)
+
+    # Continuum plus every Gaussian curve_fit solved for at once, not just this
+    # line's own. Lines sharing an extent give the same curve -- draw it once.
+    def _chunk_curve(result):
+        """Build the joint chunk curve (all lines the fit solved together).
+
+        Args:
+            result (GaussianFitResult): Any line's fit result sharing the chunk.
+
+        Returns:
+            curve (tuple): (x_data, base_abs, fit_abs) arrays.
+        """
+        x_data = result.x_data
+        # The drawn baseline is the one that the fit used: the continuum plus the local line.
+        fit_abs = np.asarray(result.y_fit) + result.baseline
+        base_abs = np.asarray(result.fitted_baseline)
+        return x_data, to_display(x_data, base_abs), to_display(x_data, fit_abs)
+
+    # Always the real joint chunk curve here (never the per-line crop) -- lines
+    # sharing an extent are deduped so the same curve isn't drawn/stacked twice.
+    seen_extents = set()
+    idx = 0
+    for fit_info in fit_results:
+        result = fit_info['result']
+        extent_key = (round(float(result.x_data[0]), 6), round(float(result.x_data[-1]), 6))
+        if extent_key in seen_extents:
+            continue
+        seen_extents.add(extent_key)
+        x_local, base_local, fit_local = _chunk_curve(result)
+        baseline_line, = ax.plot(x_local, base_local, 'k--', linewidth=2, alpha=0.7,
+                                 label='Baseline' if idx == 0 else '', zorder=10)
+        gauss_line, = ax.plot(x_local, fit_local, 'r-', linewidth=3, alpha=0.9,
+                              label='Gaussian Fit' if idx == 0 else '', zorder=11)
+        fill = ax.fill_between(x_local, base_local, fit_local, color='red', alpha=0.2, zorder=9)
+        artists.extend([baseline_line, gauss_line, fill])
+        idx += 1
+
+    # Contaminants get their own color: drawing them in red alongside real
+    # hits would look like an extra, unreported detection.
+    seen_species = set()
+    for contam_info in (contam_results or []):
+        result = contam_info['result']
+        species = contam_info['line'].get('species', 'Contaminant')
+        label = f"Contaminant ({species})" if species not in seen_species else ''
+        seen_species.add(species)
+        x_local, base_local, fit_local = _own_curve(result)
+        # Outline only, no fill, so it doesn't compete with the red fill;
+        # grey mirrors the marker this contaminant used before fitting.
+        contam_line, = ax.plot(x_local, fit_local, color='dimgray', linewidth=2, alpha=1.0, label=label, zorder=12)
+        artists.append(contam_line)
+    return artists
+
+
 class SpectrumPlotter:
     """
     Handles plotting and updating of spectral data visualization.
@@ -245,19 +395,20 @@ class SpectrumPlotter:
         vline_right (matplotlib.lines.Line2D): Right slice indicator line
     """
 
-    def __init__(self, figure, wavelength=None, wave_unit=""):
+    def __init__(self, figure, wavelength=None, wave_unit="", ax=None):
         """Initialize the spectrum plotter.
 
         Args:
             figure (matplotlib.figure.Figure): Figure to plot on.
             wavelength (numpy.ndarray): Wavelength/velocity values, or None.
             wave_unit (str): Unit for spectral axis (Angstrom, micron, km/s).
+            ax (matplotlib.axes.Axes): Axes to plot on. None adds one axes to the figure.
 
         Returns:
             None
         """
         self.fig = figure
-        self.ax = self.fig.add_subplot(111)
+        self.ax = ax if ax is not None else self.fig.add_subplot(111)
         self.wavelength = wavelength
         self.wave_unit = wave_unit
         self.original_spectrum_plotted = False
@@ -490,6 +641,27 @@ class SpectrumPlotter:
                 x = float(line.get_xdata()[0]) * shift_factor
                 line.set_xdata([x, x])
 
+
+
+def slice_title(side, idx, wave, wave_unit):
+    """Give the title of a slice panel, with the wavelength or the velocity of the slice.
+
+    Args:
+        side (str): Name of the panel, for example 'Left' or 'Right'.
+        idx (int): Index of the slice along the spectral axis.
+        wave (float): Wavelength or velocity of the slice, or None when it is not known.
+        wave_unit (str): Unit of the spectral axis, for example 'um' or 'km/s'.
+
+    Returns:
+        title (str): The title text.
+    """
+    if wave is not None:
+        if wave_unit in ("Å", "um"):
+            from .unit_converter import clean_wave_unit
+            return f"{side} Slice (idx={idx}) @ {wave:.6f} {clean_wave_unit(wave_unit)}"
+        if wave_unit == "km/s":
+            return f"{side} Slice (idx={idx}) @ {wave:.1f} km/s"
+    return f"{side} Slice @ idx={idx}"
 
 
 class SlicePlotter:
@@ -801,3 +973,589 @@ def draw_map(fig, ax, shown, norm, cmap, title, cbar_label=None):
     if cbar_label is not None:
         fig.colorbar(im, ax=ax).set_label(cbar_label)
     return im
+
+
+# ---------------- Rotational diagram map: the maps of the results window ----------------
+
+# Display box of the rotational diagram map: label -> (1T/T1 key, T2 key or None, colour-bar label).
+# 2T draws T1/T2 as two side-by-side panels; a None hot_key stays single.
+# {unit} is filled in by column_unit(): cm⁻² with a radius, molecules without.
+ROT_DIAGRAM_MAP_PARAMS = [
+    ("Temperature", "T", "T2", "T (K)"),
+    ("Temperature error", "T_err", "T2_err", "dT (K)"),
+    ("Column density", "Ncol", "Ncol2", "N_u ({unit})"),
+    ("Column density error", "Ncol_err", "Ncol2_err", "dN_u ({unit})"),
+    ("Lines used", "n_lines", None, "detections"),
+    ("Fit mask", "status", None, "1 = fitted"),
+]
+# Parameters that count or flag pixels instead of measuring a quantity.
+ROT_DIAGRAM_CATEGORICAL_KEYS = {"n_lines", "status"}
+
+
+def column_unit(r_au):
+    """
+    The unit of N: cm⁻² with an emitting radius, molecules without one.
+
+    Args:
+        r_au (float): Emitting radius in au, or None if the user left it empty
+
+    Returns:
+        unit (str): "cm⁻²" or "molecules"
+    """
+    return "molecules" if r_au is None else "cm⁻²"
+
+
+def rot_diagram_map_data(result, key):
+    """
+    Build the 2D array a parameter of a rotational diagram map shows: fitted pixels only,
+    except "n_lines" (all pixels) and "status" (the binary fit mask).
+
+    Args:
+        result (dict): A rotational diagram map result
+        key (str): Result dict key to plot
+
+    Returns:
+        data (np.ndarray): The map values, NaN where not fitted
+    """
+    from .rotational_diagram_map import STATUS_OK
+    status = result["status"]
+    if key == "status":
+        return (status == STATUS_OK).astype(float)
+    data = np.asarray(result[key], dtype=float)
+    if key != "n_lines":
+        data = np.where(status == STATUS_OK, data, np.nan)
+    return data
+
+
+def draw_rot_diagram_map_panel(fig, ax, result, key, title, cbar_label, settings, cmap):
+    """
+    Draw one map parameter of a rotational diagram map on `ax`, with its own colorbar.
+
+    Args:
+        fig (matplotlib.figure.Figure): Figure that owns the axes
+        ax (matplotlib.axes.Axes): Target axes
+        result (dict): A rotational diagram map result
+        key (str): Result dict key to plot ("status" draws as binary)
+        title (str): Axes title (overridden for "status")
+        cbar_label (str): Colorbar label
+        settings (ScaleSettings): This panel's own scale and color range
+        cmap (str): Colormap name (overridden for "status")
+
+    Returns:
+        None
+    """
+    data = rot_diagram_map_data(result, key)
+    if key == "status":
+        cmap, title = "gray", "Fit mask  (white = fitted, black = no fit)"
+    if key in ROT_DIAGRAM_CATEGORICAL_KEYS:
+        settings = ScaleSettings()
+    norm, shown = build_norm(data, settings)
+    draw_map(fig, ax, shown, norm, cmap, title, cbar_label)
+
+
+def draw_rot_diagram_map(fig, result, index, cmap, r_au, scale_t1=None, scale_t2=None):
+    """
+    Draw the selected map(s) of a rotational diagram map. In 2T mode, a T1/T2 parameter draws as
+    two side-by-side panels. Lines used and Fit mask stay single always.
+
+    Args:
+        fig (matplotlib.figure.Figure): Figure to draw on. The function clears it first
+        result (dict): A rotational diagram map result
+        index (int): Index of the parameter in ROT_DIAGRAM_MAP_PARAMS
+        cmap (str): Colormap name
+        r_au (float): Emitting radius in au, or None, for the unit of the column density
+        scale_t1 (ScaleSettings): Scale of the first panel, or None for Linear with an Auto range
+        scale_t2 (ScaleSettings): Scale of the T2 panel, or None for Linear with an Auto range
+
+    Returns:
+        axes (tuple): (ax_left, ax_right) of the two panels, or (None, None) for a single panel
+    """
+    label, key, hot_key, cbar_label = ROT_DIAGRAM_MAP_PARAMS[index]
+    cbar_label = cbar_label.format(unit=column_unit(r_au))
+    scale_t1 = scale_t1 or ScaleSettings()
+    scale_t2 = scale_t2 or ScaleSettings()
+    fig.clear()
+    # clear() drops the axes but not tight_layout()'s last spacing fix,
+    # so repeated redraws keep tightening further -- reset it each time.
+    fig.subplotpars = SubplotParams()
+
+    if result.get("fit2t", False) and hot_key is not None:
+        ax_left = fig.add_subplot(121)
+        ax_right = fig.add_subplot(122)
+        draw_rot_diagram_map_panel(fig, ax_left, result, key, f"{label} (T1, lower T)", cbar_label, scale_t1, cmap)
+        draw_rot_diagram_map_panel(fig, ax_right, result, hot_key, f"{label} (T2, higher T)", cbar_label, scale_t2, cmap)
+        axes = (ax_left, ax_right)
+    else:
+        ax = fig.add_subplot(111)
+        # Lines used/Fit mask stay single-panel even in 2T mode (no
+        # hot_key) -- T1's own scale covers that one panel.
+        draw_rot_diagram_map_panel(fig, ax, result, key, label, cbar_label, scale_t1, cmap)
+        axes = (None, None)
+    fig.tight_layout()
+    return axes
+
+
+# ---------------- Flux map: the maps of the results window ----------------
+
+def flux_map_view(kind, flux_map, detection_map, contam_flux_map, contam_detection_map, species_label, flux_unit_label):
+    """
+    Pick the 2D array, title, and colorbar label of one map of a flux map result.
+
+    Args:
+        kind (str): 'flux', 'detection', 'contam_flux' or 'contam_detection'
+        flux_map (numpy.ndarray): 2D map of the integrated target-line flux
+        detection_map (numpy.ndarray): 2D map of the number of detected target lines
+        contam_flux_map (numpy.ndarray): 2D map of the contaminating-line flux, or None
+        contam_detection_map (numpy.ndarray): 2D map of the number of detected contaminating lines, or None
+        species_label (str): Species of the target lines, for example 'CO'
+        flux_unit_label (str): Unit of the flux, as the plots show it
+
+    Returns:
+        result (tuple): (data, title, cbar_label, is_flux). is_flux is
+            False for the two detection-count maps, which a scale cannot describe.
+    """
+    if kind == 'flux':
+        return (flux_map, f"{species_label} Flux",
+                f"Integrated {species_label} Flux ({flux_unit_label})", True)
+    if kind == 'contam_flux':
+        return (contam_flux_map, "Contaminating-Line Flux",
+                f"Integrated Contam Flux ({flux_unit_label})", True)
+    if kind == 'contam_detection':
+        return (contam_detection_map.astype(float), "Contaminating Lines Detected",
+                "Number of Lines", False)
+    return (detection_map.astype(float), f"{species_label} Lines Detected",
+            "Number of Lines", False)
+
+
+def flux_map_percentile_mask(data, is_flux):
+    """
+    Pick the pixels that set the percentile range. A flux of exactly 0
+    means no line was detected there, so it must not count.
+
+    Args:
+        data (numpy.ndarray): The 2D map on screen.
+        is_flux (bool): True for a flux map, False for a detection count.
+
+    Returns:
+        mask (numpy.ndarray): Boolean array, or None to use every finite pixel.
+    """
+    if not is_flux:
+        return None
+    return np.isfinite(data) & (data != 0)
+
+
+def draw_flux_map(fig, view, cmap, settings=None):
+    """
+    Draw one map of a flux map result on a cleared figure, with its colorbar.
+
+    Args:
+        fig (matplotlib.figure.Figure): Figure to draw on. The function clears it first
+        view (tuple): The result of flux_map_view
+        cmap (str): Colormap name
+        settings (ScaleSettings): Scale and color range of a flux map, or None for Linear with an Auto range
+
+    Returns:
+        ax (matplotlib.axes.Axes): The axes with the map
+    """
+    data, title, cbar_label, is_flux = view
+    fig.clear()
+    ax = fig.add_subplot(111)
+    settings = settings if (is_flux and settings is not None) else ScaleSettings()
+    norm, shown = build_norm(data, settings, flux_map_percentile_mask(data, is_flux))
+    draw_map(fig, ax, shown, norm, cmap, title, cbar_label)
+    return ax
+
+
+# ---------------- Gaussian map: the maps of the results window ----------------
+
+# Three fixed colors for the three states of the Fit Status map.
+STATUS_COLORS = ['#e6e6e6', '#e8b021', '#2e9e5b']
+# Parameters that flag pixels instead of measuring a quantity. A scale has no meaning for them.
+GAUSSIAN_MAP_CATEGORICAL = ("Fit Status", "Success Mask")
+
+
+def gaussian_map_parameter_units(flux_unit, wave_unit, header, lam_mid):
+    """
+    Give the unit label and the default colormap of every parameter of a Gaussian map.
+
+    Args:
+        flux_unit (str): Flux unit of the cube, for the Amplitude.
+        wave_unit (str): Wavelength unit of the cube.
+        header (astropy.io.fits.Header): Header of the cube, for the unit of the area.
+        lam_mid (float): Middle of the fit window, for the conversion of the area.
+
+    Returns:
+        units (dict): parameter -> (unit_label, colormap) pairs.
+    """
+    from matplotlib.colors import ListedColormap
+    from .unit_converter import gaussian_map_unit_labels
+    # Ask unit_converter what the maps are in, not pattern-matched BUNIT:
+    # that previously mislabeled units (e.g. an uppercased micron symbol).
+    labels = gaussian_map_unit_labels(flux_unit, wave_unit, header=header, wavelength=lam_mid)
+    wave_display = labels['wave']
+    area_unit = labels['area']
+
+    return {
+        'Area (AUC)': (f'Area [{area_unit}]', 'viridis'),
+        'Area Error': (f'Area error [{area_unit}]', 'viridis'),
+        # Amplitude stays in the cube's cube flux unit -- not CGS-converted, unlike Area.
+        'Amplitude': (f'Amplitude [{flux_unit}]', 'plasma'),
+        'Center': (f'Center [{wave_display}]', 'twilight'),
+        'Velocity': ('Velocity [km/s]', 'coolwarm'),
+        'Sigma': (f'Sigma [{wave_display}]', 'cividis'),
+        'FWHM': (f'FWHM [{wave_display}]', 'cividis'),
+        'chi2 (fit quality)': ('chi^2 [dimensionless]', 'RdYlGn_r'),
+        # A ListedColormap rather than a name: three fixed colors for three states.
+        # Picking a named colormap from the dropdown resamples it to three shades.
+        'Fit Status': ('Outcome [0=no data, 1=upper limit, 2=detection]',
+                       ListedColormap(STATUS_COLORS)),
+        'Success Mask': ('Success [1=yes, 0=no]', 'gray'),
+    }
+
+
+def gaussian_map_view(param_name, results, units, velocity=None, rest_species=None, systemic_velocity=0.0):
+    """
+    Pick the 2D array, the title, the unit label and the default colormap of one parameter of a Gaussian map.
+
+    Args:
+        param_name (str): 'Area (AUC)', 'Area Error', 'Amplitude', 'Center', 'Velocity', 'Sigma', 'FWHM',
+            'chi2 (fit quality)', 'Fit Status' or 'Success Mask'
+        results (dict): The Gaussian map result
+        units (dict): The result of gaussian_map_parameter_units
+        velocity (numpy.ndarray): The velocity map in km/s, for 'Velocity'
+        rest_species (str): Species of the rest line, for the title of the velocity map
+        systemic_velocity (float): Systemic velocity in km/s, for the title of the velocity map
+
+    Returns:
+        view (tuple): (data, title, unit_label, default_cmap)
+    """
+    from .gaussian_fitter import fit_status_map, STATUS_NO_DATA
+    unit_label, default_cmap = units[param_name]
+    if param_name == "Area (AUC)":
+        return results['area'], "Integrated Area Under Gaussian (AUC)", unit_label, default_cmap
+    if param_name == "Area Error":
+        return results['area_error'], "Area Error", unit_label, default_cmap
+    if param_name == "Amplitude":
+        return results['amplitude'], "Gaussian Peak Amplitude", unit_label, default_cmap
+    if param_name == "Center":
+        return results['center'], "Gaussian Center Position", unit_label, default_cmap
+    if param_name == "Velocity":
+        title = f"Velocity vs. {rest_species} Rest Line"
+        if systemic_velocity != 0.0:
+            title += f", relative to systemic velocity {systemic_velocity:+.2f} km/s"
+        return velocity, title, unit_label, default_cmap
+    if param_name == "Sigma":
+        return results['sigma'], "Gaussian Width (sigma)", unit_label, default_cmap
+    if param_name == "FWHM":
+        return results['fwhm'], "Full Width at Half Maximum", unit_label, default_cmap
+    if param_name == "chi2 (fit quality)":
+        return results['r_squared'], "Reduced chi^2 (approx 1 is good fit)", unit_label, default_cmap
+    if param_name == "Fit Status":
+        # A Left/Right region fit NaNs out everything outside the selection; those
+        # pixels were never evaluated, which is the same as having no data here.
+        data = np.nan_to_num(fit_status_map(results), nan=float(STATUS_NO_DATA))
+        return data, "Fit Status (0=no data, 1=upper limit, 2=detection)", unit_label, default_cmap
+    if param_name == "Success Mask":
+        return results['success'].astype(float), "Successful Fits (1=success, 0=failed)", unit_label, default_cmap
+    raise ValueError(f"Unknown parameter: {param_name}")
+
+
+def draw_gaussian_map(fig, ax, results, param_name, units, cmap_selection="Default", settings=None,
+                      velocity=None, rest_species=None, systemic_velocity=0.0):
+    """
+    Draw one parameter of a Gaussian map on `ax`, with its colorbar. 'Residuals' draws the middle
+    wavelength slice of the normalized residuals.
+
+    Args:
+        fig (matplotlib.figure.Figure): Figure that owns the axes
+        ax (matplotlib.axes.Axes): Target axes
+        results (dict): The Gaussian map result
+        param_name (str): A name of gaussian_map_view, or 'Residuals'
+        units (dict): The result of gaussian_map_parameter_units
+        cmap_selection (str): A colormap name, or 'Default' for the colormap of the parameter
+        settings (ScaleSettings): Scale and color range, or None for Linear with an Auto range
+        velocity (numpy.ndarray): The velocity map in km/s, for 'Velocity'
+        rest_species (str): Species of the rest line, for the title of the velocity map
+        systemic_velocity (float): Systemic velocity in km/s, for the title of the velocity map
+
+    Returns:
+        unit_label (str): The label of the colorbar, or None for 'Residuals'
+    """
+    settings = settings or ScaleSettings()
+    if param_name == "Residuals":
+        if 'residuals_cube' in results:
+            residual_cube = results['residuals_cube']
+            # Show middle wavelength slice
+            data = residual_cube[residual_cube.shape[0] // 2]
+            cmap = 'seismic' if cmap_selection == "Default" else cmap_selection
+            norm, data = build_norm(data, settings)
+            draw_map(fig, ax, data, norm, cmap, "Normalized Residuals (Middle Wavelength)", "Residuals")
+        else:
+            # Fallback if residuals not in results
+            data = np.zeros((results['success'].shape[0], results['success'].shape[1]))
+            draw_map(fig, ax, data, None, 'gray', "Residuals (not computed)")
+        return None
+    data, title, unit_label, default_cmap = gaussian_map_view(
+        param_name, results, units, velocity, rest_species, systemic_velocity)
+    # Get selected colormap (use default if "Default" selected)
+    cmap = default_cmap if cmap_selection == "Default" else cmap_selection
+    norm, data = build_norm(data, ScaleSettings() if param_name in GAUSSIAN_MAP_CATEGORICAL else settings)
+    # Plot with NaN handling
+    draw_map(fig, ax, data, norm, cmap, title, unit_label)
+    return unit_label
+
+
+# ---------------- Line flux map: the PNG of Save Maps ----------------
+
+def draw_line_flux_map(fig, flux_map, wavelength, cmap=None, settings=None):
+    """
+    Draw the flux map of one line of a rotational diagram on a figure, with its colorbar.
+    The Save Maps button writes this plot as a PNG.
+
+    Args:
+        fig (matplotlib.figure.Figure): Figure to draw on
+        flux_map (numpy.ndarray): 2D map of the flux of the line, in erg/s/cm2
+        wavelength (float): Wavelength of the line in um, for the title
+        cmap (str): Colormap name, or None for 'inferno'
+        settings (ScaleSettings): Scale and color range, or None for Linear with an Auto range
+
+    Returns:
+        ax (matplotlib.axes.Axes): The axes with the map
+    """
+    from .unit_converter import cgs_flux_label
+    ax = fig.add_subplot(111)
+    norm, shown = build_norm(np.asarray(flux_map, dtype=float), settings or ScaleSettings())
+    draw_map(fig, ax, shown, norm, cmap or "inferno", f"Flux @ {wavelength:.6f} um", f"Flux ({cgs_flux_label()})")
+    fig.tight_layout()
+    return ax
+
+
+# ---------------- Pixel fit: the plot of the single-pixel inspector ----------------
+
+# How much spectrum to show on either side of the fit window, as a fraction of the
+# window width. Enough context to judge whether the endpoint baseline is sensible.
+PIXEL_FIT_CONTEXT_PAD_FRACTION = 1.5
+
+
+def draw_pixel_fit(fig, cube, wavelength, lam_min, lam_max, fit_results, row, col, flux_unit='', wave_unit=''):
+    """
+    Draw the stored spectrum, baseline and fitted Gaussian of one pixel of a Gaussian map. Nothing is
+    fitted again: the curve comes from the parameters that the map holds.
+
+    Args:
+        fig (matplotlib.figure.Figure): Figure to draw on. The function clears it first
+        cube (numpy.ndarray): 3D data cube (n_wavelength, n_y, n_x)
+        wavelength (array or Quantity): 1D wavelength array that matches the cube
+        lam_min (float): One edge of the fit window (the order does not matter)
+        lam_max (float): The other edge of the fit window
+        fit_results (dict): The Gaussian map result
+        row (int): Pixel row (y)
+        col (int): Pixel column (x)
+        flux_unit (str): Flux unit text for the axis label
+        wave_unit (str): Wavelength unit text for the axis label
+
+    Returns:
+        drawn (dict): What the plot shows, for the numbers of the inspector: 'status', 'amplitude',
+            'center', 'sigma', 'area', 'chi2_red', 'y_data', 'y_corrected', 'residuals', 'has_curve',
+            'saved_fit' (baseline plus Gaussian, NaN where there is no curve) and 'wave_mask'
+    """
+    from .gaussian_fitter import gaussian, calculate_baseline, pixel_fit_status, STATUS_DETECTION
+    from .unit_converter import extract_value_from_quantity
+    flux_unit = flux_unit or 'flux units'
+    wave_unit = wave_unit or ''
+    row, col = int(row), int(col)
+    # Callers pass raw Left/Right click positions in either order; the fit
+    # itself always used min/max.
+    lam_min, lam_max = min(lam_min, lam_max), max(lam_min, lam_max)
+    wavelength = extract_value_from_quantity(wavelength)
+    wave_mask = (wavelength >= lam_min) & (wavelength <= lam_max)
+    x_data = wavelength[wave_mask]
+    y_data = cube[wave_mask, row, col]
+
+    amplitude = fit_results['amplitude'][row, col]
+    center = fit_results['center'][row, col]
+    sigma = fit_results['sigma'][row, col]
+    area = fit_results['area'][row, col]
+    chi2_red = fit_results['r_squared'][row, col]
+    status = pixel_fit_status(fit_results, row, col)
+
+    # Same endpoint-to-endpoint line the fitter subtracts -- local to the fit
+    # window, not the continuum-subtraction tool, putting the Gaussian on a zero baseline.
+    baseline = calculate_baseline(x_data[0], y_data[0], x_data[-1], y_data[-1], x_data, y_data)
+    y_corrected = y_data - baseline
+
+    # Only detections have stored parameters; every other outcome writes NaN.
+    has_curve = (status == STATUS_DETECTION and
+                 np.isfinite(amplitude) and np.isfinite(sigma) and np.isfinite(center))
+    if has_curve:
+        y_fit = gaussian(x_data, amplitude, center, sigma)
+        residuals = y_corrected - y_fit
+    else:
+        y_fit = np.full_like(x_data, np.nan, dtype=float)
+        residuals = np.full_like(x_data, np.nan, dtype=float)
+
+    fig.clear()
+    ax_data = fig.add_subplot(1, 1, 1)
+
+    # Context: the surrounding spectrum, so the endpoint baseline can be judged
+    # against what the line actually sits on.
+    width = lam_max - lam_min
+    pad = PIXEL_FIT_CONTEXT_PAD_FRACTION * width
+    ctx_mask = (wavelength >= lam_min - pad) & (wavelength <= lam_max + pad)
+    if np.count_nonzero(ctx_mask) > np.count_nonzero(wave_mask):
+        ax_data.plot(wavelength[ctx_mask], cube[ctx_mask, row, col],
+                     color='0.75', linewidth=1.0, zorder=1)
+    ax_data.axvspan(lam_min, lam_max, color='0.92', zorder=0, label='Fit window')
+
+    ax_data.plot(x_data, y_data, '-', color='k', linewidth=1.4,
+                 label='Data', zorder=3)
+    ax_data.plot(x_data, baseline, '--', color='tab:orange', linewidth=1.8,
+                 label='Local baseline (window endpoints)', zorder=4)
+    if has_curve:
+        ax_data.plot(x_data, baseline + y_fit, '-', color='red', linewidth=2,
+                     alpha=0.85, label='Baseline + Gaussian', zorder=5)
+        ax_data.axvline(center, color='red', linestyle=':', linewidth=1.2, alpha=0.6)
+
+    ax_data.set_xlabel(f'Wavelength [{wave_unit}]' if wave_unit else 'Wavelength')
+    ax_data.set_ylabel(f'Flux [{flux_unit}]')
+    ax_data.set_title(f'Pixel (x={col}, y={row})')
+    ax_data.legend(loc='best', fontsize=8)
+    ax_data.grid(True, alpha=0.3)
+    ax_data.set_xlim(lam_min - pad, lam_max + pad)
+
+    return {'status': status, 'amplitude': amplitude, 'center': center, 'sigma': sigma, 'area': area,
+            'chi2_red': chi2_red, 'y_data': y_data, 'y_corrected': y_corrected, 'residuals': residuals,
+            'has_curve': has_curve, 'saved_fit': baseline + y_fit, 'wave_mask': wave_mask}
+
+
+# ---------------- Rotational diagram: the plots of the fit windows ----------------
+
+def plot_rot_diagram(ax, plot_data, highlight=None):
+    """
+    Draw one rotational diagram on `ax`, the same style as show_results --
+    one dashed 1T line, or both 2T components plus their combined curve.
+
+    Args:
+        ax (matplotlib.axes.Axes): Target axes
+        plot_data (dict): The fitter's '_plot_data' (E_arr, y_arr, y_err,
+            popt1, popt2)
+        highlight (str): "T1" or "T2" to bold that component's line and
+            legend entry -- which map panel a click came from, so it's
+            unambiguous which temperature that panel was showing.
+
+    Returns:
+        None
+    """
+    from .rotational_diagram_h2_fitter import model_1T, model_2T
+    e_arr = np.asarray(plot_data["E_arr"], dtype=float)
+    y_arr = np.asarray(plot_data["y_arr"], dtype=float)
+    y_err = np.asarray(plot_data["y_err"], dtype=float)
+    popt1 = plot_data.get("popt1")
+    popt2 = plot_data.get("popt2")
+
+    ax.errorbar(e_arr, y_arr / np.log(10), yerr=y_err / np.log(10), fmt="o",
+                color="black", markersize=6, capsize=4, zorder=3, label="Detection")
+    if len(e_arr) > 1:
+        e_fit = np.linspace(np.min(e_arr), np.max(e_arr), 200)
+        if popt2 is not None:
+            a1, t1, a2, t2 = popt2
+            y_warm = a1 - e_fit / t1
+            lw1 = 4.0 if highlight == "T1" else 2.5
+            ax.plot(e_fit, y_warm / np.log(10), ":", linewidth=lw1, color="blue",
+                    label=f"T1: {t1:.0f} K")
+            y_hot = a2 - e_fit / t2
+            lw2 = 4.0 if highlight == "T2" else 2.5
+            ax.plot(e_fit, y_hot / np.log(10), ":", linewidth=lw2, color="orange",
+                    label=f"T2: {t2:.0f} K")
+            ax.plot(e_fit, model_2T(e_fit, *popt2) / np.log(10), "-", linewidth=3,
+                    color="red", label="2-component model")
+        elif popt1 is not None:
+            ax.plot(e_fit, model_1T(e_fit, *popt1) / np.log(10), "--", linewidth=2, label="1T")
+        ax.set_xlim(np.min(e_arr) - 500, np.max(e_arr) + 500)
+    ax.set_xlabel("E_u (K)", fontsize=12, fontweight="bold")
+    ax.set_ylabel("log(N_u / g_u)", fontsize=12, fontweight="bold")
+    ax.grid(True, alpha=0.3, linestyle="--")
+    legend = ax.legend(fontsize=10, loc="upper right")
+    if highlight in ("T1", "T2"):
+        for text in legend.get_texts():
+            if text.get_text().startswith(highlight + ":"):
+                text.set_fontweight("bold")
+
+
+def draw_rot_diagram(fig, plot_data):
+    """
+    Draw the rotational diagram of a fit on a figure, as the Run Fit results window does: detections
+    with error bars, upper limits as red arrows, and the 1T line or both 2T components with their sum.
+
+    Args:
+        fig (matplotlib.figure.Figure): Figure to draw on
+        plot_data (dict): The fitter's '_plot_data' (E_arr, y_arr, y_err, popt1, popt2, and optionally is_ul_mask)
+
+    Returns:
+        ax (matplotlib.axes.Axes): The axes with the diagram
+    """
+    from .rotational_diagram_h2_fitter import model_1T, model_2T
+    ax = fig.add_subplot(111)
+
+    E_arr     = plot_data["E_arr"]
+    y_arr     = plot_data["y_arr"]
+    y_err     = plot_data["y_err"]
+    is_ul     = plot_data.get("is_ul_mask", np.zeros(len(E_arr), dtype=bool))
+    popt1     = plot_data["popt1"]
+    popt2     = plot_data["popt2"]
+
+    # Convert ln -> log10
+    y_arr_log10 = y_arr / np.log(10)
+    # y_err is fractional (dNu/Nu), convert to log10 scale
+    y_err_log10 = y_err / np.log(10)
+
+    det = ~is_ul
+
+    # Detections -- black circles with error bars
+    if np.any(det):
+        ax.errorbar(E_arr[det], y_arr_log10[det], yerr=y_err_log10[det],
+                    fmt='o', color='black', markersize=6, capsize=4, zorder=3,
+                    label='Detection')
+
+    # Upper limits -- red downward arrows, no error bar
+    if np.any(is_ul):
+        ax.errorbar(E_arr[is_ul], y_arr_log10[is_ul], yerr=0.15,
+                    fmt='v', color='red', markersize=8,
+                    uplims=True, zorder=3, label='Upper limit')
+
+    # Generate fit lines
+    E_fit = np.linspace(np.min(E_arr), np.max(E_arr), 200)
+    ax.set_xlim(np.min(E_arr) - 500, np.max(E_arr) + 500)
+
+    is_2T = popt2 is not None
+
+    # Show 1T line only if NOT doing 2T fit
+    if popt1 is not None and not is_2T:
+        y1T = model_1T(E_fit, *popt1)
+        ax.plot(E_fit, y1T / np.log(10), '--', linewidth=2, label='1T')
+
+    # 2T: show two component lines AND combined curve
+    if popt2 is not None:
+        a1_2, T1_2, a2_2, T2_2 = popt2
+
+        y_comp1 = a1_2 - E_fit / T1_2
+        ax.plot(E_fit, y_comp1 / np.log(10), ':', linewidth=2.5,
+                color='blue', label=f'T1: {T1_2:.0f} K')
+
+        y_comp2 = a2_2 - E_fit / T2_2
+        ax.plot(E_fit, y_comp2 / np.log(10), ':', linewidth=2.5,
+                color='orange', label=f'T2: {T2_2:.0f} K')
+
+        y2T = model_2T(E_fit, *popt2)
+        ax.plot(E_fit, y2T / np.log(10), '-', linewidth=3,
+                color='red', label='2-component model')
+
+    ax.tick_params(axis='both', which='major', labelsize=11)
+    ax.tick_params(axis='both', which='minor', labelsize=10)
+    ax.set_xlabel('E_u (K)', fontsize=12, fontweight='bold')
+    ax.set_ylabel('log(N_u / g_u)', fontsize=12, fontweight='bold')
+    ax.grid(True, alpha=0.3, linestyle='--')
+    ax.legend(fontsize=10, loc='upper right')
+    # The margins follow the tick labels and the window size, so no label is cut off.
+    fig.set_layout_engine("tight")
+    return ax

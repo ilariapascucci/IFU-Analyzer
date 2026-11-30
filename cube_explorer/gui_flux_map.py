@@ -1,6 +1,4 @@
-import os
 import numpy as np
-import pandas as pd
 from PyQt5.QtWidgets import QMessageBox, QProgressDialog, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QWidget
 from PyQt5.QtCore import Qt
 from matplotlib.figure import Figure
@@ -11,6 +9,7 @@ from .gui_sizing import fit_to_screen
 from .flux_map_dialogs import FluxMapWorker, FluxMapResultsDialog
 from .flux_map_extractor import fit_auto_continuum
 from .continuum_dialog import ContinuumParametersDialog
+from .line_catalog import lines_to_catalog
 from .species_dialog import SpeciesDialog
 from .unit_converter import extract_units, clean_flux_unit
 from .utils import take_resolution_notes
@@ -157,41 +156,19 @@ class GuiFluxMapMixin:
         if confirmation != QMessageBox.Yes:
             return
         
-        # Capped at 4: measured on this workload, more threads make it worse
-        # (BLAS-internal threading contends with the outer ThreadPoolExecutor).
-        try: n_jobs = min(os.cpu_count() or 4, 4)
-        except Exception: n_jobs = 4
-        
-        # Converts filtered_lines/contam_rows to the DataFrame shape find_lines()/
-        # fit_glines() expect; no species override, unlike the old hitran_df path.
-        def _rows_to_catalog(rows):
-            """Convert line rows to the 'line_wave_um'/'species' DataFrame
-            shape find_lines()/fit_glines() expect.
-
-            Args:
-                rows (list): Line rows to convert.
-
-            Returns:
-                df (pandas.DataFrame): Rows with the wavelength column
-                    renamed to 'line_wave_um'.
-            """
-            if not rows:
-                return pd.DataFrame(columns=['line_wave_um', 'species'])
-            df = pd.DataFrame(rows)
-            wave_col = 'lambda_micron' if 'lambda_micron' in df.columns else 'wavelength'
-            return df.rename(columns={wave_col: 'line_wave_um'})
-
-        use_catalog = _rows_to_catalog(filtered_lines)
+        # The worker count is not set here: the Flux Map uses the CPU cores, at most 4. More threads
+        # were slower in a measurement of this work (BLAS threads contend with the outer pool).
+        use_catalog = lines_to_catalog(filtered_lines)
         self.flux_map_wavelength = self.cube_data.wavelength
         self.flux_map_catalog = use_catalog
-        contam_catalog_df = _rows_to_catalog(contam_rows)
+        contam_catalog_df = lines_to_catalog(contam_rows)
         self.flux_map_contam_catalog = contam_catalog_df if len(contam_catalog_df) > 0 else None
         self.flux_map_wave_min = wave_min
         self.flux_map_wave_max = wave_max
 
         take_resolution_notes()  # drop the warnings of an earlier run
         self.flux_map_worker = FluxMapWorker(
-            self.cube_data, use_catalog, self.flux_map_contam_catalog, n_jobs=n_jobs,
+            self.cube_data, use_catalog, self.flux_map_contam_catalog,
             wave_min=wave_min, wave_max=wave_max,
             excluded_wavelengths=getattr(self, 'flux_map_excluded_wavelengths', set()),
             continuum_params=self.flux_map_continuum_params

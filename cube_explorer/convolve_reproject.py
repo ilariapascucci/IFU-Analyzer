@@ -144,7 +144,7 @@ def reproject_flux_maps(images, input_headers, output_header):
         valid = np.isfinite(image)
         min_value = np.nanmin(image)
 
-        # FIX: flux -> surface brightness, this image's own native pixel solid angle
+        # FIX: flux -> surface brightness, this image's own pixel solid angle
         omega_in = pixel_solid_angle(header)
         image_sb = image / omega_in.value
 
@@ -205,25 +205,25 @@ def _require_all_supported(kept_lines, instruments):
             f"PSF formula for other instruments yet): {detail}")
 
 
-def convolution_plan(native_result):
+def convolution_preview(original_result):
     """Cheap, no-op preview of what convolve_reproject_maps will do to each
     line -- the same psf_fwhm_arcsec arithmetic, without running
-    any convolution or reprojection. Shaped for the GUI's plan-confirmation table.
+    any convolution or reprojection. Shaped for the GUI's preview table.
 
     Args:
-        native_result (dict): Output of compute_native_line_maps.
+        original_result (dict): Output of calculate_maps.
 
     Returns:
-        plan (dict): 'worst_pix_arcsec' (reference line's native pixel
-            scale), 'dst_shape' (reference line's native shape), 'per_cube'
+        preview (dict): 'worst_pix_arcsec' (reference line's original pixel
+            scale), 'dst_shape' (reference line's original shape), 'per_cube'
             (list of dicts: 'wavelength', 'instrument', 'filename',
-            'native_pix_arcsec', 'sigma_arcsec', 'sigma_pix'), 'dropped_lines'.
+            'original_pix_arcsec', 'sigma_arcsec', 'sigma_pix'), 'dropped_lines'.
     """
-    kept_lines = native_result["kept_lines"]
-    shapes = native_result["native_shapes"]
-    scales = native_result["native_pix_arcsec"]
-    filenames = native_result["cube_filenames"]
-    instruments = native_result["native_instrument"]
+    kept_lines = original_result["kept_lines"]
+    shapes = original_result["original_shapes"]
+    scales = original_result["original_pix_arcsec"]
+    filenames = original_result["cube_filenames"]
+    instruments = original_result["original_instrument"]
     _require_all_supported(kept_lines, instruments)
 
     ref_idx = int(np.argmax([line["wavelength"] for line in kept_lines]))
@@ -235,7 +235,7 @@ def convolution_plan(native_result):
         wl = line["wavelength"]
         if i == ref_idx:
             per_cube.append({"wavelength": wl, "instrument": instruments[i], "filename": filenames[i],
-                             "native_pix_arcsec": scales[i],
+                             "original_pix_arcsec": scales[i],
                              "sigma_arcsec": 0.0, "sigma_pix": 0.0})
             continue
         fwhm_in = psf_fwhm_arcsec(wl, instruments[i])
@@ -244,43 +244,43 @@ def convolution_plan(native_result):
         sigma_kernel_arcsec = (max(0.0, sigma_target**2 - sigma_in**2)) ** 0.5
         sigma_kernel_pix = sigma_kernel_arcsec / scales[i] if scales[i] > 0 else 0.0
         per_cube.append({"wavelength": wl, "instrument": instruments[i], "filename": filenames[i],
-                         "native_pix_arcsec": scales[i],
+                         "original_pix_arcsec": scales[i],
                          "sigma_arcsec": sigma_kernel_arcsec, "sigma_pix": sigma_kernel_pix})
 
     return {"worst_pix_arcsec": scales[ref_idx], "dst_shape": shapes[ref_idx],
-            "per_cube": per_cube, "dropped_lines": native_result["dropped_lines"]}
+            "per_cube": per_cube, "dropped_lines": original_result["dropped_lines"]}
 
 
-def convolve_reproject_maps(native_result):
-    """Run the notebook functions above on a compute_native_line_maps
+def convolve_reproject_maps(original_result):
+    """Run the notebook functions above on a calculate_maps
     result: pick the longest-wavelength kept line as the reference (the
     notebook's own H2_S1 choice, generalized), convolve every other line to
     it with gaussian_convolve_match, reproject with reproject_flux_maps onto
-    the reference's own native grid, and pass the reference line through
+    the reference's own grid, and pass the reference line through
     with only the notebook's own 0->NaN cleanup (its last cell, no
     convolution/reprojection). Error maps are pushed through the identical
     unmodified functions a second time -- the notebook never had error maps
-    to convolve, but combine_line_maps needs per-pixel flux uncertainty to
+    to convolve, but run_map needs per-pixel flux uncertainty to
     fit at all, and this calls the same functions rather than writing new ones.
 
     Args:
-        native_result (dict): Output of compute_native_line_maps.
+        original_result (dict): Output of calculate_maps.
 
     Returns:
-        result (dict): Drop-in compatible with combine_line_maps's
+        result (dict): Drop-in compatible with run_map's
             convolved_result argument -- 'kept_lines', 'line_flux_maps',
             'line_flux_error_maps', 'dst_wcs', 'dst_shape', 'worst_pix_arcsec'
-            (the reference line's own native pixel scale), 'dropped_lines',
-            native_flux_maps/native_flux_error_maps/native_wcs/native_shapes/
-            native_pix_arcsec/cube_filenames (passed through from
-            native_result unchanged), plus 'reference_wavelength' for display.
+            (the reference line's own pixel scale), 'dropped_lines',
+            original_flux_maps/original_flux_error_maps/original_wcs/original_shapes/
+            original_pix_arcsec/cube_filenames (passed through from
+            original_result unchanged), plus 'reference_wavelength' for display.
     """
-    kept_lines = native_result["kept_lines"]
-    flux_maps = native_result["native_flux_maps"]
-    err_maps = native_result["native_flux_error_maps"]
-    wcses = native_result["native_wcs"]
-    scales = native_result["native_pix_arcsec"]
-    instruments = native_result["native_instrument"]
+    kept_lines = original_result["kept_lines"]
+    flux_maps = original_result["original_flux_maps"]
+    err_maps = original_result["original_flux_error_maps"]
+    wcses = original_result["original_wcs"]
+    scales = original_result["original_pix_arcsec"]
+    instruments = original_result["original_instrument"]
     _require_all_supported(kept_lines, instruments)
 
     ref_idx = int(np.argmax([line["wavelength"] for line in kept_lines]))
@@ -333,24 +333,24 @@ def convolve_reproject_maps(native_result):
     out_err = _run_one_array(err_maps)
 
     return {
-        "kept_lines": kept_lines, "dropped_lines": native_result["dropped_lines"],
+        "kept_lines": kept_lines, "dropped_lines": original_result["dropped_lines"],
         "line_flux_maps": out_flux, "line_flux_error_maps": out_err,
         "dst_wcs": make_2d_wcs(ref_header), "dst_shape": ref_shape,
         "worst_pix_arcsec": scales[ref_idx],
         "reference_wavelength": ref_wl, "reference_header": ref_header,
-        "native_flux_maps": native_result["native_flux_maps"],
-        "native_flux_error_maps": native_result["native_flux_error_maps"],
-        "native_wcs": native_result["native_wcs"], "native_shapes": native_result["native_shapes"],
-        "native_pix_arcsec": native_result["native_pix_arcsec"],
-        "cube_filenames": native_result["cube_filenames"],
+        "original_flux_maps": original_result["original_flux_maps"],
+        "original_flux_error_maps": original_result["original_flux_error_maps"],
+        "original_wcs": original_result["original_wcs"], "original_shapes": original_result["original_shapes"],
+        "original_pix_arcsec": original_result["original_pix_arcsec"],
+        "cube_filenames": original_result["cube_filenames"],
         # The real header of each cube, so that a saved map keeps INSTRUME, TARGNAME and the file name.
-        "native_headers": native_result.get("native_headers"),
-        "native_instrument": native_result.get("native_instrument"),
+        "original_headers": original_result.get("original_headers"),
+        "original_instrument": original_result.get("original_instrument"),
     }
 
 
 # ================== 2D maps: convolve to the longest-wavelength map ==================
-# The 2D viewer (Pair and Batch Convolution) and the API (convolve_maps) use these functions.
+# The 2D viewer (Pair and Batch Convolution) and the API (batch_convolution) use these functions.
 
 
 def header_line_wavelength_um(header):
@@ -439,7 +439,7 @@ def convolved_description(source_header, ref_wavelength):
 def convolve_map_to_reference(conv_img, conv_header, conv_wl, conv_pix,
                               ref_img, ref_header, ref_wl):
     """Convolve conv_img to ref_wl's PSF (psf_fwhm_arcsec formula of each
-    image's instrument) and reproject it onto ref_header's own native grid, using the
+    image's instrument) and reproject it onto ref_header's own grid, using the
     same unmodified gaussian_convolve_match/reproject_flux_maps ported for
     the rotational-diagram convolution.
     The unit of conv_img is a flux per pixel (for example erg/s/cm2) or a surface brightness
@@ -590,7 +590,7 @@ class EmptyConvolutionError(ValueError):
 def convolution_reference(infos):
     """Choose the reference map of a batch convolution, and make the header of its grid.
     The reference is the map with the longest wavelength, because it has the largest PSF.
-    The Batch Convolution of the 2D viewer and convolve_maps both use this function.
+    The Batch Convolution of the 2D viewer and batch_convolution both use this function.
 
     Args:
         infos (list): Maps from load_map_for_convolution, each with the key 'wavelength_um'.
@@ -610,7 +610,7 @@ def convolution_reference(infos):
 def convolve_loaded_maps(infos, ref_info, ref_header):
     """Convolve every map to the PSF of the reference map, and reproject it onto the grid of that map.
     The reference map keeps its pixels, and a pixel with the value 0 becomes NaN.
-    The Batch Convolution of the 2D viewer and convolve_maps both use this function.
+    The Batch Convolution of the 2D viewer and batch_convolution both use this function.
 
     Args:
         infos (list): Maps from load_map_for_convolution, each with the key 'wavelength_um'.
@@ -618,7 +618,7 @@ def convolve_loaded_maps(infos, ref_info, ref_header):
         ref_header (astropy.io.fits.Header): The header of the reference grid, from convolution_reference.
 
     Returns:
-        result (dict): The result of convolve_maps.
+        result (dict): The result of batch_convolution.
 
     Raises:
         EmptyConvolutionError: If a map has no valid pixel after the convolution.
@@ -645,7 +645,7 @@ def convolve_loaded_maps(infos, ref_info, ref_header):
         out_header = build_resample_header(
             ref_header, result_img.shape, bunit=bunit or None,
             history=(f"Batch Convolution: sigma={sigma_arcsec:.4f}\"; "
-                     f"reprojected onto {ref_info['filename']}'s native grid "
+                     f"reprojected onto {ref_info['filename']}'s original grid "
                      f"(ref wavelength {ref_info['wavelength_um']:.4f} um)"),
             description=convolved_description(info['header'], ref_info['wavelength_um']),
             line_header=info['header'],
@@ -662,7 +662,7 @@ def convolve_loaded_maps(infos, ref_info, ref_header):
             'dst_shape': ref_info['shape'], 'maps': maps}
 
 
-def convolve_maps(paths, wavelengths_um=None):
+def batch_convolution(paths, wavelengths_um=None):
     """Convolve 2D maps to the PSF of the map with the longest wavelength, and reproject every map
     onto the grid of that map. This is the Batch Convolution of the 2D viewer, without the windows.
     A map is a flux per pixel (for example erg/s/cm2) or a surface brightness (for example MJy/sr),
@@ -728,12 +728,12 @@ def convolve_maps(paths, wavelengths_um=None):
 
 
 def save_convolved_maps(result, out_path):
-    """Save the maps of convolve_maps as FITS files, one for each map, named matched_<file name>.
+    """Save the maps of batch_convolution as FITS files, one for each map, named matched_<file name>.
     Each file has the image, and the overlap fraction of each pixel in the extension COVERAGE.
     This is what the ZIP of the Batch Convolution of the 2D viewer holds.
 
     Args:
-        result (dict): Result of convolve_maps.
+        result (dict): Result of batch_convolution.
         out_path (str): Path of a ZIP file (a path that ends with .zip), or of a folder. A folder
             is made if it does not exist.
 
