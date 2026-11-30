@@ -12,7 +12,7 @@ documentation does not actually claim.
 
 Documentation sources:
   - cube_explorer/api.py module docstring ("Example Usage", incl. rotational_diagram)
-  - docs/user_guide/api_examples.rst ("Load a FITS Cube", "Fetch HITRAN Molecular
+  - docs/user_guide/api_tutorial.rst ("Load a FITS Cube", "Fetch HITRAN Molecular
     Lines", "Fit Spectral Lines")
   - docs/user_guide/loading_data.rst ("Using the API", incl. MUSE instrument detection)
   - docs/user_guide/selecting_regions.rst ("Using the API")
@@ -274,11 +274,11 @@ def muse_instrument_detection():
         f"docs claim MUSE is auto-detected; got instrument={cube.instrument!r}"
 
 
-# --- api_examples.rst: load + fetch HITRAN lines + fit spectral lines ---
+# --- api_tutorial.rst: load + fetch HITRAN lines + fit spectral lines ---
 
 @needs_nirspec_cube
-def api_examples_fit_spectral_lines():
-    """Documented example: api_examples.rst's "Load a FITS Cube" ->
+def api_tutorial_fit_spectral_lines():
+    """Documented example: api_tutorial.rst's "Load a FITS Cube" ->
     "Fetch HITRAN Molecular Lines" -> "Fit Spectral Lines" walkthrough.
     Replaces the old cube_explorer.gaussian_fitter.fit_hitran_lines import
     (that function no longer exists) with cube_explorer.api.fit_hitran_lines,
@@ -674,7 +674,7 @@ def main():
     run("ACCESS CUBE COMPONENTS", access_cube_components)
     run("AVAILABLE CUBE PROPERTIES", available_cube_properties)
     run("MUSE INSTRUMENT DETECTION", muse_instrument_detection)
-    run("API EXAMPLES -- FIT SPECTRAL LINES", api_examples_fit_spectral_lines)
+    run("API TUTORIAL -- FIT SPECTRAL LINES", api_tutorial_fit_spectral_lines)
     run("1D FITTING -- ONE LINE", fitting_one_line)
     run("1D FITTING -- RESULT FIELDS", result_fields)
     run("CUBE FITTING -- FULL CUBE (slow, ~1-2 min)", cube_fitting_the_cube)

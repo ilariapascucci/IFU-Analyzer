@@ -9,7 +9,7 @@ For every function, see :doc:`../reference/api`.
 Quick Start
 -----------
 
-The easiest way is to open the notebook ``notebooks/api_tour.ipynb``. It calls the functions of the API on the sample data in ``docs_data/``, one workflow after the other: load a cube, fit the continuum, fit lines, make maps, fit rotational diagrams, and work with 2D images.
+The easiest way is to open the notebook ``notebooks/api_tutorial.ipynb``. It calls the functions of the API on the sample data in ``docs_data/``, one workflow after the other: load a cube, fit the continuum, fit lines, make maps, fit rotational diagrams, and work with 2D images.
 
 To check that every cell of the notebook still runs, use:
 
@@ -133,7 +133,7 @@ Create a Plot
 Complete Example
 ----------------
 
-``notebooks/api_tour.ipynb`` is the full working example. It has these sections:
+``notebooks/api_tutorial.ipynb`` is the full working example. It has these sections:
 
 1. Load a cube
 2. Spectra and regions

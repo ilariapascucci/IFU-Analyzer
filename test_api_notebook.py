@@ -3,7 +3,7 @@
 API Notebook Test
 =================
 
-Runs every code cell of notebooks/api_tour.ipynb, in order, in one namespace. The notebook has
+Runs every code cell of notebooks/api_tutorial.ipynb, in order, in one namespace. The notebook has
 `check(...)` lines, so a wrong result stops the run. This file prints [OK] or [ERROR] for each cell,
 and then the public API names that the notebook never calls.
 
@@ -26,7 +26,7 @@ from pathlib import Path
 os.environ.setdefault("MPLBACKEND", "Agg")
 
 ROOT = Path(__file__).resolve().parent
-NOTEBOOK = ROOT / "notebooks" / "api_tour.ipynb"
+NOTEBOOK = ROOT / "notebooks" / "api_tutorial.ipynb"
 
 
 def main():
@@ -58,7 +58,7 @@ def main():
         print("=" * 70)
         started = time.time()
         try:
-            exec(compile(source, f"api_tour.ipynb cell {number}", "exec"), namespace)
+            exec(compile(source, f"api_tutorial.ipynb cell {number}", "exec"), namespace)
         except Exception:
             traceback.print_exc()
             print(f"[ERROR] cell {number} ({heading})")

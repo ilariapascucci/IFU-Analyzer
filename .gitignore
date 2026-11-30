@@ -10,7 +10,7 @@
 # nirspec_disp/ is committed: the JWST NIRSpec resolving-power tables get_spectral_resolution reads.
 !/nirspec_disp/*.fits
 
-# notebooks/ is committed: the API tour notebook, run by test_api_notebook.py.
+# notebooks/ is committed: the API tutorial notebook, run by test_api_notebook.py.
 !/notebooks/*.ipynb
 # notebooks/output/ holds the files that the notebook writes. They are not committed.
 /notebooks/output/

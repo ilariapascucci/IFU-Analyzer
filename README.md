@@ -278,7 +278,7 @@ print(f"Line centre: {result.center:.4f} um, FWHM: {result.fwhm:.4f} um")
 
 - Each function has a docstring with its arguments and an example. Use `help(function_name)` to read it.
 - In a script or a notebook, import only from `cube_explorer.api`. The other modules can change without notice, and some of them need PyQt5.
-- `notebooks/api_tour.ipynb` calls the functions on the sample data in `docs_data/`, one workflow after the other. `python test_api_notebook.py` runs every cell and prints [OK] or [ERROR]. It takes about 10 minutes.
+- `notebooks/api_tutorial.ipynb` calls the functions on the sample data in `docs_data/`, one workflow after the other. `python test_api_notebook.py` runs every cell and prints [OK] or [ERROR]. It takes about 10 minutes.
 - `calculate_fluxes(cubes, lines)` is "Calculate Fluxes": it sums the spectrum of the cube that covers each line (inside a region if you give `region_masks`) and fits the lines of one cube together. `run_fit(lines, dist_pc=...)` is "Run Fit": it fits the rotational diagram to those fluxes, with `fit_opr=True` for the Fit OPR box and `opr_grid` for its Advanced boxes. A line that is an upper limit is fitted with its flux limit, as the window does.
 - `slice_stats(cube, index, region=...)` gives the numbers and the text of the stats panel of a slice, for the whole slice, a region or one pixel. `plot(cube, slice=index, region=...)` draws the region on the slice. A region is `(shape, coords)`, for example `('CIRCLE', (10, 24, 8, 22))`, or `('POLYGON', None, vertices)`, or `('POINT', (x, y))`.
 - `plot` draws the plots of the main application with the same drawing code, so a plot from the API is the same plot as in the window (I compared the pixels). It picks the plot from what you give it: a cube or wavelengths and flux (a spectrum, with `continuum=`, `fit=` and the markers Fit Left, Peak, Fit Right, Noise Left and Noise Right), a cube with `slice=` (one slice), the result of `create_gaussian_map` (`plot(maps, 'area', cube=cube)`, and `plot(maps, 'fit', cube=cube, pixel=(x, y))` for the fit of one pixel), the result of `create_flux_map` (`'flux'`, `'detection'`, `'contam_flux'`, `'contam_detection'`), the result of `run_map` or `create_rotational_diagram_map` (`'temperature'`, `'column_density'`, and so on), the result of `calculate_maps` or `convolve_maps` with the wavelength of a line (the flux map of that line, as the PNG of Save Maps), and the result of `rotational_diagram`, `fit_summed_spectrum` or `fit_map_pixel` (the rotational diagram). A spectrum plot returns the matplotlib axes and accepts `ax=` and `xlim=`. The other plots have their own axes and a colorbar. The function loads PyQt5 when you call it, but it opens no window.
@@ -580,8 +580,8 @@ python main.py
 IFU-Analyzer/
 ├── main.py                                   # Application entry point (GUI)
 ├── notebooks/
-│   └── api_tour.ipynb                        # A tour of the functions of api.py on the sample data in docs_data/
-├── test_api_notebook.py                      # Runs every cell of api_tour.ipynb and prints [OK] or [ERROR]
+│   └── api_tutorial.ipynb                        # A tour of the functions of api.py on the sample data in docs_data/
+├── test_api_notebook.py                      # Runs every cell of api_tutorial.ipynb and prints [OK] or [ERROR]
 ├── test_docs_api.py                          # Runs the code examples of the user guide
 ├── warm_hitran_cache.py                      # Builds the offline HITRAN starter pack in hitran_local/
 ├── cube_explorer/
