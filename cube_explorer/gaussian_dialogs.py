@@ -319,7 +319,7 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
         param_layout.addWidget(QLabel("Parameter:"))
         self.param_combo = QComboBox()
         self.param_combo.addItems([
-            "Area (AUC)", "Area Error", "Amplitude", "Center", "Velocity", "Sigma",
+            "Area (AUC)", "Area Error", "Amplitude", "Continuum", "Center", "Velocity", "Sigma",
             "FWHM", "chi2 (fit quality)", "Fit Status", "Success Mask", "Residuals"
         ])
         self.param_combo.setMaxVisibleItems(self.param_combo.count())  # Show the whole list, no scrolling
@@ -664,6 +664,8 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
             return self.results['area_error']
         if param_name == "Amplitude":
             return self.results['amplitude']
+        if param_name == "Continuum":
+            return self.results['continuum']
         if param_name == "Center":
             return self.results['center']
         if param_name == "Velocity":
@@ -738,6 +740,10 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
             units = unit_label[unit_label.index('[') + 1: unit_label.rindex(']')]
         lines.append(f"{param_name.upper()} VALUES:")
         lines.append(f"  Units:   {units}")
+        if param_name == "Continuum":
+            lines.append("  Value:   the mean, over the fit window, of the baseline that the fit subtracted.")
+            lines.append("  Baseline: a straight line between the first and the last point of the fit window.")
+            lines.append("  Every pixel with data has a value, also a pixel with no line.")
         if param_name == "Velocity":
             rest, _reason = self._rest_wavelength()
             if rest is not None:
@@ -932,6 +938,7 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
             "Area (AUC)": (self.results['area'], f"{base_name}_gaussian_area_map.fits"),
             "Area Error": (self.results['area_error'], f"{base_name}_gaussian_area_error_map.fits"),
             "Amplitude": (self.results['amplitude'], f"{base_name}_gaussian_amplitude_map.fits"),
+            "Continuum": (self.results['continuum'], f"{base_name}_gaussian_continuum_map.fits"),
             "Center": (self.results['center'], f"{base_name}_gaussian_center_map.fits"),
             "Velocity": (self._velocity_map()[0], f"{base_name}_gaussian_velocity_map.fits"),
             "Sigma": (self.results['sigma'], f"{base_name}_gaussian_sigma_map.fits"),
@@ -1006,6 +1013,8 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
                 'NSUCC': (int(np.sum(self.results['success'])), "Number of successful fits"),
                 'NTOTAL': (int(self.results['success'].size), "Total number of pixels"),
             }
+            if param_name == "Continuum":
+                extra['CONTMETH'] = "Mean of the baseline over the fit window"
             if param_name == "Velocity":
                 extra['VREFWAV'] = (self._rest_wavelength()[0], "Rest wavelength that sets zero velocity")
                 extra['VREFUNIT'] = (_ascii_safe(str(self.wave_unit)), "Unit of VREFWAV")

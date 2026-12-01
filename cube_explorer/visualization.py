@@ -1200,6 +1200,8 @@ def gaussian_map_parameter_units(flux_unit, wave_unit, header, lam_mid):
         'Area Error': (f'Area error [{area_unit}]', 'viridis'),
         # Amplitude stays in the cube's cube flux unit -- not CGS-converted, unlike Area.
         'Amplitude': (f'Amplitude [{flux_unit}]', 'plasma'),
+        # The mean of each pixel's baseline over the fit window. Native flux unit, like Amplitude.
+        'Continuum': (f'Continuum [{flux_unit}]', 'magma'),
         'Center': (f'Center [{wave_display}]', 'twilight'),
         'Velocity': ('Velocity [km/s]', 'coolwarm'),
         'Sigma': (f'Sigma [{wave_display}]', 'cividis'),
@@ -1218,8 +1220,8 @@ def gaussian_map_view(param_name, results, units, velocity=None, rest_species=No
     Pick the 2D array, the title, the unit label and the default colormap of one parameter of a Gaussian map.
 
     Args:
-        param_name (str): 'Area (AUC)', 'Area Error', 'Amplitude', 'Center', 'Velocity', 'Sigma', 'FWHM',
-            'chi2 (fit quality)', 'Fit Status' or 'Success Mask'
+        param_name (str): 'Area (AUC)', 'Area Error', 'Amplitude', 'Continuum', 'Center', 'Velocity', 'Sigma',
+            'FWHM', 'chi2 (fit quality)', 'Fit Status' or 'Success Mask'
         results (dict): The Gaussian map result
         units (dict): The result of gaussian_map_parameter_units
         velocity (numpy.ndarray): The velocity map in km/s, for 'Velocity'
@@ -1237,6 +1239,8 @@ def gaussian_map_view(param_name, results, units, velocity=None, rest_species=No
         return results['area_error'], "Area Error", unit_label, default_cmap
     if param_name == "Amplitude":
         return results['amplitude'], "Gaussian Peak Amplitude", unit_label, default_cmap
+    if param_name == "Continuum":
+        return results['continuum'], "Continuum (mean of the baseline over the fit window)", unit_label, default_cmap
     if param_name == "Center":
         return results['center'], "Gaussian Center Position", unit_label, default_cmap
     if param_name == "Velocity":

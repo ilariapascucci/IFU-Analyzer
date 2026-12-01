@@ -175,6 +175,7 @@ Bring several images to one resolution in a single step.
   - Each pixel has its own baseline: a straight line between the two edges of the fit window. The fitted continuum is not used, because it belongs to the integrated spectrum. The map window says this.
   - Integrated area (intensity map) and its error
   - Peak amplitude
+  - Continuum: for each pixel, the mean of its baseline over the fit window, in the flux unit of the cube. This is the baseline that the fit subtracts, so the map agrees with the other maps. A pixel with data has a value, also when it has no line. The baseline is a straight line between the first and the last point of the window, so a bad value at one of these points changes the continuum of that pixel. Export it as a 2D FITS file, for example for a Superimposition row.
   - Line centre and velocity (kinematics)
   - Line width (σ and FWHM)
   - Fit quality (χ²)
@@ -406,7 +407,7 @@ python main.py
    - Mark "Fit Left", "Peak", and "Fit Right" as above. The map fit also needs the noise region ("Noise Left" and "Noise Right").
    - Click "Fit Gaussian Map" to fit every pixel.
    - Wait for the background processing (10 to 30 seconds is typical).
-   - View the parameter maps (Area, Amplitude, Centre, Velocity, FWHM, and so on).
+   - View the parameter maps (Area, Amplitude, Continuum, Centre, Velocity, FWHM, and so on). The Continuum map is the mean of the baseline of each pixel over the fit window.
    - The Velocity map needs a rest line. When you select "Velocity" in the parameter list, choose the molecule or atom of the line in the fit window. A table lists the lines of that species from HITRAN and the LST catalog. Select the line that the peak shows. Its vacuum wavelength is zero velocity. If you cancel, the Velocity map is not made, and the results window gives the reason. To use another line, click "Change rest line..." next to the parameter list. The map redraws with the new line.
    - A map that was fit on a shifted spectrum has no Velocity map. The line centers of that map are not the observed wavelengths. Revert the shift of that spectrum (see Doppler shift) and fit the map again. The other parameters stay available.
    - "Systemic velocity [km/s]" (Velocity map only) is a box under the parameter list. Type a velocity and click "Apply" (or press ENTER) to move the zero of the Velocity map by that velocity. Only the Velocity map changes. The other maps and the spectrum do not change. The color scale does not reset when you apply a new velocity. The title and the statistics of the map give the velocity that was removed, and the exported FITS file has it in the `VSYS` keyword. In a script, use `systemic_velocity` in `create_velocity_map`.

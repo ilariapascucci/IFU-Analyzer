@@ -1166,7 +1166,7 @@ def _fit_row_worker(row_idx: int, spectra_row: np.ndarray, spectra_noise_row: Op
     Returns:
         row (tuple): (row_idx, amp_row, ctr_row, sig_row, fwhm_row, area_row,
             amp_err_row, area_err_row, qual_row, succ_row, det_row, uplim_row,
-            fail_row, residuals_row), each a length-n_x array except row_idx
+            fail_row, residuals_row, cont_row), each a length-n_x array except row_idx
             and residuals_row (shape (n_wave_sel, n_x))
     """
     x_data = ctx['x_data']
@@ -1194,6 +1194,7 @@ def _fit_row_worker(row_idx: int, spectra_row: np.ndarray, spectra_noise_row: Op
     uplim_row = np.zeros(n_x, dtype=bool)  # Upper limit flag
     fail_row = np.zeros(n_x, dtype=bool)  # Fit-could-not-be-made flag (subset of uplim_row)
     residuals_row = np.full((n_wave_sel, n_x), np.nan, dtype=np.float32)
+    cont_row = np.full(n_x, np.nan)  # Mean of the baseline over the fit window, for every pixel with data
 
     def _mark_upper_limit(ix, std, center_for_area, fit_failed=False):
         """
@@ -1254,6 +1255,10 @@ def _fit_row_worker(row_idx: int, spectra_row: np.ndarray, spectra_noise_row: Op
             # Completely outside the FOV (all-NaN spectrum). Leaves every output NaN, with
             # no upper-limit area: the only noise estimate here (safe_nanstd's 1.0 fallback) is artificial.
             continue
+
+        # The continuum of this pixel: the mean of the baseline that the fit subtracts.
+        # A pixel with no line has it too.
+        cont_row[ix] = np.mean(baseline)
 
         if n_finite < MIN_FINITE_POINTS:
             # Some data, but not enough for a full fit: assigns an upper limit instead.
@@ -1410,7 +1415,7 @@ def _fit_row_worker(row_idx: int, spectra_row: np.ndarray, spectra_noise_row: Op
             _mark_upper_limit(ix, std_val, center_guess if 'center_guess' in locals() else (x1 + x2) / 2)
 
     return (row_idx, amp_row, ctr_row, sig_row, fwhm_row, area_row, amp_err_row, area_err_row,
-            qual_row, succ_row, det_row, uplim_row, fail_row, residuals_row)
+            qual_row, succ_row, det_row, uplim_row, fail_row, residuals_row, cont_row)
 
 
 
@@ -1555,6 +1560,9 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
     Returns:
         results (dict or None): None if cancelled via cancel_event, otherwise 2D parameter maps:
             'amplitude': Peak amplitude map, cube flux unit (not CGS-converted)
+            'continuum': Continuum map, cube flux unit. Each pixel is the mean, over the fit window,
+                of the baseline that the fit subtracted. A pixel with data has a value, also when it
+                has no line. NaN where the pixel has no data
             'center': Center wavelength map
             'sigma': Width parameter map
             'fwhm': FWHM map (2*sqrt(2*ln(2)) * sigma)
@@ -1623,7 +1631,8 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
     is_detection_map = np.zeros((n_y, n_x), dtype=bool)  # True if SNR threshold passed
     is_upper_limit_map = np.zeros((n_y, n_x), dtype=bool)  # True if upper limit computed
     fit_failed_map = np.zeros((n_y, n_x), dtype=bool)  # True if the fit could not be attempted/converged
-    
+    continuum_map = np.full((n_y, n_x), np.nan)
+
     # Optional noise region mask for robust std estimation
     noise_wave_mask = None
     noise_x = None
@@ -1692,7 +1701,7 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
                 cancelled = True
                 break
             (_, amp_row, ctr_row, sig_row, f_row, a_row, ae_row, aee_row, q_row,
-             s_row, d_row, u_row, fl_row, res_row) = _fit_row_worker(*_row_inputs(iy))
+             s_row, d_row, u_row, fl_row, res_row, c_row) = _fit_row_worker(*_row_inputs(iy))
             amplitude_map[iy, :] = amp_row
             center_map[iy, :] = ctr_row
             sigma_map[iy, :] = sig_row
@@ -1706,6 +1715,7 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
             is_upper_limit_map[iy, :] = u_row
             fit_failed_map[iy, :] = fl_row
             residuals_cube[:, iy, :] = res_row
+            continuum_map[iy, :] = c_row
 
             # Progress per row. The callback fires every row, so a GUI progress bar moves.
             # The console print stays throttled to every 5th row, so a large cube does not flood the terminal.
@@ -1731,7 +1741,7 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
                 done, pending = wait(pending, return_when=FIRST_COMPLETED)
                 for fut in done:
                     (row_idx, amp_row, ctr_row, sig_row, f_row, a_row, ae_row, aee_row, q_row,
-                     s_row, d_row, u_row, fl_row, res_row) = fut.result()
+                     s_row, d_row, u_row, fl_row, res_row, c_row) = fut.result()
                     amplitude_map[row_idx, :] = amp_row
                     center_map[row_idx, :] = ctr_row
                     sigma_map[row_idx, :] = sig_row
@@ -1745,6 +1755,7 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
                     is_upper_limit_map[row_idx, :] = u_row
                     fit_failed_map[row_idx, :] = fl_row
                     residuals_cube[:, row_idx, :] = res_row
+                    continuum_map[row_idx, :] = c_row
 
                     # See the serial path: callback every row, console every 5th row.
                     completed += n_x
@@ -1776,6 +1787,7 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
 
     return {
         'amplitude': amplitude_map,  # Cube flux unit, for example MJy/sr. Not CGS-converted
+        'continuum': continuum_map,  # Mean of the subtracted baseline over the fit window, cube flux unit
         'center': center_map,
         'sigma': sigma_map,
         'fwhm': fwhm_map,

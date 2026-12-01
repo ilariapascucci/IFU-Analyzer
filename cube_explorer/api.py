@@ -1129,8 +1129,9 @@ def create_gaussian_map(cube_data, fit=None, lam_min=None, lam_max=None, noise_m
             uses the nearest line of the HITRAN lines that you loaded
 
     Returns:
-        dict: 2D parameter maps - 'amplitude', 'center', 'sigma', 'fwhm', 'area',
-            'r_squared', 'success', 'is_detection', 'is_upper_limit'
+        dict: 2D parameter maps - 'amplitude', 'continuum', 'center', 'sigma', 'fwhm', 'area',
+            'r_squared', 'success', 'is_detection', 'is_upper_limit'. 'continuum' is the mean, over the fit
+            window, of the baseline that the fit subtracted, in the flux unit of the cube
 
     Raises:
         TypeError: if ``fit`` is not the result of fit_line
@@ -2156,7 +2157,7 @@ def save_gaussian_map(cube_data, maps, parameter, out_path, lam_min, lam_max, pe
     Args:
         cube_data (CubeData): Loaded cube that the map was fitted on
         maps (dict): Result of create_gaussian_map()
-        parameter (str): One of 'area', 'area_error', 'amplitude', 'center', 'velocity',
+        parameter (str): One of 'area', 'area_error', 'amplitude', 'continuum', 'center', 'velocity',
             'sigma', 'fwhm', 'chi2', 'fit_status', 'success_mask'
         out_path (str): Path of the FITS file to write
         lam_min (float): Start of the fit window, in the wavelength unit of the cube
@@ -2924,8 +2925,8 @@ def _plot_slice(cube, index, side, cmap, ax, figsize, grid, region=None):
 
 # Parameter names of the plots of a Gaussian map: the API name, and the name in the Parameter box of the window.
 _GAUSSIAN_MAP_NAMES = {
-    'area': 'Area (AUC)', 'area_error': 'Area Error', 'amplitude': 'Amplitude', 'center': 'Center',
-    'velocity': 'Velocity', 'sigma': 'Sigma', 'fwhm': 'FWHM', 'chi2': 'chi2 (fit quality)',
+    'area': 'Area (AUC)', 'area_error': 'Area Error', 'amplitude': 'Amplitude', 'continuum': 'Continuum',
+    'center': 'Center', 'velocity': 'Velocity', 'sigma': 'Sigma', 'fwhm': 'FWHM', 'chi2': 'chi2 (fit quality)',
     'fit_status': 'Fit Status', 'success_mask': 'Success Mask', 'residuals': 'Residuals',
 }
 
@@ -3160,7 +3161,7 @@ def plot(data, what=None, *, continuum=None, fit=None, markers=None, xlim=None, 
     * a loaded cube: its spectrum (with ``continuum``, ``fit`` and ``markers``), or with ``slice=`` one slice (with
       ``region=`` a region drawn on it)
     * wavelengths and ``what`` = the flux: a spectrum, with the same overlays
-    * the result of create_gaussian_map, with ``what`` = 'area', 'area_error', 'amplitude', 'center',
+    * the result of create_gaussian_map, with ``what`` = 'area', 'area_error', 'amplitude', 'continuum', 'center',
       'velocity', 'sigma', 'fwhm', 'chi2', 'fit_status', 'success_mask' or 'residuals' (needs ``cube=``), or
       ``what='fit'`` with ``pixel=(x, y)``: the stored fit of one pixel, as a click on the map shows it
     * the result of create_flux_map, with ``what`` = 'flux', 'detection', 'contam_flux' or 'contam_detection'
