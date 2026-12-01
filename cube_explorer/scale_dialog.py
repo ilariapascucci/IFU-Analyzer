@@ -114,6 +114,51 @@ class ScaleSettings:
         return f"{low} to {high}"
 
 
+def scale_settings_from(value):
+    """Turn a description of a scale into a checked ScaleSettings. A ScaleSettings is copied. A dict gives the
+    fields of ScaleSettings that it names, and the others stay at their defaults. None gives None, which means
+    Linear with an Auto range.
+
+    Args:
+        value (ScaleSettings, dict or None): The scale, for example {'scale': 'Log', 'range_mode': 'percentile'}.
+
+    Returns:
+        settings (ScaleSettings): A new object, or None if value is None.
+
+    Raises:
+        TypeError: if value is not a ScaleSettings, a dict or None.
+        ValueError: if a key is not a field of ScaleSettings, the scale or the range mode is not known, gamma is
+            not above 0, the percentiles are not 0 <= p_lo < p_hi <= 100, or vmin is not below vmax.
+    """
+    if value is None:
+        return None
+    if isinstance(value, ScaleSettings):
+        settings = value.copy()
+    elif isinstance(value, dict):
+        names = [field.name for field in dataclasses.fields(ScaleSettings)]
+        unknown = sorted(set(value) - set(names))
+        if unknown:
+            raise ValueError(f"Unknown scale setting(s): {', '.join(unknown)}. Use: {', '.join(names)}.")
+        settings = ScaleSettings(**value)
+    else:
+        raise TypeError("scale must be a ScaleSettings, a dict of its fields, or None.")
+    if settings.scale not in SCALE_TYPES:
+        raise ValueError(f"The scale must be one of {', '.join(SCALE_TYPES)}, not '{settings.scale}'.")
+    if settings.range_mode not in (RANGE_ABSOLUTE, RANGE_PERCENTILE):
+        raise ValueError(f"The range_mode must be '{RANGE_ABSOLUTE}' or '{RANGE_PERCENTILE}', not '{settings.range_mode}'.")
+    if not np.isfinite(settings.gamma) or settings.gamma <= 0:
+        raise ValueError(f"The gamma must be above 0, not {settings.gamma}.")
+    if not (np.isfinite(settings.p_lo) and np.isfinite(settings.p_hi) and 0 <= settings.p_lo < settings.p_hi <= 100):
+        raise ValueError(f"The percentiles must have 0 <= p_lo < p_hi <= 100, not {settings.p_lo} and {settings.p_hi}.")
+    for name in ("vmin", "vmax"):
+        bound = getattr(settings, name)
+        if bound is not None and not np.isfinite(bound):
+            raise ValueError(f"{name} must be a finite number or None, not {bound}.")
+    if settings.vmin is not None and settings.vmax is not None and settings.vmin >= settings.vmax:
+        raise ValueError(f"vmin ({settings.vmin}) must be below vmax ({settings.vmax}).")
+    return settings
+
+
 def finite_pixels(image, mask=None):
     """Return the finite pixel values of an image, as a 1D array.
 

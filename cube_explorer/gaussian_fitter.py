@@ -19,7 +19,8 @@ from scipy.optimize import curve_fit
 
 from .fits_export import set_instrument_keywords
 from .unit_converter import (get_wave_unit, convert_area_to_cgs, extract_value_from_quantity,
-                             cgs_flux_label, gaussian_area)
+                             cgs_flux_label, gaussian_area, cube_rest_wavelength, wavelength_to_doppler_velocity,
+                             remove_systemic_velocity)
 from .utils import safe_worker_count, detect_instrument_from_header, resolving_power
 
 # Detection threshold in noise sigmas. Every tool uses it by default.
@@ -289,6 +290,10 @@ class GaussianFitResult:
     fit_window: Optional[tuple] = None
     peak_marker: Optional[float] = None
     noise_window: Optional[tuple] = None
+
+    # What the baseline of a single-line fit was, in the words of the report ("fitted continuum" or
+    # "straight line between the window edges"). None when the fit does not say.
+    baseline_source: Optional[str] = None
 
     @property
     def fitted_baseline(self):
@@ -716,6 +721,52 @@ def _invalid_selection(x_data: np.ndarray, y_data: np.ndarray,
         success=False,
         message=message
     )
+
+
+def velocity_shift_reason(results):
+    """
+    Say why a Gaussian map has no velocity map because of a Doppler shift. A map that was fitted on a shifted
+    spectrum has line centers on the shifted wavelengths, so they are not the observed wavelengths.
+
+    Args:
+        results (dict): The Gaussian map result.
+
+    Returns:
+        reason (str): A sentence that says why, or None if the spectrum was not shifted.
+    """
+    if results.get('wave_shift_factor', 1.0) != 1.0:
+        return ("The spectrum was shifted when this map was fit, so the line centers are not the "
+                "observed wavelengths. Revert the shift of this spectrum, then fit the map again.")
+    return None
+
+
+def gaussian_map_velocity(results, rest_wavelength, wave_unit, header, systemic_velocity=0.0):
+    """
+    Build the Doppler velocity map of a Gaussian map: the velocity of every fitted line center, relative to a rest
+    line. Zero velocity is the rest wavelength, moved by the systemic velocity. A pixel with no fitted center is NaN.
+    The Gaussian map window, the API and the FITS export all build the map here.
+
+    Args:
+        results (dict): The Gaussian map result, with 'center' and 'wave_shift_factor'.
+        rest_wavelength (float): Vacuum wavelength of the rest line, in um.
+        wave_unit (str): Wavelength unit of the cube, for example 'um'.
+        header (astropy.io.fits.Header): Cube header, for the medium (air or vacuum).
+        systemic_velocity (float): Systemic velocity in km/s that the map is relative to.
+
+    Returns:
+        result (tuple): (velocity, rest, medium). velocity is a 2D numpy.ndarray in km/s. rest is the rest wavelength
+        as the cube measures it, in wave_unit. medium is 'air' or 'vacuum'.
+
+    Raises:
+        ValueError: if the spectrum was shifted when the map was fitted, the header does not state the medium, the
+            spectral axis is not a wavelength, or the systemic velocity is not a finite number greater than -c
+    """
+    reason = velocity_shift_reason(results)
+    if reason is not None:
+        raise ValueError(reason)
+    rest, medium = cube_rest_wavelength(rest_wavelength, wave_unit, header)
+    velocity = wavelength_to_doppler_velocity(results['center'], rest, wave_unit)
+    return remove_systemic_velocity(velocity, systemic_velocity), rest, medium
 
 
 def marker_fields(fit_left: Optional[float], fit_right: Optional[float], peak: Optional[float] = None,

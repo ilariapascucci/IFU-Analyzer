@@ -17,7 +17,7 @@ from .file_dialogs import save_file_name
 from .gui_mixins import make_selectable, make_legend_checkbox
 from .gui_sizing import fit_to_screen
 from .visualization import draw_pixel_fit
-from astropy.stats import gaussian_sigma_to_fwhm
+from .result_text import pixel_fit_text
 from .unit_converter import extract_value_from_quantity
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
@@ -28,8 +28,7 @@ from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT
 from matplotlib.figure import Figure
 
 from .gaussian_fitter import (
-    compute_line_free_noise_std, save_spectrum_and_fit, STATUS_DETECTION, STATUS_UPPER_LIMIT,
-    DEFAULT_DETECTION_SIGMA, MIN_NOISE_POINTS,
+    compute_line_free_noise_std, save_spectrum_and_fit, DEFAULT_DETECTION_SIGMA, MIN_NOISE_POINTS,
 )
 
 
@@ -240,82 +239,9 @@ class PixelFitDialog(QDialog):
         Returns:
             None
         """
-        if status == STATUS_DETECTION:
-            status_text = "DETECTION - fitted, and passed the detection test"
-        elif status == STATUS_UPPER_LIMIT:
-            # Why it is a limit: a fit that converged on something too weak, or no fit
-            # at all. Both store the same kind of number in 'area'.
-            failed = self.fit_results.get('fit_failed')
-            reason = ("the fit never ran here" if failed is not None and failed[self.row, self.col]
-                      else "too weak to call a detection")
-            status_text = (f"UPPER LIMIT - {reason}; "
-                           f"area holds a {self.fac_above_stdres:g}σ limit")
-        else:
-            status_text = "NO DATA - the spectrum here is entirely NaN (outside the FOV)"
-        self.status_label.setText(f"Pixel (x={self.col}, y={self.row})   |   {status_text}")
-
-        def fmt(val, spec=".6e"):
-            """Format a value, or return "NaN" if it is missing or non-finite.
-
-            Args:
-                val (float): Value to format.
-                spec (str): Format spec string to apply.
-
-            Returns:
-                text (str): Formatted value, or "NaN".
-            """
-            if val is None or not np.isfinite(val):
-                return "NaN"
-            return format(val, spec)
-
-        n_finite = int(np.count_nonzero(np.isfinite(y_data)))
-        fwhm = gaussian_sigma_to_fwhm * sigma if np.isfinite(sigma) else np.nan
-        lines = [
-            "FIT PARAMETERS",
-            "-" * 32,
-            f" Center     {fmt(center, '.6f')} {self.wave_unit}",
-            f" Amplitude  {fmt(amplitude)}",
-            f"            {self.flux_unit}",
-            f" Sigma      {fmt(sigma, '.6f')} {self.wave_unit}",
-            f" FWHM       {fmt(fwhm, '.6f')} {self.wave_unit}",
-            "",
-            "INTEGRATED",
-            "-" * 32,
-            f" Area       {fmt(area)}",
-            f"            {self.area_unit}",
-        ]
-        if status == STATUS_UPPER_LIMIT:
-            lines.append(f"            ({self.fac_above_stdres:g}σ upper limit)")
-
-        lines += [
-            "",
-            "FIT QUALITY",
-            "-" * 32,
-            f" chi2_red   {fmt(chi2_red, '.4f')}",
-            f" Points     {n_finite} finite / {len(y_data)}",
-        ]
-
-        # R^2 (recomputed here) and reduced chi2 (from the map) answer different
-        # questions, so both are shown rather than one standing in for the other.
-        if has_curve:
-            ss_res = np.nansum(residuals ** 2)
-            ss_tot = np.nansum((y_corrected - np.nanmean(y_corrected)) ** 2)
-            r_squared = 1 - (ss_res / ss_tot) if ss_tot > 0 else np.nan
-            lines.append(f" R^2        {fmt(r_squared, '.4f')}")
-
-        # fac_above_stdres is hardcoded to 3.0 at every GUI call site, so the raw
-        # 1-sigma noise is always this same number divided by 3 -- show one line.
-        noise_level = (self.fac_above_stdres * self.noise_std
-                       if self.noise_std is not None else np.nan)
-        lines += [
-            "",
-            "NOISE",
-            "-" * 32,
-            f" {self.fac_above_stdres:g}σ level   {fmt(noise_level)}",
-            "",
-            "FIT WINDOW",
-            "-" * 32,
-            f" {self.lam_min:.6f} - {self.lam_max:.6f} {self.wave_unit}",
-        ]
-
-        self.info_label.setText("\n".join(lines))
+        status_line, info_text = pixel_fit_text(
+            status, self.row, self.col, amplitude, center, sigma, area, chi2_red, y_data, y_corrected, residuals,
+            has_curve, self.fit_results, self.wave_unit, self.flux_unit, self.area_unit, self.fac_above_stdres,
+            self.noise_std, self.lam_min, self.lam_max)
+        self.status_label.setText(status_line)
+        self.info_label.setText(info_text)

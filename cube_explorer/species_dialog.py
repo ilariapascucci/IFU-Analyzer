@@ -8,7 +8,7 @@ from PyQt5.QtGui import QColor
 from .file_dialogs import open_file_name
 from .gui_sizing import fit_dialog_to_table
 from .table_drag_select import SortableCheckboxTableMixin
-from .line_catalog import dedupe_colocated_lines, load_line_list
+from .line_catalog import dedupe_colocated_lines, load_line_list, row_wavelength
 from .unit_converter import wavelength_to_doppler_velocity
 
 
@@ -307,7 +307,7 @@ class SpeciesDialog(QDialog, SortableCheckboxTableMixin):
         Returns:
             wavelength (float): The row's wavelength.
         """
-        return row.get("lambda_micron") or row.get("wavelength")
+        return row_wavelength(row)
 
     def select_all_rows(self):
         """Check every row's checkbox.

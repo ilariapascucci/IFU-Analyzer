@@ -316,6 +316,47 @@ def spectral_axis_medium(header):
     return None
 
 
+def require_spectral_axis_medium(header):
+    """
+    Give the medium of the wavelengths of a cube, and stop with a clear sentence if the header does not state it.
+    A rest wavelength cannot be compared with the wavelengths of a cube without it.
+
+    Args:
+        header (astropy.io.fits.Header): Cube header, or None
+
+    Returns:
+        medium (str): 'air' or 'vacuum'
+
+    Raises:
+        ValueError: if no axis type of the header says air or vacuum (CTYPE3 must be WAVE or AWAV)
+    """
+    medium = spectral_axis_medium(header)
+    if medium is None:
+        raise ValueError("The cube header does not say if its wavelengths are in air or in vacuum "
+                         "(CTYPE3 must be WAVE or AWAV), so a rest wavelength cannot be compared.")
+    return medium
+
+
+def cube_rest_wavelength(vacuum_um, wave_unit, header):
+    """
+    Give the wavelength of a rest line as the cube measures it. A line list gives a vacuum wavelength in um. The cube
+    can use air wavelengths and another unit.
+
+    Args:
+        vacuum_um (float): Vacuum wavelength of the rest line, in um
+        wave_unit (str): Unit the cube uses, for example 'um' or 'Angstrom'
+        header (astropy.io.fits.Header): Cube header, for the medium
+
+    Returns:
+        result (tuple): (wavelength, medium). wavelength is a float in wave_unit. medium is 'air' or 'vacuum'.
+
+    Raises:
+        ValueError: if the header does not state the medium, or wave_unit is not a unit of length
+    """
+    medium = require_spectral_axis_medium(header)
+    return float(vacuum_um_to_cube_wavelength(vacuum_um, wave_unit, medium)), medium
+
+
 def cube_wavelength_to_vacuum_um(wavelength, wave_unit, medium):
     """
     Convert wavelengths as a cube measures them to vacuum wavelengths in um.
@@ -951,3 +992,16 @@ def slice_sum_text(cube_data, total_sum):
         return f"sum={total_sum:.3e}"
     unit = clean_flux_unit(cube_data.spectrum_flux_unit)
     return f"sum[{unit}]={total_sum * cube_data.spectrum_scale:.3e}"
+
+
+def column_unit(r_au):
+    """
+    The unit of N: cm⁻² with an emitting radius, molecules without one.
+
+    Args:
+        r_au (float): Emitting radius in au, or None if the user left it empty
+
+    Returns:
+        unit (str): "cm⁻²" or "molecules"
+    """
+    return "molecules" if r_au is None else "cm⁻²"

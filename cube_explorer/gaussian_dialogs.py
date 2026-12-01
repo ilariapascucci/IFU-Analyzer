@@ -10,16 +10,14 @@ import os
 import threading
 from .file_dialogs import save_file_name
 from .gui_sizing import fit_to_screen
-from .unit_converter import (
-    gaussian_map_unit_labels, wavelength_to_doppler_velocity, spectral_axis_medium,
-    vacuum_um_to_cube_wavelength, remove_systemic_velocity,
-)
-from .gaussian_fitter import fit_status_map, STATUS_NO_DATA, DEFAULT_DETECTION_SIGMA
-from .fits_export import build_line_map_header, write_fits_product, set_instrument_keywords, _ascii_safe
-from .line_catalog import fetch_hitran_data, match_nearest_hitran_line
+from .unit_converter import gaussian_map_unit_labels, cube_rest_wavelength, remove_systemic_velocity
+from .gaussian_fitter import (fit_status_map, STATUS_NO_DATA, DEFAULT_DETECTION_SIGMA, velocity_shift_reason,
+                              gaussian_map_velocity)
+from .result_text import gaussian_map_statistics_text
+from .map_export import GAUSSIAN_MAP_PARAMETERS, save_gaussian_map
 from .scale_dialog import ScaleSettings
 from .visualization import draw_gaussian_map, gaussian_map_parameter_units, GAUSSIAN_MAP_CATEGORICAL as _CATEGORICAL_PARAMS
-from .gui_mixins import MapResultsDialogMixin, ProgressWorker, make_selectable
+from .gui_mixins import MapResultsDialogMixin, ProgressWorker, make_selectable, show_text_dialog
 
 # Parameters that flag pixels instead of measuring a quantity.
 
@@ -182,6 +180,10 @@ class MultiGaussianFitWorker(ProgressWorker):
             self.error.emit(str(e))
 
 
+# The name in the Parameter box of the window -> the key of save_gaussian_map
+_MAP_KEYS = {name: key for key, (name, *_rest) in GAUSSIAN_MAP_PARAMETERS.items()}
+
+
 class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
     """
     Dialog window for displaying Gaussian parameter maps.
@@ -234,7 +236,6 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
         self.noise_max = noise_max
         self.pixel_selection_enabled = True
         self._export_map_btn = None
-        self._current_unit_label = None  # Store the actual displayed unit label
         
         # Extract units from data
         self.wave_unit = self._get_wavelength_unit()
@@ -477,13 +478,11 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
 
         # The map and its colorbar label come from the same function as the API plot. The label is
         # stored for the export later. The residual map has none, so it keeps the previous one.
-        unit_label = draw_gaussian_map(
+        draw_gaussian_map(
             self.fig, ax, self.results, param_name, param_units, self.cmap_combo.currentText(),
             self.scale_settings, velocity=velocity,
             rest_species=self.rest_line['species'] if self.rest_line else None,
             systemic_velocity=self.systemic_velocity)
-        if unit_label is not None:
-            self._current_unit_label = unit_label
         self.canvas.draw()
 
     def _on_param_changed(self):
@@ -536,10 +535,7 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
         Returns:
             reason (str): A sentence that says why, or None when the spectrum was not shifted.
         """
-        if self.results.get('wave_shift_factor', 1.0) != 1.0:
-            return ("The spectrum was shifted when this map was fit, so the line centers are not the "
-                    "observed wavelengths. Revert the shift of this spectrum, then fit the map again.")
-        return None
+        return velocity_shift_reason(self.results)
 
     def _update_systemic_controls(self):
         """
@@ -593,14 +589,12 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
         """
         if self.rest_line is None:
             return None, self.rest_reason or "No rest line was chosen."
-        medium = spectral_axis_medium(getattr(self.cube_data, 'header', None))
-        if medium is None:
-            return None, ("The cube header does not say if its wavelengths are in air or in vacuum "
-                          "(CTYPE3 must be WAVE or AWAV), so a rest wavelength cannot be compared.")
         try:
-            return float(vacuum_um_to_cube_wavelength(self.rest_line['wavelength'], self.wave_unit, medium)), None
+            rest, _medium = cube_rest_wavelength(self.rest_line['wavelength'], self.wave_unit,
+                                                 getattr(self.cube_data, 'header', None))
         except ValueError as e:
             return None, str(e)
+        return rest, None
 
     def _rest_line_label(self):
         """
@@ -634,12 +628,12 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
         reason = self._shift_reason()
         if reason is not None:
             return None, reason
-        rest, reason = self._rest_wavelength()
-        if rest is None:
-            return None, reason
+        if self.rest_line is None:
+            return None, self.rest_reason or "No rest line was chosen."
         try:
-            velocity = wavelength_to_doppler_velocity(self.results['center'], rest, self.wave_unit)
-            velocity = remove_systemic_velocity(velocity, self.systemic_velocity)
+            velocity, _rest, _medium = gaussian_map_velocity(
+                self.results, self.rest_line['wavelength'], self.wave_unit, getattr(self.cube_data, 'header', None),
+                self.systemic_velocity)
         except ValueError as e:
             return None, str(e)
         return velocity, None
@@ -700,95 +694,13 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
         param_name = self.param_combo.currentText()
         data = self._resolve_param_array(param_name)
 
-        n_success = np.sum(self.results['success'])
-        n_detections = np.sum(self.results.get('is_detection', np.zeros_like(self.results['success'])))
-        n_upper_limits = np.sum(self.results.get('is_upper_limit', np.zeros_like(self.results['success'])))
-        n_failed = np.sum(self.results.get('fit_failed', np.zeros_like(self.results['success'])))
-        n_total = self.results['success'].size
-        upper_text = f"Upper limits: {n_upper_limits:,}"
-        if n_failed:
-            upper_text += f" ({n_failed:,} from fits that never ran)"
+        rest, _reason = self._rest_wavelength() if param_name == "Velocity" else (None, None)
+        velocity_reason = self._velocity_map()[1] if param_name == "Velocity" and data is None else None
+        units = {} if param_name == "Residuals" else self._get_parameter_units()
+        text = gaussian_map_statistics_text(param_name, data, self.results, units, self.wave_unit, rest,
+                                            self._rest_line_label(), self.systemic_velocity, velocity_reason)
 
-        # A center at the end of the allowed range was set by that limit, not measured freely.
-        limit_lines = []
-        limits = self.results.get('center_limits')
-        if limits is not None:
-            detection = np.asarray(self.results['is_detection'], dtype=bool)
-            center = np.asarray(self.results['center'], dtype=float)
-            tolerance = 0.01 * (limits[1] - limits[0])
-            at_limit = detection & ((center <= limits[0] + tolerance) | (center >= limits[1] - tolerance))
-            limit_lines.append(f"    of which line center at the fit limit "
-                               f"({limits[0]:.4f} to {limits[1]:.4f} {self.wave_unit}): {int(at_limit.sum()):,}")
-
-        lines = [
-            f"{param_name.upper()} STATISTICS", "=" * 50, "",
-            "PIXEL TYPES:",
-            f"  Successfully fit: {n_success:,} / {n_total:,} ({100*n_success/n_total:.1f}%)",
-            f"  Detections:       {n_detections:,}",
-            *limit_lines,
-            f"  {upper_text}",
-            f"  No data:          {n_total - n_detections - n_upper_limits:,}",
-            "",
-        ]
-
-        # Same labels the colorbar uses; pull out the bracketed unit. Residuals
-        # has no entry (it is not a plotted parameter), so state its units directly.
-        if param_name == "Residuals":
-            units = "normalized: (data - fit) / noise, dimensionless"
-        else:
-            unit_label, _ = self._get_parameter_units()[param_name]
-            units = unit_label[unit_label.index('[') + 1: unit_label.rindex(']')]
-        lines.append(f"{param_name.upper()} VALUES:")
-        lines.append(f"  Units:   {units}")
-        if param_name == "Continuum":
-            lines.append("  Value:   the mean, over the fit window, of the baseline that the fit subtracted.")
-            lines.append("  Baseline: a straight line between the first and the last point of the fit window.")
-            lines.append("  Every pixel with data has a value, also a pixel with no line.")
-        if param_name == "Velocity":
-            rest, _reason = self._rest_wavelength()
-            if rest is not None:
-                lines.append(f"  Zero velocity: {rest:.6f} {self.wave_unit} ({self._rest_line_label()})")
-            lines.append(f"  Systemic velocity removed from this map: {self.systemic_velocity:+.2f} km/s")
-        if data is None:
-            lines.append("  (not available for this fit)" if param_name != "Velocity"
-                         else f"  ({self._velocity_map()[1]})")
-        else:
-            valid = data[np.isfinite(data)]
-            if len(valid) == 0:
-                lines.append("  No valid (non-NaN) pixels in this map.")
-            else:
-                lines += [
-                    f"  Count:   {len(valid):,} / {data.size:,} valid ({100*len(valid)/data.size:.1f}%)",
-                    f"  Min/Max: {np.min(valid):.4e} / {np.max(valid):.4e}",
-                    f"  Mean:    {np.mean(valid):.4e}",
-                    f"  Median:  {np.median(valid):.4e}",
-                    f"  Std:     {np.std(valid):.4e}",
-                ]
-                if param_name == "Area (AUC)":
-                    # Area is the only field upper limits also populate, so it
-                    # is the only map where the two sums can differ.
-                    det_mask = self.results.get('is_detection')
-                    if det_mask is not None and det_mask.shape == data.shape:
-                        det_sum = np.nansum(np.where(det_mask, data, np.nan))
-                        lines.append(f"  Sum (detections only):           {det_sum:.4e}")
-                    lines.append(f"  Sum (detections + upper limits): {np.nansum(data):.4e}")
-                elif param_name != "Residuals":
-                    # Summing normalized residuals isn't meaningful (they cancel near zero).
-                    lines.append(f"  Sum:     {np.sum(valid):.4e}")
-
-        dlg = QDialog(self)
-        dlg.setWindowTitle("Statistics")
-        dlg.resize(560, 480)
-        layout = QVBoxLayout()
-        body = QLabel("\n".join(lines))
-        body.setStyleSheet("font-family: monospace; white-space: pre;")
-        make_selectable(body)
-        layout.addWidget(body)
-        close_btn = QPushButton("Close")
-        close_btn.clicked.connect(dlg.accept)
-        layout.addWidget(close_btn)
-        dlg.setLayout(layout)
-        dlg.exec_()
+        show_text_dialog(self, "Statistics", text, (560, 480))
 
     def _on_canvas_click(self, event):
         """Open the single-pixel fit view for the clicked map pixel.
@@ -977,112 +889,15 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
             species_text = species_text.strip().upper()
 
         try:
-            # Add metadata about the Gaussian fit
             lam_min = min(self.gauss_left_x, self.gauss_right_x)
             lam_max = max(self.gauss_left_x, self.gauss_right_x)
-
-            # Use the EXACT unit label that's displayed on the colorbar
-            # This ensures consistency between visualization and FITS export
-            if self._current_unit_label:
-                # Extract unit from "Parameter [unit]" format
-                if '[' in self._current_unit_label and ']' in self._current_unit_label:
-                    bunit = self._current_unit_label[self._current_unit_label.index('[')+1:self._current_unit_label.index(']')]
-                else:
-                    bunit = self._current_unit_label
-                # The on-screen label can carry Unicode (superscripts, mu);
-                # a raw COMMENT line isn't run through build_2d_export_header.
-                bunit = _ascii_safe(bunit)
-                comment = f'{param_name}: {bunit}'
-            else:
-                # Fallback if no unit label stored
-                bunit = param_name
-                comment = f'Gaussian fit parameter: {param_name}'
-
-            source_header = self.cube_data.header
-            object_label = (source_header.get('OBJECT', 'Unknown') if source_header is not None else 'Unknown') \
-                + f' ({param_name})'
-            # The picked peak, not the window midpoint: picking one is required
-            # before any fit runs, and the window need not sit symmetric around it.
-            line_wave = self.gauss_peak_x if self.gauss_peak_x is not None else (lam_min + lam_max) / 2.0
-            extra = {
-                'BUNIT': bunit,
-                'OBJECT': object_label,
-                'PARAM': param_name,
-                'LAMMIN': (lam_min, "Minimum wavelength of fit"),
-                'LAMMAX': (lam_max, "Maximum wavelength of fit"),
-                'NSUCC': (int(np.sum(self.results['success'])), "Number of successful fits"),
-                'NTOTAL': (int(self.results['success'].size), "Total number of pixels"),
-            }
-            if param_name == "Continuum":
-                extra['CONTMETH'] = "Mean of the baseline over the fit window"
-            if param_name == "Velocity":
-                extra['VREFWAV'] = (self._rest_wavelength()[0], "Rest wavelength that sets zero velocity")
-                extra['VREFUNIT'] = (_ascii_safe(str(self.wave_unit)), "Unit of VREFWAV")
-                extra['VREFMED'] = (spectral_axis_medium(source_header), "Medium of VREFWAV: air or vacuum")
-                extra['VREFLINE'] = (_ascii_safe(self._rest_line_label())[:68], "Rest line")
-                extra['VSYS'] = (float(self.systemic_velocity), "Systemic velocity removed from map (km/s)")
-            is_area = param_name == "Area (AUC)"
-            if is_area and species_text:
-                try:
-                    hitran_lines, _meta = fetch_hitran_data(
-                        line_wave - 0.01, line_wave + 0.01,
-                        molecule=species_text, isotopologue=1)
-                except Exception:
-                    hitran_lines = []
-                best_match = match_nearest_hitran_line(hitran_lines, line_wave)
-                if best_match:
-                    extra['A_UL'] = (best_match.get('a_coeff', 0.0), "Einstein A coefficient (1/s)")
-                    extra['E_UPPER'] = (best_match.get('e_upper', 0.0), "Upper state energy (K)")
-                    extra['G_U'] = (best_match.get('Gp', 1.0), "Upper state statistical weight")
-                    extra['TRANSITN'] = best_match.get('transition', 'User Data')
-                    # H2's own fit-index/OPR logic needs these, not just
-                    # the physical constants above (see _line_keys).
-                    if best_match.get('j_lower') is not None:
-                        extra['JLOWER'] = int(best_match['j_lower'])
-                    if best_match.get('branch'):
-                        extra['BRANCH'] = best_match['branch']
-
-            # The global (stacked-spectrum) fit is a real point-fit result --
-            # same shape as Calculate Fluxes', so Import Map can show it.
-            global_fit = self.results.get('global_fit') if is_area else None
-            if global_fit:
-                if global_fit.get('area') is not None:
-                    extra['GFITAREA'] = (float(global_fit['area']), "Global fit area (flux)")
-                if global_fit.get('area_error') is not None:
-                    extra['GFITAERR'] = (float(global_fit['area_error']), "Global fit area error")
-                if global_fit.get('r_squared') is not None:
-                    extra['GFITR2'] = (float(global_fit['r_squared']), "Global fit R-squared")
-                # Scalar fit params too, not just the curve -- the Fit viewer's
-                # own-line-only option recomputes the Gaussian from these.
-                if global_fit.get('amplitude') is not None:
-                    extra['GFITAMP'] = (float(global_fit['amplitude']), "Global fit amplitude")
-                if global_fit.get('center') is not None:
-                    extra['GFITCTR'] = (float(global_fit['center']), "Global fit center (um)")
-                if global_fit.get('sigma') is not None:
-                    extra['GFITSIG'] = (float(global_fit['sigma']), "Global fit sigma (um)")
-
-            err_map = self.results.get('area_error') if is_area else None
-            out_header, extensions = build_line_map_header(
-                source_header, data.shape, wavelength=line_wave,
-                molecule=species_text if (is_area and species_text) else None,
-                flux_map=data if is_area else None, error_map=err_map,
-                src_filename=(getattr(self.cube_data, 'filename', None) or 'UNKNOWN') if is_area else None,
-                fit_method='Single-Gaussian fit' if is_area else None, extra=extra,
-            )
-            if global_fit and global_fit.get('x_data') is not None:
-                # None header is fine -- write_fits_product fills in a blank
-                # one; these are small 1D arrays, not WCS-bearing images.
-                extensions = list(extensions) + [
-                    ("SPECX", np.asarray(global_fit['x_data'], dtype=np.float32), None),
-                    ("SPECY", np.asarray(global_fit['y_data'], dtype=np.float32), None),
-                    ("SPECBASE", np.asarray(global_fit['baseline'], dtype=np.float32), None),
-                ]
-            set_instrument_keywords(out_header, self.cube_data.instrument)
-            out_header['COMMENT'] = comment
-            out_header['COMMENT'] = f'Gaussian fit parameter: {param_name}'
-
-            write_fits_product(out_path, data, out_header, extensions=extensions or None)
-
+            # The file is written by the same function as the API, so the two files are the same.
+            rest_wavelength = self.rest_line['wavelength'] if (param_name == "Velocity" and self.rest_line) else None
+            save_gaussian_map(
+                self.cube_data, self.results, _MAP_KEYS[param_name], out_path, lam_min, lam_max,
+                peak_wavelength=self.gauss_peak_x, rest_wavelength=rest_wavelength,
+                rest_label=self._rest_line_label() or None, systemic_velocity=self.systemic_velocity,
+                species=species_text or None)
             print(f"Parameter map FITS written to {out_path}")
             QMessageBox.information(
                 self,

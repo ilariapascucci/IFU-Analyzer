@@ -22,8 +22,8 @@ Basic data loading and spectrum extraction:
     >>> spectrum = cube.spectrum
 
 Gaussian line fitting:
-    >>> from cube_explorer.api import fit_line
-    >>> result = fit_line(
+    >>> from cube_explorer.api import fit_gaussian
+    >>> result = fit_gaussian(
     ...     wavelength=cube.wavelength,
     ...     spectrum=spectrum,
     ...     x1=2.292, x2=2.300
@@ -176,7 +176,7 @@ def load_spectrum(filename, x_column=None, y_column=None, error_column=None, wav
     A FITS table gives the unit of each column. For an x1d file the flux is FLUX in Jy, unless y_column is
     SURF_BRIGHT (MJy/sr). The error column and the flux unit then follow the flux column.
     The object has no cube. cube.spectrum, cube.wavelength, cube.header and cube.spectrum_error work as
-    they do for a cube, so fit_auto_continuum and fit_line take them in the same way.
+    they do for a cube, so fit_auto_continuum and fit_gaussian take them in the same way.
 
     Args:
         filename (str): Path to the text file or the FITS file
@@ -200,7 +200,7 @@ def load_spectrum(filename, x_column=None, y_column=None, error_column=None, wav
 
     Example:
         >>> spec = load_spectrum("my_spectrum.csv", wave_unit="um", flux_unit="Jy")
-        >>> result = fit_line(spec.wavelength, spec.spectrum, x1=6.90, x2=6.92)
+        >>> result = fit_gaussian(spec.wavelength, spec.spectrum, x1=6.90, x2=6.92)
     """
     from .spectrum_file import column_flux_unit, default_settings, read_spectrum_file, suggest_error_column
 
@@ -264,7 +264,7 @@ def load_spectrum(filename, x_column=None, y_column=None, error_column=None, wav
 
 def load_fit(filename, wavelength=None, spectrum=None):
     """
-    Load a Gaussian fit file that "Save Fit" (or the save_path of fit_line and fit_hitran_lines) wrote.
+    Load a Gaussian fit file that "Save Fit" (or the save_path of fit_gaussian and fit_multi_gaussian) wrote.
     It gives the fit back as it was, with no new fit. This is the same as the GUI's "Load Fit"
     (single line) and "Load Fits" (multi-Gaussian) buttons.
 
@@ -423,7 +423,7 @@ def save_continuum_masks(filename, mask_ranges, wave_unit=None, shift_factor=1.0
         mask_ranges (list): (low, high) wavelength pairs, in wave_unit
         wave_unit (str, optional): Wavelength unit of the pairs, for example 'um' or 'Angstrom'.
             None writes "Unknown", and a load then cannot convert units.
-        shift_factor (float, optional): Doppler shift factor of the wavelength axis. It is 1.0 if the
+        shift_factor (float, optional): Doppler shift factor of the wavelength axis (cube.shift_factor). It is 1.0 if the
             axis is not shifted. A Doppler shift of v km/s in the GUI gives a factor of 1 / (1 + v/c).
 
     Returns:
@@ -613,7 +613,7 @@ from .spectrum_file import (
 
 def save_spectrum(filename, cube, spectrum=None, wavelength=None, continuum=None, error=None, spaxels=None,
                   continuum_params=None, continuum_points=None, subtract_continuum=False, divisor=1.0,
-                  shift_factor=1.0, tab='full'):
+                  shift_factor=None, tab='full'):
     """Save a spectrum to a tab-separated text file. This is the same file as the GUI's Save Spectrum
     button writes. The columns are wavelength, original, continuum, subtracted and plotted, and error if
     you give one. The header gives the units, the instrument, the continuum and how the plotted column was
@@ -643,8 +643,8 @@ def save_spectrum(filename, cube, spectrum=None, wavelength=None, continuum=None
             GUI does when Subtract Continuum is on. It needs a continuum.
         divisor (float, optional): The number that the plotted column is divided by. 1.0 does not
             normalize. The GUI divides by the peak of the spectrum when Normalize is on.
-        shift_factor (float, optional): Doppler shift factor of the wavelength axis, for the header. It is
-            1.0 if the axis is not shifted. Use doppler_shift_factor to get it from a velocity.
+        shift_factor (float, optional): Doppler shift factor of the wavelength axis, for the header. None uses
+            the shift of the cube (cube.shift_factor, which apply_doppler_shift changes), 1.0 if there is none.
         tab (str, optional): The spectrum tab that the file says it comes from: 'full', 'left' or 'right'.
 
     Returns:
@@ -686,6 +686,8 @@ def save_spectrum(filename, cube, spectrum=None, wavelength=None, continuum=None
     if subtract_continuum and continuum is None:
         raise ValueError("subtract_continuum needs a continuum.")
 
+    if shift_factor is None:
+        shift_factor = getattr(cube, 'shift_factor', 1.0)
     trace = original - continuum if subtract_continuum else original
     plotted = trace / divisor
     plotted_text = _plotted_description(subtract_continuum, divisor, "given by the caller", False)
@@ -765,6 +767,9 @@ def save_continuum_cubes(cube_data, continuum_path, contsub_path, continuum_para
 
 from .gaussian_fitter import (
     DEFAULT_DETECTION_SIGMA,
+    GaussianFitResult,
+    velocity_shift_reason,
+    gaussian_map_velocity as _gaussian_map_velocity,
     MIN_NOISE_POINTS,
     fit_gaussian_to_line,
     fit_gaussians_per_pixel as _fit_gaussians_per_pixel_internal,
@@ -776,8 +781,16 @@ from .flux_map_extractor import (
     save_gaussian_parameters as _save_gaussian_parameters_internal,
 )
 from .line_catalog import fetch_hitran_data
+from .result_text import (
+    BASELINE_FITTED, BASELINE_STRAIGHT, gaussian_fit_report as _gaussian_fit_report,
+    multi_gaussian_fit_report as _multi_gaussian_fit_report, rotational_diagram_text as _rotational_diagram_text,
+    region_result_text as _region_result_text, pixel_result_text as _pixel_result_text,
+    gaussian_map_statistics_text as _gaussian_map_statistics_text, flux_map_statistics_text as _flux_map_statistics_text,
+    rot_diagram_map_statistics_text as _rot_diagram_map_statistics_text,
+    line_flux_map_statistics_text as _line_flux_map_statistics_text, pixel_fit_text as _pixel_fit_text,
+)
 
-def fit_line(wavelength, spectrum, x1, x2, line_name=None, peak_x=None,
+def fit_gaussian(wavelength, spectrum, x1, x2, line_name=None, peak_x=None,
              header=None, wave_unit=None, save_path=None, parameters_path=None,
              continuum=None, noise_min=None, noise_max=None):
     """Fit a Gaussian to an emission line in a spectrum. The fitter needs a
@@ -822,11 +835,12 @@ def fit_line(wavelength, spectrum, x1, x2, line_name=None, peak_x=None,
     Returns:
         GaussianFitResult: Object with ``amplitude``, ``center``, ``sigma``,
         ``fwhm``, ``area``, ``area_unit``, ``area_native``, ``equivalent_width``,
-        ``baseline_slope``, ``baseline_intercept``, ``r_squared``, ``success`` and ``message``.
+        ``baseline_slope``, ``baseline_intercept``, ``baseline_source`` (the words of the report: "fitted continuum"
+        or "straight line between the window edges"), ``r_squared``, ``success`` and ``message``.
         ``equivalent_width`` is the "Equivalent Width" of the GUI: ``area_native`` divided by the
         mean baseline of the fit, in the unit of ``wavelength``. It is 0.0 if the fit failed.
         ``fit_window``, ``peak_marker`` and ``noise_window`` keep the markers of the fit, and
-        ``create_gaussian_map(cube, fit)`` uses them.
+        ``fit_gaussian_map(cube, fit)`` uses them.
 
         ``area`` is in erg/s/cm^2 when the spectrum is in Jy (``header`` is not needed), or
         when it is in MJy/sr and ``header`` is supplied (MIRI, NIRSpec); otherwise it
@@ -841,7 +855,7 @@ def fit_line(wavelength, spectrum, x1, x2, line_name=None, peak_x=None,
             ``noise_max`` is given, or if the noise region has fewer than 4 finite points.
 
     Example:
-        >>> result = fit_line(
+        >>> result = fit_gaussian(
         ...     wavelength=cube.wavelength,
         ...     spectrum=cube.spectrum,
         ...     x1=6.90,
@@ -892,14 +906,14 @@ def fit_line(wavelength, spectrum, x1, x2, line_name=None, peak_x=None,
                                   noise_min=noise_min, noise_max=noise_max,
                                   header=header, wave_unit=wave_unit,
                                   continuum=None if continuum is None else _as_float_array(continuum))
+    result.baseline_source = BASELINE_FITTED if continuum is not None else BASELINE_STRAIGHT
 
     if save_path is not None or parameters_path is not None:
         if not result.success:
             warnings.warn(f"The fit failed ({result.message}), so no file was written")
         else:
             flux_unit = header.get('BUNIT') if header is not None else None
-            baseline_text = ("fitted continuum" if continuum is not None
-                             else "straight line between the window edges")
+            baseline_text = BASELINE_FITTED if continuum is not None else BASELINE_STRAIGHT
             header_lines = [f"Fit window: {x1:.6f} - {x2:.6f}", f"Baseline: {baseline_text}"]
             if continuum is not None:
                 # Only the array is given here, so the settings that made it are not known.
@@ -919,15 +933,16 @@ def fit_line(wavelength, spectrum, x1, x2, line_name=None, peak_x=None,
 
 
 class LineFits(list):
-    """The result of fit_hitran_lines: a list with one dict for each requested line.
+    """The result of fit_multi_gaussian: a list with one dict for each requested line.
     The attribute ``contaminants`` has the contaminating lines that were fit together with them,
     as {'line', 'result'} dicts. plot() draws them in grey, as the main window does.
     """
 
     contaminants = ()
+    contam_loaded = False
 
 
-def fit_hitran_lines(wavelength, spectrum, molecule, wavelength_min=None, wavelength_max=None,
+def fit_multi_gaussian(wavelength, spectrum, molecule, wavelength_min=None, wavelength_max=None,
                      isotopologue=1, refresh_cache=False, v_upper=None, v_lower=None,
                      header=None, wave_unit=None, continuum=None, contam_catalog=None,
                      save_path=None, parameters_path=None):
@@ -977,6 +992,7 @@ def fit_hitran_lines(wavelength, spectrum, molecule, wavelength_min=None, wavele
             - wavelength: Fitted line center wavelength
             - species: Molecule name
             - transition: Transition description
+            - line: The catalog row of the line (its catalog wavelength, A coefficient, upper energy)
             - amplitude: Peak height above the local continuum
             - sigma: Gaussian sigma width
             - fwhm: Full width at half maximum
@@ -994,7 +1010,7 @@ def fit_hitran_lines(wavelength, spectrum, molecule, wavelength_min=None, wavele
 
     Example:
         >>> # Fit CO v=1->0 lines only
-        >>> results = fit_hitran_lines(
+        >>> results = fit_multi_gaussian(
         ...     wavelength=cube.wavelength,
         ...     spectrum=spectrum,
         ...     molecule='CO',
@@ -1088,6 +1104,7 @@ def fit_hitran_lines(wavelength, spectrum, molecule, wavelength_min=None, wavele
             'wavelength': result.center if result.success else (line.get('lambda_micron') or line.get('wavelength')),
             'species': line.get('species', 'Unknown'),
             'transition': line.get('transition', 'N/A'),
+            'line': line,
             'amplitude': result.amplitude,
             'sigma': result.sigma,
             'fwhm': result.fwhm,
@@ -1102,22 +1119,396 @@ def fit_hitran_lines(wavelength, spectrum, molecule, wavelength_min=None, wavele
         for line, result in fit_pairs
     )
     fits.contaminants = [{'line': line, 'result': result} for line, result in contam_pairs]
+    fits.contam_loaded = contam_catalog is not None and len(contam_catalog) > 0
     return fits
 
 
-def create_gaussian_map(cube_data, fit=None, lam_min=None, lam_max=None, noise_min=None, noise_max=None,
+def fit_report(fit, cube=None, wave_unit=None, flux_unit=None):
+    """Give the text of the Gaussian Fit Results window: the same report that the window shows after Fit Gaussian,
+    Multi-Gauss or Load Fit. For one line it lists the markers that were given, the fitted parameters, the area and
+    equivalent width, the baseline and the fit quality. For a multi-Gaussian fit it lists every line and
+    contaminating line with its numbers, and the totals.
+
+    Args:
+        fit (GaussianFitResult, list or dict): The result of fit_gaussian, the result of fit_multi_gaussian, or the
+            result of load_fit (of a single or a multi-Gaussian fit file)
+        cube (CubeData, optional): The cube or spectrum that the fit was made on. It gives the units of the report
+        wave_unit (str, optional): Wavelength unit, for example 'um'. Use it instead of cube, or to replace the unit
+            of a loaded fit
+        flux_unit (str, optional): Flux unit of the spectrum, for example 'Jy'. Same use as wave_unit
+
+    Returns:
+        str: The report, with line breaks
+
+    Raises:
+        ValueError: if the fit failed, the units are not known (give cube, or wave_unit and flux_unit), or the fit
+            does not say what its baseline was or what its catalog lines are
+
+    Example:
+        >>> fit = fit_gaussian(cube.wavelength, cube.spectrum, 6.89, 6.93, noise_min=6.95, noise_max=7.05)
+        >>> print(fit_report(fit, cube))
+    """
+    if isinstance(fit, dict) and 'fit_type' in fit:
+        entries = fit['lines']
+        loaded = fit
+    else:
+        entries, loaded = None, None
+    if wave_unit is None:
+        wave_unit = getattr(cube, 'wave_unit', None) or (loaded or {}).get('wave_unit')
+    if flux_unit is None:
+        flux_unit = getattr(cube, 'spectrum_flux_unit', None) or (loaded or {}).get('flux_unit')
+    if not wave_unit or not flux_unit:
+        raise ValueError("The units of the report are not known. Give cube=, or wave_unit= and flux_unit=.")
+
+    if loaded is not None and loaded['fit_type'] == 'single' or isinstance(fit, GaussianFitResult):
+        if loaded is not None:
+            result = entries[0]['result']
+            markers = {name: value for name, value in (loaded.get('markers') or {}).items() if value is not None}
+            baseline_source = loaded.get('baseline_source') or "loaded from the fit file"
+        else:
+            result, markers, baseline_source = fit, _markers_of_fit(fit), fit.baseline_source
+            if baseline_source is None:
+                raise ValueError("This fit does not say what its baseline was. Make it with fit_gaussian or load_fit.")
+        if not result.success:
+            raise ValueError(f"The fit failed ({result.message}), so there is nothing to report.")
+        return _gaussian_fit_report(result, wave_unit, flux_unit, markers, baseline_source)
+
+    if loaded is not None:
+        fit_results = [entry for entry in entries if entry['kind'] == 'line']
+        contam_results = [entry for entry in entries if entry['kind'] == 'contaminant']
+        failed_results = [entry for entry in entries if entry['kind'] == 'skipped']
+        contam_loaded = bool(contam_results)
+    else:
+        if not isinstance(fit, list) or any(not isinstance(row, dict) or 'result' not in row for row in fit):
+            raise ValueError("fit must be the result of fit_gaussian, fit_multi_gaussian or load_fit.")
+        if any('line' not in row for row in fit):
+            raise ValueError("This list has no catalog rows ('line'). Make it with fit_multi_gaussian.")
+        fit_results = [{'line': row['line'], 'result': row['result']} for row in fit if row['success']]
+        failed_results = [{'line': row['line'], 'result': row['result']} for row in fit if not row['success']]
+        contam_results = list(getattr(fit, 'contaminants', ()))
+        contam_loaded = getattr(fit, 'contam_loaded', False)
+    return _multi_gaussian_fit_report(fit_results, contam_results, wave_unit, flux_unit, None, failed_results,
+                                      contam_loaded)
+
+
+def diagram_report(result, dist_pc, r_au=None, pixel=None):
+    """Give the text of a rotational diagram fit, the same text that the windows of the rotational diagram show. For
+    the result of rotational_diagram or run_fit, it is the Rotational Diagram Results window of Run Fit. For the
+    result of fit_summed_spectrum, it is the block of the summed spectrum that the map statistics start with. For
+    the result of fit_map_pixel, it is the text of the window of one pixel.
+
+    Args:
+        result (dict): The result of rotational_diagram, run_fit, fit_summed_spectrum or fit_map_pixel
+        dist_pc (float): Distance in parsecs, the value that you gave to the fit
+        r_au (float, optional): Emitting radius in au, the value that you gave to the fit. None says "not set"
+        pixel (tuple, optional): (x, y) pixel of a result of fit_map_pixel
+
+    Returns:
+        str: The text, with line breaks
+
+    Raises:
+        ValueError: if the result is not one of these results, or a pixel fit has no pixel=(x, y)
+
+    Example:
+        >>> fit = run_fit(lines, dist_pc=140.0, r_au=17.5)
+        >>> print(diagram_report(fit, dist_pc=140.0, r_au=17.5))
+    """
+    if not isinstance(result, dict):
+        raise ValueError("result must be the result of rotational_diagram, run_fit, fit_summed_spectrum or fit_map_pixel.")
+    if 'n_pixels' in result and 'status' in result:
+        return _region_result_text(result, r_au, dist_pc)
+    if 'n_lines' in result and 'status' in result and 'results' in result:
+        if pixel is None:
+            raise ValueError("The fit of a pixel needs pixel=(x, y).")
+        return _pixel_result_text(pixel[0], pixel[1], result, r_au, dist_pc)
+    if '1T' in result or '2T' in result:
+        return _rotational_diagram_text(result, r_au, dist_pc)
+    raise ValueError("result must be the result of rotational_diagram, run_fit, fit_summed_spectrum or fit_map_pixel.")
+
+
+def _map_window(maps, window):
+    """Give the fit window of a Gaussian map: the one that the caller gave, or the one that the map keeps.
+
+    Args:
+        maps (dict): Result of fit_gaussian_map.
+        window (tuple): (low, high) given by the caller, or None.
+
+    Returns:
+        tuple: The (low, high) fit window.
+
+    Raises:
+        ValueError: if the caller gave none and the map does not keep one.
+    """
+    window = window if window is not None else maps.get('fit_window')
+    if window is None:
+        raise ValueError("This map does not keep its fit window. Give window=(low, high).")
+    return window
+
+
+def _gaussian_map_units(cube, window):
+    """Give the unit label and the default colormap of every parameter of a Gaussian map, for the cube it was fitted on.
+
+    Args:
+        cube (CubeData): The cube that the map was fitted on.
+        window (tuple): (low, high) fit window, for the unit of the area.
+
+    Returns:
+        dict: parameter name -> (unit label, colormap), see gaussian_map_parameter_units.
+    """
+    from .visualization import gaussian_map_parameter_units
+    return gaussian_map_parameter_units(
+        getattr(cube, 'flux_unit', None) or 'unknown unit', cube.wave_unit, getattr(cube, 'header', None),
+        (min(window) + max(window)) / 2.0)
+
+
+def _line_map_choice(result, line):
+    """Pick the flux map of one line of a Calculate Maps or Convolve Maps result.
+
+    Args:
+        result (dict): Result of calculate_maps, convolve_maps or run_map.
+        line (float or int): Wavelength of the line in um (the nearest line is used), or its index.
+
+    Returns:
+        tuple: (index, maps, lines). maps are the flux maps and lines the kept lines, both in the same order.
+
+    Raises:
+        ValueError: if the result has no line maps, or no line is within 0.01 um of the wavelength.
+    """
+    # A Convolve Maps result also keeps the original maps. It has a common grid (dst_wcs): then the maps are the convolved ones.
+    maps = (result.get('line_flux_maps') if result.get('dst_wcs') is not None
+            else result.get('original_flux_maps') or result.get('line_flux_maps'))
+    lines = result.get('kept_lines')
+    if not maps or not lines:
+        raise ValueError("This result has no line maps.")
+    if isinstance(line, (int, np.integer)) and not isinstance(line, bool):
+        index = int(line)
+    else:
+        wavelengths = np.array([row['wavelength'] for row in lines], dtype=float)
+        index = int(np.argmin(np.abs(wavelengths - float(line))))
+        if abs(wavelengths[index] - float(line)) > 0.01:
+            raise ValueError(f"No line within 0.01 um of {float(line):.4f} um. The lines are: "
+                             + ", ".join(f"{w:.4f}" for w in wavelengths))
+    return index, maps, lines
+
+
+def _flux_map_species(result, species):
+    """Give the species of the target lines of a flux map, for the title and the statistics.
+
+    Args:
+        result (dict): Result of create_flux_map.
+        species (str): The species that the caller gave, or None to use the one that the map keeps.
+
+    Returns:
+        str: The species, for example 'CO'.
+
+    Raises:
+        ValueError: if the caller gave none and the map does not keep one.
+    """
+    name = species or result.get('species')
+    if not name:
+        raise ValueError("The flux map does not say its species. Give species=, for example 'CO'.")
+    return name
+
+
+def _gaussian_map_data(maps, name, cube, rest_line, rest_wavelength, rest_species, systemic_velocity):
+    """Give the 2D array of one parameter of a Gaussian map, as the Statistics window of the map reads it.
+
+    Args:
+        maps (dict): Result of fit_gaussian_map.
+        name (str): The name in the Parameter box of the window, a value of _GAUSSIAN_MAP_NAMES.
+        cube (CubeData): The cube that the map was fitted on.
+        rest_line (dict): For the velocity map: a row of find_rest_lines, or None.
+        rest_wavelength (float): For the velocity map: rest wavelength in um (vacuum), or None.
+        rest_species (str): For the velocity map: species of the rest line, or None.
+        systemic_velocity (float): For the velocity map: systemic velocity in km/s.
+
+    Returns:
+        result (tuple): (data, rest, rest_label, reason). data is the array, or None. For the velocity map, rest is
+        the rest wavelength in the unit of the cube and rest_label names the line. reason is the sentence that says
+        why the velocity map is not available, or None.
+    """
+    from .gaussian_fitter import fit_status_map, STATUS_NO_DATA
+
+    if name == 'Velocity':
+        shift_reason = velocity_shift_reason(maps)
+        if shift_reason is not None:
+            return None, None, "", shift_reason
+        if rest_line is None and rest_wavelength is None:
+            return None, None, "", "No rest line was chosen."
+        wavelength = float(rest_line['wavelength']) if rest_line is not None else float(rest_wavelength)
+        if rest_line is not None:
+            label = (f"{rest_line.get('species', '')} {rest_line.get('transition') or 'N/A'}, "
+                     f"{wavelength:.6f} um vacuum, {rest_line.get('source', '')}")
+        else:
+            label = f"{rest_species}, {wavelength:.6f} um vacuum" if rest_species else f"{wavelength:.6f} um vacuum"
+        try:
+            velocity, rest, _medium = _gaussian_map_velocity(maps, wavelength, cube.wave_unit,
+                                                             getattr(cube, 'header', None), systemic_velocity)
+        except ValueError as error:
+            return None, None, label, str(error)
+        return velocity, rest, label, None
+    if name == 'Area (AUC)':
+        return maps['area'], None, "", None
+    if name == 'Area Error':
+        return maps['area_error'], None, "", None
+    if name == 'Amplitude':
+        return maps['amplitude'], None, "", None
+    if name == 'Continuum':
+        return maps['continuum'], None, "", None
+    if name == 'Center':
+        return maps['center'], None, "", None
+    if name == 'Sigma':
+        return maps['sigma'], None, "", None
+    if name == 'FWHM':
+        return maps['fwhm'], None, "", None
+    if name == 'chi2 (fit quality)':
+        return maps['r_squared'], None, "", None
+    if name == 'Fit Status':
+        return np.nan_to_num(fit_status_map(maps), nan=float(STATUS_NO_DATA)), None, "", None
+    if name == 'Success Mask':
+        return maps['success'].astype(float), None, "", None
+    residuals = maps.get('residuals_cube')
+    return (residuals[residuals.shape[0] // 2] if residuals is not None else None), None, "", None
+
+
+def map_statistics(result, what=None, cube=None, window=None, species=None, rest_line=None, rest_wavelength=None,
+                   rest_species=None, systemic_velocity=0.0):
+    """Give the text of the Show Statistics window of a map: the numbers of the whole map, in the same layout as the
+    window. What it describes depends on the first argument:
+
+    * the result of fit_gaussian_map, with ``what`` = a parameter, as in plot (needs ``cube=``): how many pixels were
+      fit, how many are detections and upper limits, and the numbers of the parameter. For 'velocity' give the rest
+      line with ``rest_line`` (a row of find_rest_lines) or ``rest_wavelength``
+    * the result of create_flux_map: the flux, the lines detected and the contaminating lines
+    * the result of run_map or create_rotational_diagram_map: the fit of the summed spectrum, the spread of the
+      temperature and the column density, and the number of pixels of each status
+    * the result of calculate_maps, convolve_maps or run_map, with ``what`` = the wavelength of a line (the nearest
+      line is used) or its index: the numbers of the flux map of that line
+
+    Args:
+        result (dict): The map result, see above
+        what (str, float or int, optional): The parameter of a Gaussian map, or the line of a line map
+        cube (CubeData, optional): For a Gaussian map: the cube that it was fitted on, for the units
+        window (tuple, optional): For a Gaussian map: (low, high) fit window. None uses the one that the map keeps
+        species (str, optional): For a flux map: species of the target lines. Needed if the result does not keep it
+        rest_line (dict, optional): For the velocity map: the row of find_rest_lines that sets zero velocity
+        rest_wavelength (float, optional): For the velocity map: rest wavelength in um (vacuum), in place of rest_line
+        rest_species (str, optional): For the velocity map with rest_wavelength: species of the line, for the text
+        systemic_velocity (float): For the velocity map: systemic velocity in km/s that the map removes
+
+    Returns:
+        str: The text, with line breaks
+
+    Raises:
+        ValueError: if the result is not one of these results, a parameter or a line is not known, or an argument
+            that the map needs is missing (the cube of a Gaussian map, or the species of a flux map that does not
+            keep it)
+
+    Example:
+        >>> maps = fit_gaussian_map(cube, fit)
+        >>> print(map_statistics(maps, 'area', cube=cube))
+    """
+    if not isinstance(result, dict):
+        raise ValueError("result must be the result of fit_gaussian_map, create_flux_map, run_map or calculate_maps.")
+    if 'is_detection' in result and 'amplitude' in result:
+        if what not in _GAUSSIAN_MAP_NAMES:
+            raise ValueError(f"Unknown parameter '{what}'. Use one of: {', '.join(_GAUSSIAN_MAP_NAMES)}.")
+        if cube is None:
+            raise ValueError("The statistics of a Gaussian map need cube=, the cube that it was fitted on, for the units.")
+        window = _map_window(result, window)
+        name = _GAUSSIAN_MAP_NAMES[what]
+        units = _gaussian_map_units(cube, window)
+        data, rest, rest_label, reason = _gaussian_map_data(result, name, cube, rest_line, rest_wavelength,
+                                                            rest_species, systemic_velocity)
+        return _gaussian_map_statistics_text(name, data, result, {} if name == 'Residuals' else units, cube.wave_unit,
+                                             rest, rest_label, systemic_velocity, reason)
+    if 'flux_map' in result and 'detection_map' in result:
+        from .unit_converter import flux_map_units
+        label = flux_map_units(result.get('flux_unit'), result.get('header'))['flux_unit_label']
+        return _flux_map_statistics_text(_flux_map_species(result, species), label, result['flux_map'],
+                                         result['detection_map'], result.get('contam_flux_map'),
+                                         result.get('contam_detection_map'))
+    if 'T' in result and 'status' in result:
+        return _rot_diagram_map_statistics_text(result, result.get('r_au'), result['dist_pc'], result.get('min_lines', 3))
+    if 'kept_lines' in result and what is not None:
+        index, maps, lines = _line_map_choice(result, what)
+        line = lines[index]
+        return _line_flux_map_statistics_text(result.get('molecule') or line['species'], line['wavelength'], maps[index])
+    raise ValueError("result must be the result of fit_gaussian_map, create_flux_map, run_map or calculate_maps.")
+
+
+def pixel_report(maps, cube, pixel, window=None, noise_window=None):
+    """Give the text of the window of one pixel of a Gaussian map, the window that opens when you click a pixel of the
+    map: the status of the pixel, the fit parameters, the area, the fit quality, the noise and the fit window.
+    Nothing is fitted again. The numbers are the ones that the map stored.
+
+    Args:
+        maps (dict): Result of fit_gaussian_map
+        cube (CubeData): The cube that the map was fitted on
+        pixel (tuple): (x, y) pixel
+        window (tuple, optional): (low, high) fit window. None uses the one that the map keeps
+        noise_window (tuple, optional): (low, high) noise region of the fit, for the noise level. None uses the one
+            that the map keeps
+
+    Returns:
+        str: The status line, an empty line, and the panel of the numbers
+
+    Raises:
+        ValueError: if the pixel is outside the map, or the map does not keep its fit window or its noise region and
+            you did not give them
+
+    Example:
+        >>> maps = fit_gaussian_map(cube, fit)
+        >>> print(pixel_report(maps, cube, (16, 12)))
+    """
+    from matplotlib.figure import Figure
+    from .gaussian_fitter import compute_line_free_noise_std, MIN_NOISE_POINTS
+    from .unit_converter import gaussian_map_unit_labels
+    from .visualization import draw_pixel_fit
+
+    window = _map_window(maps, window)
+    x, y = pixel
+    ny, nx = maps['success'].shape
+    if not (0 <= x < nx and 0 <= y < ny):
+        raise ValueError(f"Pixel ({x}, {y}) is outside the map, which has {nx} x {ny} pixels.")
+    lam_min, lam_max = min(window), max(window)
+    wavelength = _as_float_array(cube.wavelength)
+    flux_unit = getattr(cube, 'flux_unit', '') or ''
+    drawn = draw_pixel_fit(Figure(), cube.cube, cube.wavelength, lam_min, lam_max, maps, y, x, flux_unit, cube.wave_unit)
+
+    # The noise of the line-free region, found with the estimator that the fit used.
+    noise = noise_window if noise_window is not None else maps.get('noise_window')
+    if noise is None:
+        raise ValueError("This map does not keep its noise region. Give noise_window=(low, high), the noise region "
+                         "of the fit.")
+    in_noise = (wavelength >= min(noise)) & (wavelength <= max(noise))
+    if np.count_nonzero(in_noise) < MIN_NOISE_POINTS:
+        raise ValueError(f"Only {int(np.count_nonzero(in_noise))} wavelength sample(s) in the noise region. "
+                         f"The noise level needs at least {MIN_NOISE_POINTS}.")
+    noise_std = compute_line_free_noise_std(wavelength[in_noise], cube.cube[in_noise, y, x])
+    labels = gaussian_map_unit_labels(flux_unit, cube.wave_unit, header=getattr(cube, 'header', None),
+                                      wavelength=(lam_min + lam_max) / 2.0)
+    status_line, panel = _pixel_fit_text(
+        drawn['status'], y, x, drawn['amplitude'], drawn['center'], drawn['sigma'], drawn['area'], drawn['chi2_red'],
+        drawn['y_data'], drawn['y_corrected'], drawn['residuals'], drawn['has_curve'], maps, labels['wave'],
+        flux_unit or 'flux units', labels['area'], maps.get('fac_above_stdres', DEFAULT_DETECTION_SIGMA), noise_std,
+        lam_min, lam_max)
+    return f"{status_line}\n\n{panel}"
+
+
+def fit_gaussian_map(cube_data, fit=None, lam_min=None, lam_max=None, noise_min=None, noise_max=None,
                         n_jobs=None, **kwargs):
     """
     Fit a Gaussian to every spatial pixel's spectrum in a wavelength window.
 
     This is the Gaussian map of the GUI. The GUI takes the window and the noise region from the
     markers of the 1D fit (Fit Left, Fit Right, Noise Left and Noise Right). Here, pass the result
-    of fit_line as ``fit``, and the map uses the markers of that fit. Or give the four numbers.
+    of fit_gaussian as ``fit``, and the map uses the markers of that fit. Or give the four numbers.
     Iterative sigma-clipping outlier rejection is always enabled.
 
     Args:
         cube_data (CubeData): Loaded cube from load_cube()
-        fit (GaussianFitResult, optional): Result of fit_line (or of load_fit) with a noise region.
+        fit (GaussianFitResult, optional): Result of fit_gaussian (or of load_fit) with a noise region.
             The map uses its fit window and its noise region. Give either ``fit`` or the four numbers below
         lam_min (float, optional): Left edge of the fit window, in the wavelength unit of the cube
         lam_max (float, optional): Right edge of the fit window
@@ -1131,27 +1522,30 @@ def create_gaussian_map(cube_data, fit=None, lam_min=None, lam_max=None, noise_m
     Returns:
         dict: 2D parameter maps - 'amplitude', 'continuum', 'center', 'sigma', 'fwhm', 'area',
             'r_squared', 'success', 'is_detection', 'is_upper_limit'. 'continuum' is the mean, over the fit
-            window, of the baseline that the fit subtracted, in the flux unit of the cube
+            window, of the baseline that the fit subtracted, in the flux unit of the cube. The result also keeps
+            'fit_window' and 'noise_window' (the (low, high) ranges that it was fitted with) and 'wave_shift_factor'
+            (cube.shift_factor when it was fitted). A map from a shifted cube has no velocity map
 
     Raises:
-        TypeError: if ``fit`` is not the result of fit_line
+        TypeError: if ``fit`` is not the result of fit_gaussian
         ValueError: if ``fit`` is given together with one of the four numbers, the window or the noise region
-            is missing, or the noise region has fewer than 4 wavelength samples
+            is missing, the noise region has fewer than 4 wavelength samples, or the wavelengths of ``fit`` are not
+            the wavelengths of the cube (the cube was shifted after the fit, or the fit is from another spectrum)
 
     Example:
         >>> cube = load_cube("data.fits")
-        >>> fit = fit_line(cube.wavelength, cube.spectrum, 4.65, 4.70, noise_min=4.72, noise_max=4.78)
-        >>> maps = create_gaussian_map(cube, fit)
+        >>> fit = fit_gaussian(cube.wavelength, cube.spectrum, 4.65, 4.70, noise_min=4.72, noise_max=4.78)
+        >>> maps = fit_gaussian_map(cube, fit)
         >>> print(f"Detections: {maps['is_detection'].sum()}")
     """
     if fit is not None:
         if not hasattr(fit, 'fit_window'):
-            raise TypeError("fit must be the result of fit_line. To give the window as numbers, "
+            raise TypeError("fit must be the result of fit_gaussian. To give the window as numbers, "
                             "use lam_min=, lam_max=, noise_min= and noise_max=.")
         if any(value is not None for value in (lam_min, lam_max, noise_min, noise_max)):
             raise ValueError("Give a fit or the numbers lam_min, lam_max, noise_min and noise_max, not both.")
         if fit.fit_window is None:
-            raise ValueError("This fit has no fit window. Make it with fit_line, or load a single-line fit file.")
+            raise ValueError("This fit has no fit window. Make it with fit_gaussian, or load a single-line fit file.")
         lam_min, lam_max = fit.fit_window
         if fit.noise_window is not None:
             noise_min, noise_max = fit.noise_window
@@ -1166,12 +1560,16 @@ def create_gaussian_map(cube_data, fit=None, lam_min=None, lam_max=None, noise_m
     wl = cube_data.wavelength
     if hasattr(wl, 'value'):
         wl = wl.value
+    if fit is not None and len(fit.x_data) > 0 and not np.all(np.isin(np.asarray(fit.x_data, dtype=float), wl)):
+        raise ValueError("The wavelengths of this fit are not the wavelengths of the cube. The cube was shifted "
+                         "(apply_doppler_shift) after the fit, or the fit is from another spectrum. In the window, a "
+                         "shift clears the fits, too. Make the fit again on this cube.")
     low, high = min(noise_min, noise_max), max(noise_min, noise_max)
     n_noise = int(np.count_nonzero((wl >= low) & (wl <= high)))
     if n_noise < MIN_NOISE_POINTS:
         raise ValueError(f"Only {n_noise} wavelength sample(s) in the noise region. The map fit needs at least "
                          f"{MIN_NOISE_POINTS}. Move the two edges of the noise region further apart.")
-    return _fit_gaussians_per_pixel_internal(
+    maps = _fit_gaussians_per_pixel_internal(
         cube=cube_data.cube,
         wavelength=wl,
         lam_min=lam_min,
@@ -1184,17 +1582,16 @@ def create_gaussian_map(cube_data, fit=None, lam_min=None, lam_max=None, noise_m
         flux_unit=cube_data.header.get('BUNIT') if cube_data.header else None,
         **kwargs
     )
+    # The noise region stays with the map, for the noise level in the window of a pixel.
+    maps['noise_window'] = (low, high)
+    # The velocity map needs unshifted line centers, so the map keeps the shift that it was fitted with.
+    maps['wave_shift_factor'] = getattr(cube_data, 'shift_factor', 1.0)
+    return maps
 
 
 from .line_catalog import (
     collect_rest_line_candidates as _collect_rest_line_candidates,
     load_line_list as _load_line_list,
-)
-from .unit_converter import (
-    spectral_axis_medium as _spectral_axis_medium,
-    vacuum_um_to_cube_wavelength as _vacuum_um_to_cube_wavelength,
-    wavelength_to_doppler_velocity as _wavelength_to_doppler_velocity,
-    remove_systemic_velocity as _remove_systemic_velocity,
 )
 
 
@@ -1236,7 +1633,7 @@ def create_velocity_map(cube_data, maps, rest_wavelength, systemic_velocity=0.0)
 
     Args:
         cube_data (CubeData): Loaded cube from load_cube()
-        maps (dict): Result of create_gaussian_map()
+        maps (dict): Result of fit_gaussian_map()
         rest_wavelength (float): Rest wavelength of the line, in um (vacuum)
         systemic_velocity (float, optional): Systemic velocity in km/s. The map is relative to it.
             This is the "Systemic velocity" box of the Velocity map in the GUI. Only this map changes.
@@ -1249,13 +1646,9 @@ def create_velocity_map(cube_data, maps, rest_wavelength, systemic_velocity=0.0)
             the spectral axis is not a wavelength, or systemic_velocity is not a finite number
             greater than -c
     """
-    medium = _spectral_axis_medium(cube_data.header)
-    if medium is None:
-        raise ValueError("The cube header does not say if its wavelengths are in air or in vacuum "
-                         "(CTYPE3 must be WAVE or AWAV), so a rest wavelength cannot be compared.")
-    rest = float(_vacuum_um_to_cube_wavelength(rest_wavelength, cube_data.wave_unit, medium))
-    velocity = _wavelength_to_doppler_velocity(maps['center'], rest, cube_data.wave_unit)
-    return _remove_systemic_velocity(velocity, systemic_velocity)
+    velocity, _rest, _medium = _gaussian_map_velocity(maps, rest_wavelength, cube_data.wave_unit, cube_data.header,
+                                                      systemic_velocity)
+    return velocity
 
 
 def export_residual_cube(cube_data, maps, out_path="residual_cube.fits"):
@@ -1266,7 +1659,7 @@ def export_residual_cube(cube_data, maps, out_path="residual_cube.fits"):
 
     Args:
         cube_data (CubeData): Loaded cube that the map was fitted on. It gives the header.
-        maps (dict): Result of create_gaussian_map(). It must have 'residuals_cube'.
+        maps (dict): Result of fit_gaussian_map(). It must have 'residuals_cube'.
         out_path (str): Output FITS filename (default "residual_cube.fits")
 
     Returns:
@@ -1278,13 +1671,13 @@ def export_residual_cube(cube_data, maps, out_path="residual_cube.fits"):
 
     Example:
         >>> cube = load_cube("data.fits")
-        >>> fit = fit_line(cube.wavelength, cube.spectrum, 4.65, 4.70, noise_min=4.72, noise_max=4.78)
-        >>> maps = create_gaussian_map(cube, fit)
+        >>> fit = fit_gaussian(cube.wavelength, cube.spectrum, 4.65, 4.70, noise_min=4.72, noise_max=4.78)
+        >>> maps = fit_gaussian_map(cube, fit)
         >>> export_residual_cube(cube, maps, out_path="residual.fits")
     """
     residuals = maps.get('residuals_cube') if maps is not None else None
     if residuals is None:
-        raise ValueError("maps has no 'residuals_cube'. Pass the result of create_gaussian_map().")
+        raise ValueError("maps has no 'residuals_cube'. Pass the result of fit_gaussian_map().")
     _write_residual_cube_fits(residuals, out_path=out_path, header=cube_data.header,
                               instrument_hint=cube_data.instrument)
 
@@ -2156,7 +2549,7 @@ def save_gaussian_map(cube_data, maps, parameter, out_path, lam_min, lam_max, pe
 
     Args:
         cube_data (CubeData): Loaded cube that the map was fitted on
-        maps (dict): Result of create_gaussian_map()
+        maps (dict): Result of fit_gaussian_map()
         parameter (str): One of 'area', 'area_error', 'amplitude', 'continuum', 'center', 'velocity',
             'sigma', 'fwhm', 'chi2', 'fit_status', 'success_mask'
         out_path (str): Path of the FITS file to write
@@ -2176,8 +2569,8 @@ def save_gaussian_map(cube_data, maps, parameter, out_path, lam_min, lam_max, pe
         ValueError: if the parameter is not known, or the Velocity map has no rest_wavelength
 
     Example:
-        >>> fit = fit_line(cube.wavelength, cube.spectrum, 17.02, 17.05, noise_min=17.06, noise_max=17.12)
-        >>> maps = create_gaussian_map(cube, fit, lambda_0=17.0348)
+        >>> fit = fit_gaussian(cube.wavelength, cube.spectrum, 17.02, 17.05, noise_min=17.06, noise_max=17.12)
+        >>> maps = fit_gaussian_map(cube, fit, lambda_0=17.0348)
         >>> save_gaussian_map(cube, maps, 'area', 's1_area.fits', 17.02, 17.05,
         ...                   peak_wavelength=17.0348, species='H2')
     """
@@ -2194,7 +2587,7 @@ def save_gaussian_maps(cube_data, maps, out_dir, lam_min, lam_max, parameters=No
 
     Args:
         cube_data (CubeData): Loaded cube that the map was fitted on
-        maps (dict): Result of create_gaussian_map()
+        maps (dict): Result of fit_gaussian_map()
         out_dir (str): Folder for the files. It is made if it does not exist.
         lam_min (float): Start of the fit window, in the wavelength unit of the cube
         lam_max (float): End of the fit window, in the wavelength unit of the cube
@@ -2739,7 +3132,7 @@ def _markers_of_fit(fit):
     """Give the markers that a single-line fit keeps, as {marker name: wavelength}.
 
     Args:
-        fit (GaussianFitResult): Result of fit_line or load_fit.
+        fit (GaussianFitResult): Result of fit_gaussian or load_fit.
 
     Returns:
         dict: The markers that the fit has. Empty if it has none.
@@ -2876,7 +3269,7 @@ def slice_stats(cube_data, index, region=None):
             'n_pixels': int(values.size), 'unit': unit, 'text': text}
 
 
-def _plot_slice(cube, index, side, cmap, ax, figsize, grid, region=None):
+def _plot_slice(cube, index, side, cmap, ax, figsize, grid, region=None, scale=None):
     """Plot one slice of a cube with the drawing code of the slice panels of the main window.
 
     Args:
@@ -2888,6 +3281,7 @@ def _plot_slice(cube, index, side, cmap, ax, figsize, grid, region=None):
         figsize (tuple): Size of the new figure, in inches, or None.
         grid (bool): True to show the RA/Dec grid. It needs complete sky coordinates in the header.
         region (tuple): A region to draw, see plot, or None.
+        scale (ScaleSettings): Scale and color range, or None for Linear with an Auto range.
 
     Returns:
         matplotlib.axes.Axes: The axes with the slice.
@@ -2911,7 +3305,7 @@ def _plot_slice(cube, index, side, cmap, ax, figsize, grid, region=None):
     plotter.set_wcs(make_2d_wcs(cube.header))
     flux_unit = getattr(cube, 'flux_unit', '')
     plotter.plot_slice(cube.get_slice(index), slice_title(side.capitalize(), index, wave, cube.wave_unit),
-                       cmap=cmap, flux_unit=clean_flux_unit(flux_unit) if flux_unit else "")
+                       cmap=cmap, settings=scale, flux_unit=clean_flux_unit(flux_unit) if flux_unit else "")
     if grid and plotter.wcs is not None:
         plotter.set_grid(True)
     if region is not None:
@@ -2932,11 +3326,11 @@ _GAUSSIAN_MAP_NAMES = {
 
 
 def _plot_gaussian_map(maps, parameter, cube, window, cmap, rest_wavelength, rest_species, systemic_velocity,
-                       ax, figsize):
+                       ax, figsize, scale=None):
     """Plot one parameter of a Gaussian map with the drawing code of the Gaussian map window.
 
     Args:
-        maps (dict): Result of create_gaussian_map.
+        maps (dict): Result of fit_gaussian_map.
         parameter (str): A key of _GAUSSIAN_MAP_NAMES.
         cube (CubeData): The cube that the map was fitted on, for the units.
         window (tuple): (low, high) fit window, or None to use the one that the map keeps.
@@ -2946,34 +3340,34 @@ def _plot_gaussian_map(maps, parameter, cube, window, cmap, rest_wavelength, res
         systemic_velocity (float): Systemic velocity in km/s, for the velocity map.
         ax (matplotlib.axes.Axes): Must be None.
         figsize (tuple): Size of the new figure, in inches, or None.
+        scale (ScaleSettings): Scale and color range, or None for Linear with an Auto range.
 
     Returns:
         matplotlib.axes.Axes: The axes with the map.
 
     Raises:
-        ValueError: if the parameter is not known, no cube or window is given, or the velocity map has no rest line.
+        ValueError: if the parameter is not known, no cube or window is given, the velocity map has no rest line,
+            or a scale is given for a parameter that has none (the fit status and the success mask).
     """
-    from .visualization import draw_gaussian_map, gaussian_map_parameter_units
+    from .visualization import draw_gaussian_map, GAUSSIAN_MAP_CATEGORICAL
 
     _needs_own_figure("A Gaussian map", ax)
     if parameter not in _GAUSSIAN_MAP_NAMES:
         raise ValueError(f"Unknown parameter '{parameter}'. Use one of: {', '.join(_GAUSSIAN_MAP_NAMES)}.")
+    if scale is not None and _GAUSSIAN_MAP_NAMES[parameter] in GAUSSIAN_MAP_CATEGORICAL:
+        raise ValueError(f"The '{parameter}' map has fixed colors, so it has no scale.")
     if cube is None:
         raise ValueError("A Gaussian map needs cube=, the cube that it was fitted on, for the units.")
-    window = window if window is not None else maps.get('fit_window')
-    if window is None:
-        raise ValueError("This map does not keep its fit window. Give window=(low, high).")
+    window = _map_window(maps, window)
     velocity = None
     if parameter == 'velocity':
         if rest_wavelength is None:
             raise ValueError("The velocity map needs rest_wavelength= (um, vacuum), as the window asks for a rest line.")
         velocity = create_velocity_map(cube, maps, rest_wavelength, systemic_velocity)
-    units = gaussian_map_parameter_units(
-        getattr(cube, 'flux_unit', None) or 'unknown unit', cube.wave_unit, getattr(cube, 'header', None),
-        (min(window) + max(window)) / 2.0)
+    units = _gaussian_map_units(cube, window)
     figure = _new_figure(figsize, (8, 6), 'tight')
     axes = figure.add_subplot(111)
-    draw_gaussian_map(figure, axes, maps, _GAUSSIAN_MAP_NAMES[parameter], units, cmap or "Default",
+    draw_gaussian_map(figure, axes, maps, _GAUSSIAN_MAP_NAMES[parameter], units, cmap or "Default", scale,
                       velocity=velocity, rest_species=rest_species, systemic_velocity=systemic_velocity)
     _settle_tight_layout(figure)
     return axes
@@ -2982,7 +3376,7 @@ def _plot_gaussian_map(maps, parameter, cube, window, cmap, rest_wavelength, res
 _FLUX_MAP_KINDS = ('flux', 'detection', 'contam_flux', 'contam_detection')
 
 
-def _plot_flux_map(result, parameter, species, cmap, ax, figsize):
+def _plot_flux_map(result, parameter, species, cmap, ax, figsize, scale=None):
     """Plot one map of a flux map result with the drawing code of the flux map window.
 
     Args:
@@ -2992,12 +3386,14 @@ def _plot_flux_map(result, parameter, species, cmap, ax, figsize):
         cmap (str): Colormap name, or None for 'viridis'.
         ax (matplotlib.axes.Axes): Must be None.
         figsize (tuple): Size of the new figure, in inches, or None.
+        scale (ScaleSettings): Scale and color range of a flux map, or None for Linear with an Auto range.
 
     Returns:
         matplotlib.axes.Axes: The axes with the map.
 
     Raises:
-        ValueError: if the parameter is not known, or the result has no contaminating-line maps.
+        ValueError: if the parameter is not known, the result has no contaminating-line maps, or a scale is given
+            for a map of line counts.
     """
     from .visualization import flux_map_view, draw_flux_map
     from .unit_converter import flux_map_units
@@ -3009,9 +3405,11 @@ def _plot_flux_map(result, parameter, species, cmap, ax, figsize):
         raise ValueError("This flux map has no contaminating-line maps. Give a contamination catalog to create_flux_map.")
     label = flux_map_units(result.get('flux_unit'), result.get('header'))['flux_unit_label']
     view = flux_map_view(parameter, result['flux_map'], result['detection_map'], result.get('contam_flux_map'),
-                         result.get('contam_detection_map'), species or result.get('species') or 'Target', label)
+                         result.get('contam_detection_map'), _flux_map_species(result, species), label)
+    if scale is not None and not view[3]:
+        raise ValueError(f"The '{parameter}' map counts lines, so it has no scale.")
     figure = _new_figure(figsize, (7, 6), 'tight')
-    axes = draw_flux_map(figure, view, cmap or 'viridis')
+    axes = draw_flux_map(figure, view, cmap or 'viridis', scale)
     _settle_tight_layout(figure)
     return axes
 
@@ -3020,7 +3418,7 @@ _ROT_MAP_NAMES = ('temperature', 'temperature_error', 'column_density', 'column_
                   'fit_mask')
 
 
-def _plot_rot_diagram_map(result, parameter, cmap, ax, figsize):
+def _plot_rot_diagram_map(result, parameter, cmap, ax, figsize, scale=None):
     """Plot one parameter of a rotational diagram map with the drawing code of the map window.
 
     Args:
@@ -3029,25 +3427,34 @@ def _plot_rot_diagram_map(result, parameter, cmap, ax, figsize):
         cmap (str): Colormap name, or None for 'inferno'.
         ax (matplotlib.axes.Axes): Must be None.
         figsize (tuple): Size of the new figure, in inches, or None.
+        scale (ScaleSettings or tuple): Scale and color range, or None for Linear with an Auto range. For a 2T
+            map with two panels, a pair (scale of T1, scale of T2). One value is the scale of the T1 panel.
 
     Returns:
         matplotlib.axes.Axes: The axes of the map (the left one, for a 2T fit).
 
     Raises:
-        ValueError: if the parameter is not known.
+        ValueError: if the parameter is not known, or a scale is given for the lines used or the fit mask.
     """
-    from .visualization import draw_rot_diagram_map
+    from .visualization import draw_rot_diagram_map, ROT_DIAGRAM_MAP_PARAMS, ROT_DIAGRAM_CATEGORICAL_KEYS
 
     _needs_own_figure("A rotational diagram map", ax)
     if parameter not in _ROT_MAP_NAMES:
         raise ValueError(f"Unknown parameter '{parameter}'. Use one of: {', '.join(_ROT_MAP_NAMES)}.")
+    index = _ROT_MAP_NAMES.index(parameter)
+    scale_t1, scale_t2 = scale if isinstance(scale, tuple) else (scale, None)
+    if (scale_t1 is not None or scale_t2 is not None) and ROT_DIAGRAM_MAP_PARAMS[index][1] in ROT_DIAGRAM_CATEGORICAL_KEYS:
+        raise ValueError(f"The '{parameter}' map counts or flags pixels, so it has no scale.")
+    has_two_panels = result.get('fit2t', False) and ROT_DIAGRAM_MAP_PARAMS[index][2] is not None
+    if isinstance(scale, tuple) and not has_two_panels:
+        raise ValueError(f"The '{parameter}' map has one panel, so give one scale, not a pair.")
     figure = _new_figure(figsize, (12, 6) if result.get('fit2t') else (7, 6))
-    left, _right = draw_rot_diagram_map(figure, result, _ROT_MAP_NAMES.index(parameter), cmap or 'inferno',
-                                        result.get('r_au'))
+    left, _right = draw_rot_diagram_map(figure, result, index, cmap or 'inferno', result.get('r_au'),
+                                        scale_t1, scale_t2)
     return left if left is not None else figure.axes[0]
 
 
-def _plot_line_map(result, line, cmap, ax, figsize):
+def _plot_line_map(result, line, cmap, ax, figsize, scale=None):
     """Plot the flux map of one line of a Calculate Maps or Convolve Maps result, as the PNG of Save Maps.
 
     Args:
@@ -3056,6 +3463,7 @@ def _plot_line_map(result, line, cmap, ax, figsize):
         cmap (str): Colormap name, or None for 'inferno'.
         ax (matplotlib.axes.Axes): Must be None.
         figsize (tuple): Size of the new figure, in inches, or None.
+        scale (ScaleSettings): Scale and color range, or None for Linear with an Auto range.
 
     Returns:
         matplotlib.axes.Axes: The axes with the map.
@@ -3066,29 +3474,16 @@ def _plot_line_map(result, line, cmap, ax, figsize):
     from .visualization import draw_line_flux_map
 
     _needs_own_figure("A line map", ax)
-    # A Convolve Maps result also keeps the original maps. It has a common grid (dst_wcs): then the maps are the convolved ones.
-    maps = (result.get('line_flux_maps') if result.get('dst_wcs') is not None
-            else result.get('original_flux_maps') or result.get('line_flux_maps'))
-    lines = result.get('kept_lines')
-    if not maps or not lines:
-        raise ValueError("This result has no line maps.")
-    if isinstance(line, (int, np.integer)) and not isinstance(line, bool):
-        index = int(line)
-    else:
-        wavelengths = np.array([row['wavelength'] for row in lines], dtype=float)
-        index = int(np.argmin(np.abs(wavelengths - float(line))))
-        if abs(wavelengths[index] - float(line)) > 0.01:
-            raise ValueError(f"No line within 0.01 um of {float(line):.4f} um. The lines are: "
-                             + ", ".join(f"{w:.4f}" for w in wavelengths))
+    index, maps, lines = _line_map_choice(result, line)
     figure = _new_figure(figsize, (7, 5.5))
-    return draw_line_flux_map(figure, maps[index], lines[index]['wavelength'], cmap)
+    return draw_line_flux_map(figure, maps[index], lines[index]['wavelength'], cmap, scale)
 
 
 def _plot_pixel_fit(maps, cube, pixel, window, ax, figsize):
     """Plot the stored fit of one pixel of a Gaussian map, as the window of a click on the map does.
 
     Args:
-        maps (dict): Result of create_gaussian_map.
+        maps (dict): Result of fit_gaussian_map.
         cube (CubeData): The cube that the map was fitted on.
         pixel (tuple): (x, y) pixel.
         window (tuple): (low, high) fit window, or None to use the one that the map keeps.
@@ -3106,9 +3501,7 @@ def _plot_pixel_fit(maps, cube, pixel, window, ax, figsize):
     _needs_own_figure("The fit of a pixel", ax)
     if cube is None or pixel is None:
         raise ValueError("The fit of a pixel needs cube= and pixel=(x, y).")
-    window = window if window is not None else maps.get('fit_window')
-    if window is None:
-        raise ValueError("This map does not keep its fit window. Give window=(low, high).")
+    window = _map_window(maps, window)
     figure = _new_figure(figsize, (8, 6), 'tight')
     x, y = pixel
     draw_pixel_fit(figure, cube.cube, cube.wavelength, window[0], window[1], maps, y, x,
@@ -3152,16 +3545,40 @@ def _plot_diagram(result, highlight, ax, figsize):
     return draw_rot_diagram(figure, plot_data)
 
 
+def _checked_scale(scale, allow_pair=False):
+    """Check the scale argument of plot and turn it into ScaleSettings.
+
+    Args:
+        scale (ScaleSettings, dict, tuple or None): The scale argument of plot.
+        allow_pair (bool): True for a rotational diagram map, which can have one scale for each of its two panels.
+
+    Returns:
+        ScaleSettings or tuple: The checked settings (a pair of them if a pair was given), or None.
+
+    Raises:
+        TypeError: if a scale is not a ScaleSettings, a dict or None.
+        ValueError: if a setting is wrong (see scale_settings_from), or a pair is given where it is not allowed.
+    """
+    from .scale_dialog import scale_settings_from
+    if isinstance(scale, (tuple, list)):
+        if not allow_pair or len(scale) != 2:
+            raise ValueError("Give one scale. Only a rotational diagram map with two panels takes a pair: "
+                             "(scale of T1, scale of T2).")
+        return tuple(scale_settings_from(item) for item in scale)
+    return scale_settings_from(scale)
+
+
 def plot(data, what=None, *, continuum=None, fit=None, markers=None, xlim=None, ax=None, wave_unit='um',
-         figsize=None, slice=None, side='left', cmap=None, grid=True, region=None, cube=None, pixel=None, window=None,
-         rest_wavelength=None, rest_species=None, systemic_velocity=0.0, species=None, highlight=None):
+         figsize=None, slice=None, side='left', cmap=None, scale=None, grid=True, region=None, cube=None, pixel=None,
+         window=None, rest_wavelength=None, rest_species=None, systemic_velocity=0.0, species=None, highlight=None,
+         normalize=False, subtract_continuum=False, lines=None, contam_lines=None, error_bars=False):
     """Plot a result the way the main application does, with the same drawing code, so the plot is the
     same as in the window. What is drawn depends on the first argument:
 
     * a loaded cube: its spectrum (with ``continuum``, ``fit`` and ``markers``), or with ``slice=`` one slice (with
       ``region=`` a region drawn on it)
     * wavelengths and ``what`` = the flux: a spectrum, with the same overlays
-    * the result of create_gaussian_map, with ``what`` = 'area', 'area_error', 'amplitude', 'continuum', 'center',
+    * the result of fit_gaussian_map, with ``what`` = 'area', 'area_error', 'amplitude', 'continuum', 'center',
       'velocity', 'sigma', 'fwhm', 'chi2', 'fit_status', 'success_mask' or 'residuals' (needs ``cube=``), or
       ``what='fit'`` with ``pixel=(x, y)``: the stored fit of one pixel, as a click on the map shows it
     * the result of create_flux_map, with ``what`` = 'flux', 'detection', 'contam_flux' or 'contam_detection'
@@ -3178,8 +3595,8 @@ def plot(data, what=None, *, continuum=None, fit=None, markers=None, xlim=None, 
         what (array-like, str, float or int, optional): The flux of a spectrum, the parameter of a map, or the
             line of a line map. See above
         continuum (array-like, optional): Continuum of a spectrum, same length as the wavelengths
-        fit (GaussianFitResult or list, optional): For a spectrum: the result of fit_line or load_fit, or the
-            result of fit_hitran_lines (the multi-Gaussian fit, with its contaminating lines)
+        fit (GaussianFitResult or list, optional): For a spectrum: the result of fit_gaussian or load_fit, or the
+            result of fit_multi_gaussian (the multi-Gaussian fit, with its contaminating lines)
         markers (dict or bool, optional): For a spectrum: {marker name: wavelength} with the names 'fit_left',
             'peak', 'fit_right', 'noise_left' and 'noise_right'. None draws the markers that a single-line fit
             keeps. False draws none
@@ -3191,6 +3608,13 @@ def plot(data, what=None, *, continuum=None, fit=None, markers=None, xlim=None, 
         slice (int, optional): Index of a slice of the cube to plot, instead of the spectrum
         side (str): 'left' or 'right': the name that the title of a slice shows
         cmap (str, optional): Colormap. None uses the default of the plot in the window
+        scale (ScaleSettings or dict, optional): The Scale tool of the window, for a slice or a map. A dict has the
+            keys of ScaleSettings: 'scale' ('Linear', 'Log' or 'Power'), 'gamma' (above 0, for 'Power'),
+            'range_mode' ('absolute' or 'percentile'), 'vmin' and 'vmax' (None is the minimum or maximum of the
+            image), 'p_lo' and 'p_hi' (the percentiles, default 2 and 98). None is Linear with an Auto range. A map
+            of flags or counts (fit_status, success_mask, detection, lines_used, fit_mask) has fixed colors, so a
+            scale for it raises an error. A rotational diagram map with two panels also takes a pair
+            (scale of T1, scale of T2)
         grid (bool): Show the RA/Dec grid on a slice. The main window starts with the grid on
         region (tuple, optional): A region to draw on a slice, as the main window draws a selection: (shape, coords)
             or (shape, coords, verts). Shape is 'RECTANGLE', 'CIRCLE', 'ELLIPSE' (coords = (xmin, xmax, ymin, ymax)),
@@ -3203,6 +3627,17 @@ def plot(data, what=None, *, continuum=None, fit=None, markers=None, xlim=None, 
         systemic_velocity (float): Systemic velocity in km/s, for the velocity map
         species (str, optional): Species of the target lines of a flux map, for the title
         highlight (str, optional): 'T1' or 'T2': bold that component in the diagram of a pixel fit
+        normalize (bool): For a spectrum: the Normalize check box. The spectrum, the continuum and the fit curves are
+            divided by the peak of the spectrum (the largest finite value). A peak of 0 or below leaves them as they are,
+            and a warning says so
+        subtract_continuum (bool): For a spectrum: the Subtract Continuum button. The plot shows the spectrum minus
+            ``continuum``, with the zero line, and the fit curves minus the continuum. Needs ``continuum``
+        lines (list, optional): For a spectrum: the lines that Show Lines draws, as dashed vertical lines with the
+            species name. The rows of fetch_hitran_lines, find_rest_lines or load_line_fluxes work
+        contam_lines (pandas.DataFrame or str, optional): For a spectrum: contaminating lines to draw in black, as the
+            window draws them after Contam. Lines. A DataFrame from load_contaminating_lines, or the path of the file
+        error_bars (bool): For a spectrum: the Error bars check box. Draws the flux error of data that has one, for
+            example the result of load_spectrum of a file with an error column. Raises an error if there is none
 
     Returns:
         matplotlib.axes.Axes: The axes with the plot (the left panel for a 2T map)
@@ -3212,29 +3647,43 @@ def plot(data, what=None, *, continuum=None, fit=None, markers=None, xlim=None, 
             is missing
 
     Example:
-        >>> fit = fit_line(cube.wavelength, cube.spectrum, 6.89, 6.93, noise_min=6.95, noise_max=7.05)
+        >>> fit = fit_gaussian(cube.wavelength, cube.spectrum, 6.89, 6.93, noise_min=6.95, noise_max=7.05)
         >>> ax = plot(cube, continuum=fit_auto_continuum(cube.wavelength, cube.spectrum), fit=fit)
-        >>> maps = create_gaussian_map(cube, fit)
+        >>> maps = fit_gaussian_map(cube, fit)
         >>> ax = plot(maps, 'area', cube=cube)
     """
     from types import SimpleNamespace
-    from .visualization import (SpectrumPlotter, draw_marker, draw_continuum, draw_multi_gaussian_fits,
-                                draw_spectrum_legend)
+    from .visualization import (SpectrumPlotter, draw_marker, draw_continuum, draw_zero_level, draw_multi_gaussian_fits,
+                                draw_spectrum_legend, draw_line_markers, draw_error_bars, spectrum_peak,
+                                normalization_divisor, spectrum_overlay_converter)
+
+    is_rot_map = isinstance(data, dict) and 'T' in data and 'status' in data
+    is_image = (isinstance(data, dict) and ('is_detection' in data or 'flux_map' in data or 'kept_lines' in data
+                                            or is_rot_map)) or slice is not None
+    if scale is not None and not is_image:
+        raise ValueError("A scale is for a slice or a map. A spectrum and a diagram have no color scale.")
+    uses_spectrum_options = (normalize or subtract_continuum or lines is not None or contam_lines is not None
+                             or error_bars)
+    if uses_spectrum_options and (is_image or (isinstance(data, dict))):
+        raise ValueError("normalize, subtract_continuum, lines, contam_lines and error_bars are for a spectrum.")
+    scale = _checked_scale(scale, allow_pair=is_rot_map)
 
     if isinstance(data, dict):
         if 'is_detection' in data and 'amplitude' in data:
             if what == 'fit':
+                if scale is not None:
+                    raise ValueError("The fit of a pixel is a spectrum, so it has no scale.")
                 return _plot_pixel_fit(data, cube, pixel, window, ax, figsize)
             return _plot_gaussian_map(data, what, cube, window, cmap, rest_wavelength, rest_species,
-                                      systemic_velocity, ax, figsize)
+                                      systemic_velocity, ax, figsize, scale)
         if 'flux_map' in data and 'detection_map' in data:
-            return _plot_flux_map(data, what, species, cmap, ax, figsize)
+            return _plot_flux_map(data, what, species, cmap, ax, figsize, scale)
         if 'kept_lines' in data and isinstance(what, (int, float, np.number)) and not isinstance(what, bool):
-            return _plot_line_map(data, what, cmap, ax, figsize)
-        if 'T' in data and 'status' in data:
-            return _plot_rot_diagram_map(data, what, cmap, ax, figsize)
+            return _plot_line_map(data, what, cmap, ax, figsize, scale)
+        if is_rot_map:
+            return _plot_rot_diagram_map(data, what, cmap, ax, figsize, scale)
         if 'kept_lines' in data and ('original_flux_maps' in data or 'line_flux_maps' in data):
-            return _plot_line_map(data, what, cmap, ax, figsize)
+            return _plot_line_map(data, what, cmap, ax, figsize, scale)
         if '_plot_data' in data or isinstance(data.get('results'), dict):
             return _plot_diagram(data, highlight, ax, figsize)
         raise ValueError("This result cannot be plotted. See the documentation of plot for the results it knows.")
@@ -3242,7 +3691,7 @@ def plot(data, what=None, *, continuum=None, fit=None, markers=None, xlim=None, 
     if hasattr(data, 'spectrum') and hasattr(data, 'wavelength'):
         cube_data = data
         if slice is not None:
-            return _plot_slice(cube_data, slice, side, cmap, ax, figsize, grid, region)
+            return _plot_slice(cube_data, slice, side, cmap, ax, figsize, grid, region, scale)
         wavelength, wave_unit = cube_data.wavelength, cube_data.wave_unit
         flux = cube_data.spectrum if what is None else what
         unit_source = cube_data
@@ -3262,14 +3711,50 @@ def plot(data, what=None, *, continuum=None, fit=None, markers=None, xlim=None, 
         figure = _new_figure(figsize, (10, 4))
     else:
         figure = ax.figure
+    continuum_values = None if continuum is None else _as_float_array(continuum)
+    if continuum_values is not None and len(continuum_values) != len(wl):
+        raise ValueError(f"The wavelengths ({len(wl)}) and the continuum ({len(continuum_values)}) have different lengths.")
+    if subtract_continuum and continuum_values is None:
+        raise ValueError("subtract_continuum needs the continuum. Give continuum=.")
+    # The same rules as the window: subtract the continuum, then divide by the peak of the spectrum.
+    peak = spectrum_peak(values) if normalize else None
+    if normalize and (peak is None or peak <= 0):
+        warnings.warn("The peak of the spectrum is 0 or below, so the spectrum cannot be divided by it. "
+                      "The plot is not normalized.")
+    divisor = normalization_divisor(peak) if normalize else 1.0
+    shown = (values - continuum_values if subtract_continuum else values) / divisor
+    error_values = None
+    if error_bars:
+        error = getattr(unit_source, 'spectrum_error', None)
+        if error is None:
+            raise ValueError("error_bars needs data that has a flux error, for example the result of load_spectrum "
+                             "of a file with an error column.")
+        error_values = _as_float_array(error)
+        if len(error_values) != len(wl):
+            raise ValueError(f"The wavelengths ({len(wl)}) and the flux error ({len(error_values)}) have different lengths.")
+    line_rows = list(lines or [])
+    if contam_lines is not None:
+        from .line_catalog import contaminating_line_rows
+        line_rows += contaminating_line_rows(load_contaminating_lines(contam_lines)
+                                             if isinstance(contam_lines, (str, os.PathLike)) else contam_lines)
+    for number, row in enumerate(line_rows, start=1):
+        if 'species' not in row or (row.get('lambda_micron') or row.get('wavelength')) is None:
+            raise ValueError(f"Line {number} needs 'species' and 'wavelength'.")
+
     plotter = SpectrumPlotter(figure, wl, wave_unit, ax=ax)
     plotter.cube_data = unit_source
-    plotter.plot_spectrum(values)
+    plotter.plot_spectrum(shown)
     axes = plotter.ax
 
     handles = [plotter.global_line]
-    if continuum is not None:
-        handles.append(draw_continuum(axes, wl, _as_float_array(continuum)))
+    if continuum_values is not None:
+        if subtract_continuum:
+            handles.append(draw_zero_level(axes))
+        else:
+            handles.append(draw_continuum(axes, wl, continuum_values / divisor))
+    if error_values is not None:
+        draw_error_bars(axes, wl, shown, error_values / divisor)
+    to_display = spectrum_overlay_converter(wl, continuum_values if subtract_continuum else None, divisor)
 
     if markers is None and fit is not None and not isinstance(fit, list):
         markers = _markers_of_fit(fit)
@@ -3282,17 +3767,19 @@ def plot(data, what=None, *, continuum=None, fit=None, markers=None, xlim=None, 
         if isinstance(fit, list):
             targets = [{'line': {'species': row.get('species'), 'transition': row.get('transition')}, 'result': row['result']}
                        for row in fit if row.get('success')]
-            handles += draw_multi_gaussian_fits(axes, targets, list(getattr(fit, 'contaminants', ())))
+            handles += draw_multi_gaussian_fits(axes, targets, list(getattr(fit, 'contaminants', ())), to_display)
         else:
-            plotter.plot_gaussian_fit(fit)
+            plotter.plot_gaussian_fit(fit, to_display)
             handles += plotter.gauss_fit_artists
+    if line_rows:
+        draw_line_markers(axes, line_rows, wave_unit)
     draw_spectrum_legend(axes, handles)
 
     if xlim is not None:
         axes.set_xlim(*xlim)
-        in_range = (wl >= min(xlim)) & (wl <= max(xlim)) & np.isfinite(values)
+        in_range = (wl >= min(xlim)) & (wl <= max(xlim)) & np.isfinite(shown)
         if in_range.any():
-            low, high = float(values[in_range].min()), float(values[in_range].max())
+            low, high = float(shown[in_range].min()), float(shown[in_range].max())
             margin = 0.05 * (high - low if high > low else 1.0)
             axes.set_ylim(low - margin, high + margin)
     return axes
@@ -3310,8 +3797,56 @@ def doppler_shift_factor(velocity):
 
     Example:
         >>> rest_wavelength = cube.wavelength * doppler_shift_factor(17.5)
+
+    The number alone does not change a cube. apply_doppler_shift does that, as Apply Shift does in the window.
     """
     return _doppler_factor(velocity)
+
+
+def apply_doppler_shift(cube, velocity):
+    """Move the wavelengths of a cube (or of a loaded spectrum) to the rest frame of a source that moves at a velocity.
+    This is Preview Shift followed by Apply Shift of the Full spectrum in the main window. The wavelengths of the cube
+    change, so every function that you call after it works on the shifted wavelengths, as it does in the window. A
+    shift on top of a shift adds to it. The fits, the Gaussian maps and the continuum masks that you made before
+    are on the old wavelengths. The window clears them, and here you make them again. fit_gaussian_map refuses a fit
+    from before the shift.
+
+    Args:
+        cube (CubeData): Loaded cube from load_cube, or a spectrum from load_spectrum
+        velocity (float): Systemic velocity in km/s. Positive means moving away (redshift)
+
+    Returns:
+        float: The number that the original wavelengths are multiplied by now. It is also cube.shift_factor
+
+    Raises:
+        ValueError: if the cube has no spectrum, the axis is a velocity, or the velocity is not a finite number
+            greater than minus the speed of light
+
+    Example:
+        >>> apply_doppler_shift(cube, 17.7)
+        >>> fit = fit_gaussian(cube.wavelength, cube.spectrum, 6.89, 6.93)
+        >>> revert_doppler_shift(cube)
+    """
+    return cube.apply_doppler_shift(velocity)
+
+
+def revert_doppler_shift(cube):
+    """Put the wavelengths of a cube back to the original ones. This is Apply Shift of the Full spectrum when it undoes
+    the shift in the main window. It is not a step back: every shift is undone. Nothing happens if there is no shift.
+    The fits that you made on the shifted wavelengths are on the shifted axis, as in the window.
+
+    Args:
+        cube (CubeData): Loaded cube from load_cube, or a spectrum from load_spectrum
+
+    Returns:
+        None
+
+    Example:
+        >>> revert_doppler_shift(cube)
+        >>> print(cube.shift_factor)
+        1.0
+    """
+    cube.revert_doppler_shift()
 
 
 def fetch_hitran_lines(lam_min, lam_max, molecule, isotopologue=1, refresh_cache=False, v_upper=None,
@@ -3366,9 +3901,13 @@ __all__ = [
     'load_continuum_masks',
     'save_continuum_cubes',
     # Gaussian Fitting
-    'fit_line',
-    'fit_hitran_lines',
-    'create_gaussian_map',
+    'fit_gaussian',
+    'fit_multi_gaussian',
+    'fit_report',
+    'diagram_report',
+    'map_statistics',
+    'pixel_report',
+    'fit_gaussian_map',
     'find_rest_lines',
     'create_velocity_map',
     'export_residual_cube',
@@ -3417,6 +3956,8 @@ __all__ = [
     'plot',
     'slice_stats',
     'doppler_shift_factor',
+    'apply_doppler_shift',
+    'revert_doppler_shift',
     'fetch_hitran_lines',
     'STATUS_OK',
     'STATUS_NO_DATA',

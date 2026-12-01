@@ -19,7 +19,8 @@ from .gui_sizing import fit_to_screen
 from .fits_export import build_2d_export_header, build_line_map_header, write_fits_product
 from .scale_dialog import ScaleSettings
 from .visualization import flux_map_view, flux_map_percentile_mask, draw_flux_map
-from .gui_mixins import CancellableWorker, MapResultsDialogMixin, make_selectable
+from .result_text import flux_map_statistics_text
+from .gui_mixins import CancellableWorker, MapResultsDialogMixin, make_selectable, show_text_dialog
 from .unit_converter import flux_map_units
 from .line_catalog import target_species_label
 
@@ -570,62 +571,6 @@ class FluxMapResultsDialog(MapResultsDialogMixin, QDialog):
         Returns:
             None
         """
-        dlg = QDialog(self)
-        dlg.setWindowTitle("Statistics")
-        dlg.resize(500, 350)
-        
-        layout = QVBoxLayout()
-        
-        stats = f"{self.species_label.upper()} FLUX MAP STATISTICS\n" + "="*50 + "\n\n"
-
-        # Flux statistics with correct units
-        flux_valid = self.flux_map[~np.isnan(self.flux_map)]
-        if len(flux_valid) > 0:
-            stats += f"{self.species_label.upper()} FLUX ({self.flux_unit_label}):\n"
-            stats += f"  Count: {len(flux_valid):,}\n"
-            stats += f"  Sum:   {np.sum(flux_valid):.4e}\n"
-            stats += f"  Mean:  {np.mean(flux_valid):.4e}\n"
-            stats += f"  Std:   {np.std(flux_valid):.4e}\n"
-            stats += f"  Min/Max: {np.min(flux_valid):.4e} / {np.max(flux_valid):.4e}\n\n"
-        
-        # Detection statistics (unitless count)
-        detection_valid = self.detection_map[self.detection_map > 0]
-        if len(detection_valid) > 0:
-            stats += f"DETECTION COUNT (lines/pixel):\n"
-            stats += f"  Pixels with lines: {len(detection_valid):,}\n"
-            stats += f"  Sum:   {np.sum(detection_valid):.0f}\n"
-            stats += f"  Mean:  {np.mean(detection_valid):.2f}\n"
-            stats += f"  Min/Max: {np.min(detection_valid)} / {np.max(detection_valid)}\n\n"
-
-        # Contaminant flux statistics (only if this map has one)
-        if self.contam_flux_map is not None:
-            contam_valid = self.contam_flux_map[~np.isnan(self.contam_flux_map)]
-            if len(contam_valid) > 0:
-                stats += f"CONTAM FLUX ({self.flux_unit_label}):\n"
-                stats += f"  Count: {len(contam_valid):,}\n"
-                stats += f"  Sum:   {np.sum(contam_valid):.4e}\n"
-                stats += f"  Mean:  {np.mean(contam_valid):.4e}\n"
-                stats += f"  Std:   {np.std(contam_valid):.4e}\n"
-                stats += f"  Min/Max: {np.min(contam_valid):.4e} / {np.max(contam_valid):.4e}\n\n"
-
-        # Contaminant detection-count statistics (only if this map has one)
-        if self.contam_detection_map is not None:
-            contam_detection_valid = self.contam_detection_map[self.contam_detection_map > 0]
-            if len(contam_detection_valid) > 0:
-                stats += f"CONTAM DETECTION COUNT (lines/pixel):\n"
-                stats += f"  Pixels with contam lines: {len(contam_detection_valid):,}\n"
-                stats += f"  Sum:   {np.sum(contam_detection_valid):.0f}\n"
-                stats += f"  Mean:  {np.mean(contam_detection_valid):.2f}\n"
-                stats += f"  Min/Max: {np.min(contam_detection_valid)} / {np.max(contam_detection_valid)}\n"
-
-        label = QLabel(stats)
-        label.setStyleSheet("font-family: monospace; white-space: pre;")
-        make_selectable(label)
-        layout.addWidget(label)
-        
-        close_btn = QPushButton("Close")
-        close_btn.clicked.connect(dlg.accept)
-        layout.addWidget(close_btn)
-        
-        dlg.setLayout(layout)
-        dlg.exec_()
+        stats = flux_map_statistics_text(self.species_label, self.flux_unit_label, self.flux_map, self.detection_map,
+                                         self.contam_flux_map, self.contam_detection_map)
+        show_text_dialog(self, "Statistics", stats, (500, 350))

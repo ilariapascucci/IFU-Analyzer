@@ -695,6 +695,64 @@ def load_CO_line_catalog(filepath):
     except Exception as e:
         raise RuntimeError(f"Could not read the line catalog '{filepath}': {e}") from e
 
+def row_wavelength(row):
+    """Give the wavelength of a line row, from the key that the row uses.
+
+    Args:
+        row (dict): A line row, as the Lines table and the plot of the lines use it.
+
+    Returns:
+        wavelength (float): The value of 'lambda_micron', or of 'wavelength' if the row has no 'lambda_micron'.
+    """
+    return row.get("lambda_micron") or row.get("wavelength")
+
+
+def contaminating_line_rows(contam_lines):
+    """Turn a contaminating-line catalog into rows like the HITRAN and custom rows, tagged 'source': 'Contaminant',
+    so that they share the Lines table and the plot of the lines.
+
+    Args:
+        contam_lines (pandas.DataFrame): The catalog of load_contaminating_lines_catalog, or None.
+
+    Returns:
+        rows (list): One dict for each contaminating line. Empty if there is no catalog.
+    """
+    if contam_lines is None or len(contam_lines) == 0:
+        return []
+    rows = []
+    for _, row in contam_lines.iterrows():
+        entry = {
+            'model': 'Contaminant',
+            'source': 'Contaminant',
+            'wavelength': float(row['line_wave_um']),
+            'wavelength_unit': 'µm',
+            # No fallback: the catalog loader needs a real species in every row, as for the detection lines.
+            'species': row['species'],
+        }
+        transition = row.get('transition')
+        if pd.notna(transition):
+            entry['transition'] = str(transition)
+        for float_col in ('a_coeff', 'e_upper'):
+            value = row.get(float_col)
+            if pd.notna(value):
+                try:
+                    entry[float_col] = float(value)
+                except (TypeError, ValueError):
+                    pass
+        iso_num = row.get('isotopologue')
+        if pd.notna(iso_num):
+            try:
+                entry['isotopologue'] = int(iso_num)
+            except (TypeError, ValueError):
+                pass
+        # No format_isotopologue_name(): it needs the bracket notation of HITRAN and would change plain text of a user.
+        iso_name = row.get('isotopologue_name')
+        if pd.notna(iso_name):
+            entry['isotopologue_name'] = str(iso_name)
+        rows.append(entry)
+    return rows
+
+
 def load_contaminating_lines_catalog(filepath):
     """Load contaminating lines catalog from CSV format. 'wavelength' and
     'species' are both required (same as load_custom_line_catalog()); other

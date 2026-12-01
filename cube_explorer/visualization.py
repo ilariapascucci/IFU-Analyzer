@@ -16,6 +16,7 @@ from mpl_toolkits.axes_grid1 import make_axes_locatable
 from astropy.units import Quantity
 
 from .scale_dialog import ScaleSettings, build_norm
+from .unit_converter import column_unit
 
 
 def grid_step_arcsec(wcs, nx, ny):
@@ -276,6 +277,126 @@ def draw_zero_level(ax):
         line (matplotlib.lines.Line2D): The line that was drawn.
     """
     return ax.axhline(0, **ZERO_LEVEL_STYLE)
+
+
+def spectrum_peak(values):
+    """Find the largest finite value of a spectrum. The Normalize check box divides by this number.
+
+    Args:
+        values (array): Flux values of the spectrum, or None.
+
+    Returns:
+        peak (float): The largest finite value, or None if there is none.
+    """
+    if values is None:
+        return None
+    flux = np.asarray(values, dtype=float)
+    finite = flux[np.isfinite(flux)]
+    if finite.size == 0:
+        return None
+    return float(finite.max())
+
+
+def normalization_divisor(peak):
+    """Give the number that Normalize divides by. A peak of 0 or below is no good to divide by: it would flip every
+    sign. Then the divisor is 1.0, which leaves the values as they are.
+
+    Args:
+        peak (float): The peak of the spectrum, or None.
+
+    Returns:
+        divisor (float): The peak, or 1.0 if the peak is None, 0 or below.
+    """
+    return peak if peak and peak > 0 else 1.0
+
+
+def spectrum_overlay_converter(grid, continuum, divisor):
+    """Build the function that moves a curve in raw flux to the units of the plotted spectrum: it subtracts the
+    continuum if the plot shows the spectrum with the continuum subtracted, and then divides by the divisor of
+    Normalize. The fit curves of the plot use it.
+
+    Args:
+        grid (numpy.ndarray): Wavelengths of the continuum.
+        continuum (numpy.ndarray): The continuum to subtract, or None for no subtraction.
+        divisor (float): The number to divide by, 1.0 for no normalization.
+
+    Returns:
+        convert (callable): Function (x, y) that gives y in the units of the plotted spectrum.
+    """
+    def convert(x, y):
+        """Convert one raw-flux curve to the units of the plotted spectrum.
+
+        Args:
+            x (numpy.ndarray): Wavelengths of the curve, on the wavelength axis of the plot.
+            y (numpy.ndarray): Raw flux values of the curve.
+
+        Returns:
+            y (numpy.ndarray): The curve in the units of the plotted spectrum.
+        """
+        y = np.asarray(y, dtype=float)
+        if continuum is not None:
+            y = y - np.interp(x, grid, continuum)
+        return y / divisor
+    return convert
+
+
+def draw_line_markers(ax, rows, wave_unit):
+    """Draw each line of a list as a dashed vertical line with its species name above the plot. Lines of the
+    detection list are dark red with orange text. Contaminating lines are black.
+
+    Args:
+        ax (matplotlib.axes.Axes): The spectrum axes.
+        rows (list): Line rows (dicts with 'species' and 'wavelength' or 'lambda_micron'). A row can give its own
+            'wavelength_unit' (default 'µm') and 'source' ('Contaminant' for a contaminating line).
+        wave_unit (str): Wavelength unit of the axis. A row in another unit is converted to it.
+
+    Returns:
+        artists (list): The lines and the texts that were drawn. Each line keeps its row as row_data.
+    """
+    import warnings
+    from .line_catalog import row_wavelength
+    from .unit_converter import convert_wavelength, are_units_compatible
+
+    artists = []
+    for row in rows:
+        wavelength = row_wavelength(row)
+        source_unit = row.get('wavelength_unit', 'µm')
+        try:
+            if wave_unit != source_unit and are_units_compatible(source_unit, wave_unit):
+                wavelength = convert_wavelength(wavelength, source_unit, wave_unit)
+        except Exception as error:
+            warnings.warn(f"The wavelength of {row.get('species', 'a line')} could not be converted from "
+                          f"{source_unit} to {wave_unit}. It is drawn at {wavelength} without a conversion ({error}).")
+
+        is_contam = row.get('source') == 'Contaminant'
+        line_color = "black" if is_contam else "darkred"
+        line_alpha = 0.7 if is_contam else 0.6
+        text_color = "black" if is_contam else "orange"
+
+        line = ax.axvline(wavelength, color=line_color, linestyle="--", alpha=line_alpha, picker=5)
+        # The row stays on the line, for the hover text of the window.
+        line.row_data = row
+        # The text is placed in (x of the data, y of the axes), so it stays at the top edge if the y limits change.
+        text = ax.text(wavelength, 1.01, row["species"], transform=ax.get_xaxis_transform(),
+                       rotation=90, va="bottom", ha="center", fontsize=7, color=text_color)
+        artists.extend([line, text])
+    return artists
+
+
+def draw_error_bars(ax, x, y, error):
+    """Draw the flux error of a loaded spectrum as black dots with vertical lines.
+
+    Args:
+        ax (matplotlib.axes.Axes): The spectrum axes.
+        x (numpy.ndarray): Wavelengths of the dots.
+        y (numpy.ndarray): Flux values of the dots, in the units of the plotted spectrum.
+        error (numpy.ndarray): Flux error of each dot, in the same units.
+
+    Returns:
+        container (matplotlib.container.ErrorbarContainer): The dots and the lines.
+    """
+    return ax.errorbar(x, y, yerr=error, fmt='o', markersize=3, color='black', elinewidth=1.2, capsize=2,
+                       alpha=1.0, zorder=3)
 
 
 def draw_multi_gaussian_fits(ax, fit_results, contam_results=None, to_display=None):
@@ -991,18 +1112,6 @@ ROT_DIAGRAM_MAP_PARAMS = [
 # Parameters that count or flag pixels instead of measuring a quantity.
 ROT_DIAGRAM_CATEGORICAL_KEYS = {"n_lines", "status"}
 
-
-def column_unit(r_au):
-    """
-    The unit of N: cm⁻² with an emitting radius, molecules without one.
-
-    Args:
-        r_au (float): Emitting radius in au, or None if the user left it empty
-
-    Returns:
-        unit (str): "cm⁻²" or "molecules"
-    """
-    return "molecules" if r_au is None else "cm⁻²"
 
 
 def rot_diagram_map_data(result, key):

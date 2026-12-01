@@ -46,8 +46,10 @@ from .rotational_diagram_map import (
 from .rotational_diagram_map_dialogs import (
     RotDiagMapResultsDialog, LineFluxMapDialog,
     CalculateMapsWorker, CombineMapsWorker, SelectCubeRegionDialog,
-    attach_rot_diagram_hover, save_fit_csv, input_lines, column_unit,
+    attach_rot_diagram_hover, save_fit_csv,
 )
+from .result_text import rotational_diagram_text
+
 from .fits_export import build_line_map_header, write_fits_product
 from .visualization import draw_line_flux_map, draw_rot_diagram
 from .convolve_reproject import convolve_reproject_maps, convolution_preview
@@ -5206,58 +5208,8 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         Returns:
             None
         """
-        results_text = "\n" + "="*50 + "\n"
-        results_text += "ROTATIONAL DIAGRAM ANALYSIS RESULTS\n"
-        results_text += "="*50 + "\n\n"
-        results_text += input_lines(*self._fit_inputs)
-        unit = column_unit(self._fit_inputs[0])
-        if "OPR" not in results:
-            results_text += "\n"
+        results_text = rotational_diagram_text(results, *self._fit_inputs)
 
-        if "OPR" in results:
-            if "OPR_err" in results:
-                results_text += f"Best-fit OPR = {results['OPR']:.3f}\n"
-                results_text += (
-                    f"OPR 1σ error: -{results['OPR_err_neg']:.4f} / "
-                    f"+{results['OPR_err_pos']:.4f} (symm ≈ {results['OPR_err']:.4f})\n"
-                )
-                results_text += f"OPR = {results['OPR']:.3f} ± {results['OPR_err']:.3f} (fitted)\n\n"
-            else:
-                results_text += f"OPR = {results['OPR']:.2f} (fixed)\n\n"
-
-        def _convergence_note(fit_dict):
-            """Return the raw PyMC diagnostic numbers (divergences, max r_hat) for
-            an upper-limit-barrier fit.
-
-            Args:
-                fit_dict (dict): One fit's result dict.
-
-            Returns:
-                note (str): Formatted diagnostic line, or '' if not a PyMC fit.
-            """
-            n_div = fit_dict.get("n_divergences")
-            if n_div is None:
-                return ""
-            return f"[PyMC: {n_div} divergence(s), max r_hat = {fit_dict.get('max_r_hat', float('nan')):.3f}]\n"
-
-        if "1T" in results:
-            r1t = results["1T"]
-            results_text += "--- 1T FIT ---\n"
-            results_text += f"T = {r1t['T']:.1f} ± {r1t['dT']:.1f} K\n"
-            results_text += f"Ncol = {r1t['Ncol']:.2e} ± {r1t['dNcol']:.2e} {unit}\n"
-            results_text += _convergence_note(r1t)
-            results_text += "\n"
-
-        if "2T" in results:
-            r2t = results["2T"]
-            results_text += "--- 2T FIT ---\n"
-            results_text += f"T1 = {r2t['T1']:.1f} ± {r2t.get('dT1', float('nan')):.1f} K\n"
-            results_text += f"T2 = {r2t['T2']:.1f} ± {r2t.get('dT2', float('nan')):.1f} K\n"
-            results_text += f"N1 = {r2t['Ncol1']:.2e} ± {r2t.get('dNcol1', float('nan')):.2e} {unit}\n"
-            results_text += f"N2 = {r2t['Ncol2']:.2e} ± {r2t.get('dNcol2', float('nan')):.2e} {unit}\n"
-            results_text += _convergence_note(r2t)
-
-        results_text += "="*50 + "\n"
 
         # results_text (this exact string) is what the GUI text widget below shows
         console_text = (

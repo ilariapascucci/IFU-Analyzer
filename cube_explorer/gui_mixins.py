@@ -138,6 +138,34 @@ def make_selectable(label):
     return label
 
 
+def show_text_dialog(parent, title, text, size):
+    """Show a text in a dialog with a Close button. The text is in a monospace font, with its line breaks and spaces,
+    and the user can select it. The Statistics windows of the maps use this.
+
+    Args:
+        parent (QWidget): Window that owns the dialog.
+        title (str): Title of the dialog.
+        text (str): The text to show.
+        size (tuple): (width, height) of the dialog in pixels.
+
+    Returns:
+        None
+    """
+    dlg = QDialog(parent)
+    dlg.setWindowTitle(title)
+    dlg.resize(*size)
+    layout = QVBoxLayout()
+    body = QLabel(text)
+    body.setStyleSheet("font-family: monospace; white-space: pre;")
+    make_selectable(body)
+    layout.addWidget(body)
+    close_btn = QPushButton("Close")
+    close_btn.clicked.connect(dlg.accept)
+    layout.addWidget(close_btn)
+    dlg.setLayout(layout)
+    dlg.exec_()
+
+
 class DualPanelViewMixin:
     """Sidebar-button helpers for a window with a left and a right panel.
 

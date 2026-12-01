@@ -280,8 +280,8 @@ def muse_instrument_detection():
 def api_tutorial_fit_spectral_lines():
     """Documented example: api_tutorial.rst's "Load a FITS Cube" ->
     "Fetch HITRAN Molecular Lines" -> "Fit Spectral Lines" walkthrough.
-    Replaces the old cube_explorer.gaussian_fitter.fit_hitran_lines import
-    (that function no longer exists) with cube_explorer.api.fit_hitran_lines,
+    Replaces the old cube_explorer.gaussian_fitter.fit_multi_gaussian import
+    (that function no longer exists) with cube_explorer.api.fit_multi_gaussian,
     which fetches from HITRAN and fits in one call.
 
     Args:
@@ -290,7 +290,7 @@ def api_tutorial_fit_spectral_lines():
     Returns:
         None
     """
-    from cube_explorer.api import load_cube, fetch_hitran_lines, fit_hitran_lines
+    from cube_explorer.api import load_cube, fetch_hitran_lines, fit_multi_gaussian
 
     cube = load_cube(NIRSPEC_CUBE)
 
@@ -311,7 +311,7 @@ def api_tutorial_fit_spectral_lines():
     print(f"Found {len(hitran_lines)} lines")
 
     # Fit Spectral Lines -- fetches its own HITRAN lines internally
-    fit_results = fit_hitran_lines(
+    fit_results = fit_multi_gaussian(
         wavelength, spectrum,
         molecule='CO',
         wavelength_min=4.7,
@@ -334,7 +334,7 @@ def api_tutorial_fit_spectral_lines():
 
 @needs_cube
 def fitting_one_line():
-    """Documented example: fit a single Gaussian line with fit_line().
+    """Documented example: fit a single Gaussian line with fit_gaussian().
 
     Args:
         None
@@ -342,11 +342,11 @@ def fitting_one_line():
     Returns:
         None
     """
-    from cube_explorer.api import load_cube, fit_line
+    from cube_explorer.api import load_cube, fit_gaussian
 
     cube = load_cube(CUBE)
 
-    result = fit_line(
+    result = fit_gaussian(
         wavelength=cube.wavelength,
         spectrum=cube.spectrum,
         x1=7.491492,           # Left boundary
@@ -370,7 +370,7 @@ def fitting_one_line():
 
 @needs_cube
 def result_fields():
-    """Documented example: read every documented field of a fit_line() result.
+    """Documented example: read every documented field of a fit_gaussian() result.
 
     Args:
         None
@@ -378,11 +378,11 @@ def result_fields():
     Returns:
         None
     """
-    from cube_explorer.api import load_cube, fit_line
+    from cube_explorer.api import load_cube, fit_gaussian
 
     cube = load_cube(CUBE)
 
-    result = fit_line(cube.wavelength, cube.spectrum, 7.491492, 7.516985,
+    result = fit_gaussian(cube.wavelength, cube.spectrum, 7.491492, 7.516985,
                       peak_x=7.503455,
                       header=cube.header, wave_unit=cube.wave_unit)
 
@@ -424,11 +424,11 @@ def cube_fitting_the_cube():
     Returns:
         None
     """
-    from cube_explorer.api import load_cube, create_gaussian_map
+    from cube_explorer.api import load_cube, fit_gaussian_map
 
     cube = load_cube(CUBE)
 
-    maps = create_gaussian_map(
+    maps = fit_gaussian_map(
         cube,
         lam_min=7.446784,        # Left boundary
         lam_max=7.478707,        # Right boundary

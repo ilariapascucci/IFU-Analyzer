@@ -35,19 +35,19 @@ from .gui_spectrum_file import GuiSpectrumFileMixin, GuiFitFileMixin
 from .spectrum_file import plotted_description, spectrum_header_lines, write_spectrum_file
 from .gui_region_selection import RegionSelectionMixin
 from .gui_mixins import DualPanelViewMixin, make_vertical_separator
-from .visualization import SpectrumPlotter, SlicePlotter, slice_title
+from .visualization import SpectrumPlotter, SlicePlotter, slice_title, draw_line_markers
 from .scale_dialog import ScaleSettings
 from .region_selector import RegionSelector
 from .utils import make_2d_wcs
 from .icon_loader import set_button_icon
 from .line_catalog import (
     get_available_molecules, hitran_gui_interface, line_list_format, line_list_species,
-    load_contaminating_lines_catalog, load_custom_line_catalog, load_line_list,
+    load_contaminating_lines_catalog, load_custom_line_catalog, load_line_list, contaminating_line_rows,
 )
 from .transition_patterns import TRANSITION_PATTERNS
 from .molecule_transition_filters import apply_transition_filter
 from .species_dialog import SpeciesDialog
-from .unit_converter import slice_sum_text, convert_wavelength, are_units_compatible, clean_flux_unit, doppler_velocity_to_wavelength_factor, extract_value_from_quantity, has_sky_keywords, sky_wcs_problem
+from .unit_converter import slice_sum_text, convert_wavelength, clean_flux_unit, doppler_velocity_to_wavelength_factor, extract_value_from_quantity, has_sky_keywords, sky_wcs_problem
 
 
 # Qt value for "no maximum size" on a widget.
@@ -2655,42 +2655,7 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
             rows (list[dict]): One dict per contaminating line, or an empty
                 list if no contaminating catalog is loaded.
         """
-        if self.contam_lines is None or len(self.contam_lines) == 0:
-            return []
-        rows = []
-        for _, row in self.contam_lines.iterrows():
-            entry = {
-                'model': 'Contaminant',
-                'source': 'Contaminant',
-                'wavelength': float(row['line_wave_um']),
-                'wavelength_unit': 'µm',
-                # No fallback -- load_contaminating_lines_catalog() now requires
-                # every row to have a real species, same as custom detection lines.
-                'species': row['species'],
-            }
-            transition = row.get('transition')
-            if pd.notna(transition):
-                entry['transition'] = str(transition)
-            for float_col in ('a_coeff', 'e_upper'):
-                value = row.get(float_col)
-                if pd.notna(value):
-                    try:
-                        entry[float_col] = float(value)
-                    except (TypeError, ValueError):
-                        pass
-            iso_num = row.get('isotopologue')
-            if pd.notna(iso_num):
-                try:
-                    entry['isotopologue'] = int(iso_num)
-                except (TypeError, ValueError):
-                    pass
-            # Skips format_isotopologue_name(): that assumes HITRAN's bracket
-            # notation and would misformat plain user text. Shown as given.
-            iso_name = row.get('isotopologue_name')
-            if pd.notna(iso_name):
-                entry['isotopologue_name'] = str(iso_name)
-            rows.append(entry)
-        return rows
+        return contaminating_line_rows(self.contam_lines)
 
     def _combined_line_rows(self):
         """All currently loaded lines -- detection (HITRAN/custom) plus any
@@ -2808,35 +2773,7 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
         # Get cube wavelength unit
         cube_unit = getattr(self.cube_data, 'wave_unit', 'µm') if hasattr(self, 'cube_data') else 'µm'
 
-        for row in self.plotted_lines:
-            λ = SpeciesDialog.get_row_wavelength(row)
-
-            # Convert wavelength to cube units if needed
-            source_unit = row.get('wavelength_unit', 'µm')
-            try:
-                if cube_unit != source_unit and are_units_compatible(source_unit, cube_unit):
-                    λ_converted = convert_wavelength(λ, source_unit, cube_unit)
-                    λ = λ_converted
-            except Exception as e:
-                print(f"[DEBUG] Unit conversion failed for {row.get('species', 'Unknown')}: {e}")
-                # Use original wavelength if conversion fails
-
-            is_contam = row.get('source') == 'Contaminant'
-            line_color = "black" if is_contam else "darkred"
-            line_alpha = 0.7 if is_contam else 0.6
-            text_color = "black" if is_contam else "orange"
-
-            line = ax.axvline(λ, color=line_color, linestyle="--", alpha=line_alpha, picker=5)
-            # Store row data in the line for hover access
-            line.row_data = row
-            # Blended transform (x data, y axes-fraction) keeps the label flush
-            # with the top edge even if y-limits change later; y=1.01 clears the spine.
-            text = ax.text(
-                λ, 1.01, row["species"], transform=ax.get_xaxis_transform(),
-                rotation=90, va="bottom", ha="center",
-                fontsize=7, color=text_color
-            )
-            self.plotted_artists.extend([line, text])
+        self.plotted_artists = draw_line_markers(ax, self.plotted_lines, cube_unit)
 
         self.spec_canvas.draw()
 

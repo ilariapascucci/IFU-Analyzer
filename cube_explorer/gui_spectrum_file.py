@@ -24,7 +24,7 @@ from .spectrum_file import (
 )
 from .unit_converter import extract_value_from_quantity
 from .utils import NIRSPEC_GRATINGS
-from .visualization import SpectrumPlotter
+from .visualization import SpectrumPlotter, draw_error_bars
 
 # Buttons that need a cube. Each is turned off in spectrum-only mode.
 _CUBE_ONLY_BUTTONS = ("gauss_map_btn", "flux_map_btn", "continuum_pixel_btn")
@@ -310,9 +310,8 @@ class GuiSpectrumFileMixin:
         x = self._get_tab_wavelength("full")
         y = self._apply_continuum("full", self.original_spectrum)
         divisor = self._normalization_divisor("full", None)
-        self._error_bars = self.spec_plotter.ax.errorbar(
-            x, np.asarray(y, dtype=float) / divisor, yerr=np.asarray(error, dtype=float) / divisor,
-            fmt='o', markersize=3, color='black', elinewidth=1.2, capsize=2, alpha=1.0, zorder=3)
+        self._error_bars = draw_error_bars(
+            self.spec_plotter.ax, x, np.asarray(y, dtype=float) / divisor, np.asarray(error, dtype=float) / divisor)
 
 
 # ---------------- Load Fit and Load Fits ----------------

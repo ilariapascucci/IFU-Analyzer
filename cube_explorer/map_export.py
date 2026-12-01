@@ -13,12 +13,9 @@ import numpy as np
 
 from .fits_export import (_ascii_safe, build_2d_export_header, build_line_map_header, set_instrument_keywords,
                           write_fits_product)
-from .gaussian_fitter import fit_status_map
+from .gaussian_fitter import fit_status_map, gaussian_map_velocity
 from .line_catalog import fetch_hitran_data, match_nearest_hitran_line
-from .unit_converter import (
-    CGS_FLUX_NAME, gaussian_map_unit_labels, remove_systemic_velocity, spectral_axis_medium,
-    vacuum_um_to_cube_wavelength, wavelength_to_doppler_velocity,
-)
+from .unit_converter import CGS_FLUX_NAME, gaussian_map_unit_labels
 
 # parameter -> (name in the GUI list, key in the maps dict, file name part)
 GAUSSIAN_MAP_PARAMETERS = {
@@ -44,36 +41,18 @@ _FIXED_UNITS = {
 }
 
 
-def _gaussian_map_data(cube_data, maps, parameter, rest_wavelength, systemic_velocity):
+def _gaussian_map_data(maps, parameter):
     """
-    Give the 2D array of one Gaussian map parameter.
-    The Velocity map is built here from the line centers, as the GUI builds it.
+    Give the 2D array of one Gaussian map parameter, except the Velocity map (gaussian_map_velocity builds that).
     Fit Status and Success Mask are turned into numbers.
 
     Args:
-        cube_data (CubeData): Loaded cube that the map was fitted on
-        maps (dict): Result of create_gaussian_map()
+        maps (dict): Result of fit_gaussian_map()
         parameter (str): A key of GAUSSIAN_MAP_PARAMETERS
-        rest_wavelength (float): Rest wavelength of the line in um (vacuum), for the Velocity map
-        systemic_velocity (float): Systemic velocity in km/s, for the Velocity map
 
     Returns:
         data (numpy.ndarray): The 2D array
-
-    Raises:
-        ValueError: if the Velocity map has no rest wavelength, or the cube header does not say
-            if its wavelengths are in air or in vacuum
     """
-    if parameter == "velocity":
-        if rest_wavelength is None:
-            raise ValueError("The Velocity map needs rest_wavelength, in um (vacuum).")
-        medium = spectral_axis_medium(cube_data.header)
-        if medium is None:
-            raise ValueError("The cube header does not say if its wavelengths are in air or in vacuum "
-                             "(CTYPE3 must be WAVE or AWAV), so a rest wavelength cannot be compared.")
-        rest = float(vacuum_um_to_cube_wavelength(rest_wavelength, cube_data.wave_unit, medium))
-        velocity = wavelength_to_doppler_velocity(maps["center"], rest, cube_data.wave_unit)
-        return remove_systemic_velocity(velocity, systemic_velocity)
     if parameter == "fit_status":
         return fit_status_map(maps)
     if parameter == "success_mask":
@@ -115,7 +94,7 @@ def save_gaussian_map(cube_data, maps, parameter, out_path, lam_min, lam_max, pe
 
     Args:
         cube_data (CubeData): Loaded cube that the map was fitted on
-        maps (dict): Result of create_gaussian_map()
+        maps (dict): Result of fit_gaussian_map()
         parameter (str): One of "area", "area_error", "amplitude", "continuum", "center",
             "velocity", "sigma", "fwhm", "chi2", "fit_status", "success_mask"
         out_path (str): Path of the FITS file to write
@@ -132,13 +111,20 @@ def save_gaussian_map(cube_data, maps, parameter, out_path, lam_min, lam_max, pe
         None
 
     Raises:
-        ValueError: if the parameter is not known, or the Velocity map cannot be made
+        ValueError: if the parameter is not known, or the Velocity map cannot be made (no rest wavelength, the
+            header does not say air or vacuum, or the map was fitted on a shifted spectrum)
         OSError: if the file cannot be written
     """
     if parameter not in GAUSSIAN_MAP_PARAMETERS:
         raise ValueError(f"Unknown parameter '{parameter}'. Use one of: {', '.join(GAUSSIAN_MAP_PARAMETERS)}.")
     param_name = GAUSSIAN_MAP_PARAMETERS[parameter][0]
-    data = _gaussian_map_data(cube_data, maps, parameter, rest_wavelength, systemic_velocity)
+    if parameter == "velocity":
+        if rest_wavelength is None:
+            raise ValueError("The Velocity map needs rest_wavelength, in um (vacuum).")
+        data, rest, medium = gaussian_map_velocity(maps, rest_wavelength, cube_data.wave_unit, cube_data.header,
+                                                   systemic_velocity)
+    else:
+        data = _gaussian_map_data(maps, parameter)
     lam_min, lam_max = min(lam_min, lam_max), max(lam_min, lam_max)
     bunit = _gaussian_map_unit(cube_data, parameter, lam_min, lam_max)
 
@@ -158,8 +144,6 @@ def save_gaussian_map(cube_data, maps, parameter, out_path, lam_min, lam_max, pe
     if parameter == "continuum":
         extra["CONTMETH"] = "Mean of the baseline over the fit window"
     if parameter == "velocity":
-        medium = spectral_axis_medium(source_header)
-        rest = float(vacuum_um_to_cube_wavelength(rest_wavelength, cube_data.wave_unit, medium))
         label = rest_label if rest_label is not None else f"{rest_wavelength:.6f} um vacuum"
         extra["VREFWAV"] = (rest, "Rest wavelength that sets zero velocity")
         extra["VREFUNIT"] = (_ascii_safe(str(cube_data.wave_unit)), "Unit of VREFWAV")
@@ -229,7 +213,7 @@ def save_gaussian_maps(cube_data, maps, out_dir, lam_min, lam_max, parameters=No
 
     Args:
         cube_data (CubeData): Loaded cube that the map was fitted on
-        maps (dict): Result of create_gaussian_map()
+        maps (dict): Result of fit_gaussian_map()
         out_dir (str): Folder for the files. It is made if it does not exist.
         lam_min (float): Start of the fit window, in the wavelength unit of the cube
         lam_max (float): End of the fit window, in the wavelength unit of the cube

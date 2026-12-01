@@ -1226,7 +1226,7 @@ def fit_hitran_lines_collective(spectrum_x, spectrum_y, hitran_lines, continuum,
         hitran_lines (list): Dicts with 'lambda_micron' or 'wavelength', plus any metadata
             (species, transition, ...) the caller wants carried through to the result
         continuum (array): Continuum matching spectrum_x/spectrum_y, subtracted before fitting
-        header (astropy.io.fits.Header): For the erg/s/cm**2 area conversion (same rule as fit_line)
+        header (astropy.io.fits.Header): For the erg/s/cm**2 area conversion (same rule as fit_gaussian)
         wave_unit (str): Wavelength unit, same role as header
         contam_lines (pd.DataFrame): Optional. Has a 'line_wave_um' column and, if present, a
             'species' column. This function fits these lines too, so their flux does not

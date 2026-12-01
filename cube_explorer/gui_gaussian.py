@@ -11,18 +11,19 @@ from astropy.units import Quantity
 
 from .file_dialogs import save_file_name
 from .gui_sizing import fit_to_screen
+from .result_text import gaussian_fit_report, multi_gaussian_fit_report, BASELINE_FITTED, BASELINE_STRAIGHT
 from .gaussian_fitter import fit_gaussian_to_line, GaussianFitResult, save_gaussian_fit, DEFAULT_DETECTION_SIGMA, MIN_FINITE_POINTS, MIN_NOISE_POINTS
 from .gaussian_dialogs import GaussianMapWorker, GaussianMapResultsDialog, MultiGaussianFitWorker
 from .line_catalog import available_rest_line_species, collect_rest_line_candidates
 from .species_dialog import SpeciesDialog, RestLineDialog
 from .unit_converter import (
-    clean_flux_unit, clean_wave_unit, spectral_axis_medium, cube_wavelength_to_vacuum_um,
+    clean_wave_unit, require_spectral_axis_medium, cube_wavelength_to_vacuum_um,
 )
 from .utils import take_resolution_notes
 from .visualization import draw_spectrum_legend, draw_marker, draw_multi_gaussian_fits
 from .flux_map_extractor import (
     fit_auto_continuum, automatic_lines,
-    unreliable_area_error_reason, save_gaussian_parameters,
+    save_gaussian_parameters,
 )
 
 
@@ -320,7 +321,7 @@ class GuiGaussianMixin:
 
         # The tab's fitted continuum is the baseline if there is one, as in the multi-Gaussian fit.
         continuum = self.continuum_fitted.get(self.active_spectrum_tab)
-        baseline_source = "fitted continuum" if continuum is not None else "straight line between the window edges"
+        baseline_source = BASELINE_FITTED if continuum is not None else BASELINE_STRAIGHT
 
         try:
             result = fit_gaussian_to_line(
@@ -360,77 +361,17 @@ class GuiGaussianMixin:
         """
         wave_unit_raw = getattr(self.cube_data, 'wave_unit', 'spectral units')
         flux_unit_raw = getattr(self.cube_data, 'spectrum_flux_unit', None) or 'flux units'
-        wave_unit = clean_wave_unit(wave_unit_raw)
-        flux_unit = clean_flux_unit(flux_unit_raw)
-        
-        axis_name = "Velocity" if "km/s" in wave_unit or "m/s" in wave_unit else ("Wavelength" if wave_unit in ["Å", "µm", "nm"] else "Spectral axis")
-        
-        # The fitter knows whether the CGS conversion actually ran, so take the
-        # unit from the result rather than deriving it from the cube's units.
-        area_unit = result.area_unit or f"{flux_unit}·{wave_unit}"
 
-        slope_unit = f"{flux_unit}/{wave_unit}" if wave_unit not in flux_unit else flux_unit
-
-        # Echo back the boundaries the user clicked so the fitted values can be
-        # compared against what was actually asked for.
-        def _fmt_input(val):
-            """Format a boundary value with its wave unit, or 'not set'.
-
-            Args:
-                val (float): Boundary value, or None.
-
-            Returns:
-                text (str): Formatted value string.
-            """
-            return f"{val:.6f} {wave_unit}" if val is not None else "not set"
-
+        # The markers that the user clicked, so the report can show them next to the fitted values.
         left_x = getattr(self, 'gauss_left_x', None)
         peak_x = getattr(self, 'gauss_peak_x', None)
         right_x = getattr(self, 'gauss_right_x', None)
         noise_left_x = getattr(self, 'gauss_noise_left_x', None)
         noise_right_x = getattr(self, 'gauss_noise_right_x', None)
+        markers = {'fit_left': left_x, 'peak': peak_x, 'fit_right': right_x,
+                   'noise_left': noise_left_x, 'noise_right': noise_right_x}
+        results_text = gaussian_fit_report(result, wave_unit_raw, flux_unit_raw, markers, baseline_source)
 
-        # Noise is always optional and never feeds the fit itself -- only the
-        # normalized-residual display below -- so just report the point count.
-        n_points = len(result.x_data)
-        if noise_left_x is not None and noise_right_x is not None:
-            noise_text = (f"{_fmt_input(min(noise_left_x, noise_right_x))} - "
-                          f"{_fmt_input(max(noise_left_x, noise_right_x))} "
-                          f"({n_points} points in fit window)")
-        else:
-            noise_text = f"not set ({n_points} points in fit window)"
-
-        user_input_text = f"""USER INPUT:
-  Fit Left:              {_fmt_input(left_x)}
-  Peak:                  {_fmt_input(peak_x)}
-  Fit Right:             {_fmt_input(right_x)}
-  Noise region:          {noise_text}"""
-
-        results_text = f"""GAUSSIAN FIT RESULTS
-{'='*60}
-{user_input_text}
-
-FITTED PARAMETERS:
-  Center ({axis_name}):  {result.center:.6f} {wave_unit}
-  Amplitude:             {result.amplitude:.4e} {flux_unit}
-  Sigma (σ):             {result.sigma:.6g} {wave_unit}
-  FWHM:                  {result.fwhm:.6g} {wave_unit}
-
-INTEGRATED QUANTITIES:
-  Gaussian Area:         {result.area:.4e} {area_unit}
-  Equivalent Width:      {result.equivalent_width:.4e} {wave_unit}
-
-BASELINE:
-  Source:                {baseline_source}
-  Slope:                 {result.baseline_slope:.4e} {slope_unit}
-  Left endpoint:         {result.baseline_intercept:.4e} {flux_unit}
-
-FIT QUALITY:
-  R² (coefficient):      {result.r_squared:.4f}
-  Data points:           {len(result.x_data)}
-
-STATUS: {result.message}
-{'='*60}"""
         
         dlg = QDialog(self)
         dlg.setWindowTitle("Gaussian Fit Results")
@@ -805,139 +746,10 @@ STATUS: {result.message}
         Returns:
             None
         """
-        wave_unit = clean_wave_unit(self.cube_data.wave_unit)
-        flux_unit = clean_flux_unit(self.cube_data.spectrum_flux_unit or 'unknown unit')
-        fallback_area_unit = f"{flux_unit}·{wave_unit}"
-        failed_results = failed_results or []
-
-        header_line = f"Successfully fitted {len(fit_results)} lines"
-        if failed_results:
-            header_line += f" ({len(failed_results)} requested line(s) could not be fit -- see below)"
-        results_text = f"MULTI-GAUSSIAN FIT RESULTS\n{'='*70}\n{header_line}\n"
-        if velocity_shift_kms is not None:
-            results_text += (f"Applied a {velocity_shift_kms:+.2f} km/s wavelength shift to every line's "
-                              f"fixed center (estimated from these lines' own peaks) -- "
-                              f"'Center (λ)' below reflects this, 'Line λ (catalog)' does not.\n")
-
-        if failed_results:
-            results_text += f"\nSKIPPED / FAILED LINES:\n{'='*70}\n"
-            for idx, fail_info in enumerate(failed_results, 1):
-                result, line = fail_info['result'], fail_info['line']
-                wl = line.get('lambda_micron', line.get('wavelength'))
-                wl_text = f"{wl:.6f} {wave_unit}" if wl is not None else "N/A"
-                results_text += f"{idx}. {line.get('species', 'Unknown')} @ {wl_text}: {result.message}\n"
-
-        results_text += f"\nFITTED LINES (target and contaminant, by wavelength):\n{'='*70}\n"
-
-        # Interleaved by wavelength so the listing matches spectrum order;
-        # Line N / Contam N number within their own kind, not globally.
-        merged_entries = (
-            [('line', idx, fit_info) for idx, fit_info in enumerate(fit_results, 1)]
-            + [('contam', idx, contam_info) for idx, contam_info in enumerate(contam_results or [], 1)]
-        )
-        merged_entries.sort(key=lambda e: e[2]['result'].center)
-
-        for kind, idx, info in merged_entries:
-            result, line = info['result'], info['line']
-            area_err_text = f" ± {result.area_error:.4e}" if result.area_error is not None else ""
-            reason = unreliable_area_error_reason(result)
-            if reason == 'bound':
-                reliability_tag = "  [FLAG: sigma pinned at fit bound]"
-            elif reason == 'blend':
-                reliability_tag = "  [FLAG: error exceeds area]"
-            else:
-                reliability_tag = ""
-
-            if kind == 'contam':
-                results_text += (
-                    f"Contam {idx}: {line.get('species', 'Contaminant')} (not one of the "
-                    f"{len(fit_results)} target lines; shown in grey on the plot)\n"
-                    f"  Center (λ):            {result.center:.6f} {wave_unit}\n"
-                    f"  Amplitude:             {result.amplitude:.4e} {flux_unit}\n"
-                    f"  Integrated Area:       {result.area:.4e}{area_err_text} "
-                    f"{result.area_unit or fallback_area_unit}{reliability_tag}\n"
-                    f"  {'─'*60}\n"
-                )
-                continue
-
-            # Catalog identification -- present for HITRAN-sourced lines, absent for
-            # custom .lst catalogs, so each is only shown when the line dict has it.
-            catalog_wave = line.get('lambda_micron', line.get('wavelength'))
-            catalog_wave_text = f"{catalog_wave:.6f} {wave_unit}" if catalog_wave is not None else "N/A"
-            transition_text = line.get('transition') or "N/A"
-            a_coeff = line.get('a_coeff')
-            a_coeff_text = f"{a_coeff:.4e} s⁻¹" if a_coeff is not None else "N/A"
-            e_upper = line.get('e_upper')
-            e_upper_text = f"{e_upper:.2f} K" if e_upper is not None else "N/A"
-
-            results_text += f"""Line {idx}: {line.get('species', 'Unknown')}
-  Line λ (catalog):      {catalog_wave_text}
-  Transition:            {transition_text}
-  A coeff:               {a_coeff_text}
-  E_upper:               {e_upper_text}
-  Center (λ):            {result.center:.6f} {wave_unit}
-  Amplitude:             {result.amplitude:.4e} {flux_unit}
-  Sigma (σ):             {result.sigma:.6g} {wave_unit}
-  FWHM:                  {result.fwhm:.6g} {wave_unit}
-  Integrated Area:       {result.area:.4e}{area_err_text} {result.area_unit or fallback_area_unit}{reliability_tag}
-  R²:                    {result.r_squared:.4f}\n  {'─'*60}\n"""
-
-        def _sum_area(results_list):
-            """Sum area across results only if they share one area_unit;
-            refuses to sum mismatched units rather than guessing.
-
-            Args:
-                results_list (list): {'line', 'result'} dicts to sum.
-
-            Returns:
-                result (tuple): (total, unit_text) if all results share a
-                    unit; (None, note) explaining why not, otherwise.
-            """
-            if not results_list:
-                return 0.0, fallback_area_unit
-            units = {r['result'].area_unit or fallback_area_unit for r in results_list}
-            if len(units) == 1:
-                return sum(r['result'].area for r in results_list), units.pop()
-            return None, f"cannot sum -- mixed units across lines ({', '.join(sorted(units))})"
-
-        total_flux, total_flux_unit = _sum_area(fit_results)
-        r2_values = [fit_info['result'].r_squared for fit_info in fit_results]
-        mean_r2 = np.mean(r2_values) if r2_values else float('nan')
-        n_good = sum(1 for r2 in r2_values if r2 >= 0.5)
-
-        # Quadrature sum over reliable lines' area_error only; an unreliable
-        # line's area still counts in total_flux, just not its error.
-        reliable_fits = [fit_info for fit_info in fit_results if unreliable_area_error_reason(fit_info['result']) is None]
-        area_errors = [fit_info['result'].area_error for fit_info in reliable_fits]
-        total_flux_error = (float(np.sqrt(sum(e ** 2 for e in area_errors)))
-                             if total_flux is not None and area_errors and all(e is not None for e in area_errors)
-                             else None)
-
-        results_text += f"\nOVERALL:\n  Total lines fitted:    {len(fit_results)}\n"
-        if total_flux is not None:
-            err_text = f" ± {total_flux_error:.4e}" if total_flux_error is not None else ""
-            results_text += f"  Total Integrated Flux: {total_flux:.4e}{err_text} {total_flux_unit}\n"
-        else:
-            results_text += f"  Total Integrated Flux: {total_flux_unit}\n"
-        results_text += f"  Mean R²:               {mean_r2:.4f}\n"
-        results_text += f"  Lines with R² >= 0.5:  {n_good}/{len(fit_results)}\n"
-
-        if contam_results:
-            total_contam_flux, total_contam_flux_unit = _sum_area(contam_results)
-            if total_contam_flux is not None:
-                results_text += f"  Total Contaminant Flux: {total_contam_flux:.4e} {total_contam_flux_unit}\n"
-            else:
-                results_text += f"  Total Contaminant Flux: {total_contam_flux_unit}\n"
-
-        poor_fits = [fit_info for fit_info in fit_results if fit_info['result'].r_squared < 0.5]
         contam_loaded = getattr(self, 'contam_lines', None) is not None and len(self.contam_lines) > 0
-        if poor_fits and not contam_loaded:
-            results_text += (
-                f"\nNOTE: {len(poor_fits)} line(s) have R² < 0.5. If any of these overlap a "
-                f"real feature from another species (not in this line list), it has no "
-                f"template of its own and can distort nearby lines' amplitudes. Load one via "
-                f"the \"Contam. Lines\" button, then run Multi-Gaussian Fit again.\n"
-            )
+        results_text = multi_gaussian_fit_report(
+            fit_results, contam_results, self.cube_data.wave_unit,
+            self.cube_data.spectrum_flux_unit or 'unknown unit', velocity_shift_kms, failed_results, contam_loaded)
 
         dlg = QDialog(self)
         dlg.setWindowTitle("Multi-Gaussian Fit Results")
@@ -1294,10 +1106,10 @@ STATUS: {result.message}
         if self.gauss_peak_x is None:
             return None, "The peak is not set."
         wave_unit = self.cube_data.wave_unit
-        medium = spectral_axis_medium(self.cube_data.header)
-        if medium is None:
-            return None, ("The cube header does not say if its wavelengths are in air or in vacuum "
-                          "(CTYPE3 must be WAVE or AWAV), so a rest wavelength cannot be compared.")
+        try:
+            medium = require_spectral_axis_medium(self.cube_data.header)
+        except ValueError as exc:
+            return None, str(exc)
         lam_min = min(self.gauss_left_x, self.gauss_right_x)
         lam_max = max(self.gauss_left_x, self.gauss_right_x)
         try:

@@ -255,10 +255,10 @@ Bring several images to one resolution in a single step.
 `cube_explorer/api.py` gives the analysis functions of the GUI without the GUI. Use it in scripts and in Jupyter notebooks. The functions return plain Python objects, NumPy arrays, and dictionaries.
 
 ```python
-from cube_explorer.api import load_cube, fit_line
+from cube_explorer.api import load_cube, fit_gaussian
 
 cube = load_cube("my_data.fits")
-result = fit_line(wavelength=cube.wavelength, spectrum=cube.spectrum, x1=7.43, x2=7.49)
+result = fit_gaussian(wavelength=cube.wavelength, spectrum=cube.spectrum, x1=7.43, x2=7.49)
 print(f"Line centre: {result.center:.4f} um, FWHM: {result.fwhm:.4f} um")
 ```
 
@@ -266,15 +266,17 @@ print(f"Line centre: {result.center:.4f} um, FWHM: {result.fwhm:.4f} um")
 | ------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Load data           | `load_cube`, `load_spectrum`, `load_fit`, `extract_pixel_spectrum`, `extract_region_spectrum`, `save_spectrum` |
 | Continuum           | `fit_auto_continuum`, `fit_custom_continuum`, `select_continuum_points`, `save_continuum_points`, `load_continuum_points`, `save_continuum_masks`, `load_continuum_masks`, `save_continuum_cubes` |
-| Gaussian fitting    | `fit_line`, `fit_hitran_lines`, `create_gaussian_map`, `create_velocity_map`, `export_residual_cube` |
+| Gaussian fitting    | `fit_gaussian`, `fit_multi_gaussian`, `fit_gaussian_map`, `create_velocity_map`, `export_residual_cube` |
 | Flux                | `extract_flux`, `create_flux_map`                                                                           |
 | Save maps (FITS)    | `save_gaussian_map`, `save_gaussian_maps`, `save_flux_map`, `save_line_maps`, `save_rotational_diagram_map_fits` |
 | Rotational diagrams | `calculate_fluxes` ("Calculate Fluxes"), `run_fit` ("Run Fit", from the line fluxes), `rotational_diagram` (the same fit from your own flux numbers), `create_rotational_diagram_map` ("Calculate Maps", "Convolve Maps" and "Run Map" in one call), `fit_summed_spectrum` (the fit of the summed spectrum of the cubes, as Run Map shows it), `fit_map_pixel` (a click on a pixel of the map), `load_contaminating_lines` ("Load Contaminating Lines") |
 | Regions and slices  | `make_region_mask`, `save_region`, `load_region`, `slice_stats` (the stats panel of a slice or a region) |
 | 2D images           | `load_image`, `rotate_image`, `save_image_fits`, `save_contours`, `load_contours`, `superimpose`, `batch_convolution` |
 | Rotational-diagram tables | `save_line_fluxes`, `load_line_fluxes`, `save_rotational_fit` |
-| Plots               | `plot` (spectrum with continuum, fit and markers), `plot_contours` |
-| Helpers             | `fetch_hitran_lines`, `doppler_shift_factor` |
+| Plots               | `plot` (spectrum with continuum, fit and markers; slices; every map), `plot_contours` |
+| Text of the result windows | `fit_report` (Gaussian Fit Results and Multi-Gaussian Fit Results), `diagram_report` (Rotational Diagram Results), `map_statistics` (Show Statistics of a map), `pixel_report` (the window of one pixel) |
+| Doppler shift       | `apply_doppler_shift`, `revert_doppler_shift`, `doppler_shift_factor` |
+| Helpers             | `fetch_hitran_lines`, `find_rest_lines` |
 | Rotational-diagram map, one step at a time | `calculate_maps`, `convolution_preview`, `convolve_maps`, `run_map`, `load_line_map` |
 
 - Each function has a docstring with its arguments and an example. Use `help(function_name)` to read it.
@@ -282,9 +284,12 @@ print(f"Line centre: {result.center:.4f} um, FWHM: {result.fwhm:.4f} um")
 - `notebooks/api_tutorial.ipynb` calls the functions on the sample data in `docs_data/`, one workflow after the other. `python test_api_notebook.py` runs every cell and prints [OK] or [ERROR]. It takes about 10 minutes.
 - `calculate_fluxes(cubes, lines)` is "Calculate Fluxes": it sums the spectrum of the cube that covers each line (inside a region if you give `region_masks`) and fits the lines of one cube together. `run_fit(lines, dist_pc=...)` is "Run Fit": it fits the rotational diagram to those fluxes, with `fit_opr=True` for the Fit OPR box and `opr_grid` for its Advanced boxes. A line that is an upper limit is fitted with its flux limit, as the window does.
 - `slice_stats(cube, index, region=...)` gives the numbers and the text of the stats panel of a slice, for the whole slice, a region or one pixel. `plot(cube, slice=index, region=...)` draws the region on the slice. A region is `(shape, coords)`, for example `('CIRCLE', (10, 24, 8, 22))`, or `('POLYGON', None, vertices)`, or `('POINT', (x, y))`.
-- `plot` draws the plots of the main application with the same drawing code, so a plot from the API is the same plot as in the window (I compared the pixels). It picks the plot from what you give it: a cube or wavelengths and flux (a spectrum, with `continuum=`, `fit=` and the markers Fit Left, Peak, Fit Right, Noise Left and Noise Right), a cube with `slice=` (one slice), the result of `create_gaussian_map` (`plot(maps, 'area', cube=cube)`, and `plot(maps, 'fit', cube=cube, pixel=(x, y))` for the fit of one pixel), the result of `create_flux_map` (`'flux'`, `'detection'`, `'contam_flux'`, `'contam_detection'`), the result of `run_map` or `create_rotational_diagram_map` (`'temperature'`, `'column_density'`, and so on), the result of `calculate_maps` or `convolve_maps` with the wavelength of a line (the flux map of that line, as the PNG of Save Maps), and the result of `rotational_diagram`, `fit_summed_spectrum` or `fit_map_pixel` (the rotational diagram). A spectrum plot returns the matplotlib axes and accepts `ax=` and `xlim=`. The other plots have their own axes and a colorbar. The function loads PyQt5 when you call it, but it opens no window.
-- The equivalent width of a line is `fit.equivalent_width` on the result of `fit_line`. It is the "Equivalent Width" of the Gaussian Fit Results window.
-- `create_gaussian_map(cube, fit)` takes the fit window and the noise region from the markers of a `fit_line` result (`fit.fit_window`, `fit.noise_window`), as the GUI takes them from Fit Left, Fit Right, Noise Left and Noise Right. The fit must have a noise region, because the GUI asks for one. You can also give `lam_min`, `lam_max`, `noise_min` and `noise_max` instead of a fit.
+- `plot` draws the plots of the main application with the same drawing code, so a plot from the API is the same plot as in the window (I compared the pixels). It picks the plot from what you give it: a cube or wavelengths and flux (a spectrum, with `continuum=`, `fit=` and the markers Fit Left, Peak, Fit Right, Noise Left and Noise Right), a cube with `slice=` (one slice), the result of `fit_gaussian_map` (`plot(maps, 'area', cube=cube)`, and `plot(maps, 'fit', cube=cube, pixel=(x, y))` for the fit of one pixel), the result of `create_flux_map` (`'flux'`, `'detection'`, `'contam_flux'`, `'contam_detection'`), the result of `run_map` or `create_rotational_diagram_map` (`'temperature'`, `'column_density'`, and so on), the result of `calculate_maps` or `convolve_maps` with the wavelength of a line (the flux map of that line, as the PNG of Save Maps), and the result of `rotational_diagram`, `fit_summed_spectrum` or `fit_map_pixel` (the rotational diagram). A spectrum plot returns the matplotlib axes and accepts `ax=` and `xlim=`. The other plots have their own axes and a colorbar. The function loads PyQt5 when you call it, but it opens no window.
+- `plot` has the display options of the window. `scale=` is the Scale tool (Linear, Log or Power, with a color range from values or from percentiles) for a slice and for every map. A map of flags or counts has fixed colors, so a scale for it gives an error. For a spectrum, `normalize=True` is the Normalize check box, `subtract_continuum=True` is Subtract Continuum (it needs `continuum=`), `lines=` and `contam_lines=` are Show Lines, and `error_bars=True` is the Error bars check box (for a spectrum from `load_spectrum` with an error column). The margins of a normalized plot fit its tick labels. In the window they keep the size of the plot before you tick Normalize, so the margins can differ by a few pixels.
+- `fit_report`, `diagram_report`, `map_statistics` and `pixel_report` give the texts of the result windows. They use the same functions as the windows, so the text is the same. `fit_report(fit, cube)` takes the result of `fit_gaussian`, `fit_multi_gaussian` or `load_fit`. `map_statistics(maps, 'area', cube=cube)` is Show Statistics of a map. `pixel_report(maps, cube, (x, y))` is the window that opens when you click a pixel. `diagram_report(fit, dist_pc=..., r_au=...)` is the text of Run Fit.
+- `apply_doppler_shift(cube, velocity)` is Apply Shift of the Full spectrum: it moves `cube.wavelength` to the rest frame, and the functions that you call after it work on the shifted wavelengths, as in the window. A shift on top of a shift adds to it. `revert_doppler_shift(cube)` undoes every shift. `cube.shift_factor` is the shift. `save_spectrum` writes it, and `fit_gaussian_map` keeps it with the map. A map from a shifted cube has no velocity map, as in the window. The window clears the fits when you shift. Here `fit_gaussian_map` refuses a fit from before the shift, so you make the fit again.
+- The equivalent width of a line is `fit.equivalent_width` on the result of `fit_gaussian`. It is the "Equivalent Width" of the Gaussian Fit Results window.
+- `fit_gaussian_map(cube, fit)` takes the fit window and the noise region from the markers of a `fit_gaussian` result (`fit.fit_window`, `fit.noise_window`), as the GUI takes them from Fit Left, Fit Right, Noise Left and Noise Right. The fit must have a noise region, because the GUI asks for one. You can also give `lam_min`, `lam_max`, `noise_min` and `noise_max` instead of a fit.
 - `cube.spectrum`, `extract_pixel_spectrum`, and `extract_region_spectrum` give an astropy quantity: Jy for a cube in MJy/sr, the same as the GUI. The fit functions read the unit from the quantity, so `header=cube.header` still gives the right flux in erg/s/cm². The cube itself (`cube.cube`, `cube.header`, the slices, and the maps) stays in MJy/sr. For plain numbers, use `cube.spectrum.value`.
 - The save functions write the files of the Export and Save buttons of the GUI. `save_gaussian_map` and `save_flux_map` write one FITS file. `save_line_maps` writes the flux map of each line in a folder, or in one .zip file, as "Save Maps" does. It writes no PNG files.
 - `save_region` and `load_region` use the region file of "Save Region" and "Import Region" in the GUI. The file holds sky coordinates, so a region saved on one cube loads on another image of the same field. A polygon can change by a few pixels on its edge when it loads, because the sky coordinates are rounded.
@@ -398,7 +403,7 @@ python main.py
    - Click "Fit Left", then click the spectrum to mark the left edge of the fit window.
    - Click "Peak", then click the spectrum to mark the line peak.
    - Click "Fit Right", then click the spectrum to mark the right edge. "Fit Left" must be to the left of "Fit Right".
-   - Optionally, mark a line-free noise region with "Noise Left" and "Noise Right". In a single-line fit, the noise region does not change the fitted numbers. The Save Fit file records it. In a script, give it as `noise_min` and `noise_max` to `fit_line`.
+   - Optionally, mark a line-free noise region with "Noise Left" and "Noise Right". In a single-line fit, the noise region does not change the fitted numbers. The Save Fit file records it. In a script, give it as `noise_min` and `noise_max` to `fit_gaussian`.
    - Click "Fit Gaussian" to run the fit.
    - Read the fit results: the centre, the amplitude, the width, the area, the baseline, and R².
    - Click "Save Fit..." in the results window to save the fit. Click "Load Fit" later to see the same fit again, with its five markers, on the same spectrum.
@@ -621,6 +626,7 @@ IFU-Analyzer/
 │   ├── continuum_dialog.py                   # Automatic-continuum parameter dialog
 │   ├── custom_continuum.py                   # Interactive continuum anchor-point selector
 │   ├── pixel_diagnostics.py                  # Pixel-level fit-inspection dialog
+│   ├── result_text.py                        # The texts of the result windows (GUI-free), shared by the windows and the API
 │   ├── flux_map_dialogs.py                   # Flux-map configuration dialog, worker, and results dialog
 │   ├── gaussian_dialogs.py                   # Gaussian-map worker and results dialog
 │   ├── species_dialog.py                     # Line-selection dialog ("Show Lines")

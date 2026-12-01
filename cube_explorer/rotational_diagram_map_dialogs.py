@@ -20,14 +20,15 @@ from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg, NavigationTool
 from matplotlib.figure import Figure
 
 from .file_dialogs import save_file_name
-from .gui_mixins import CancellableWorker, MapResultsDialogMixin, make_legend_checkbox, make_panel_button, make_selectable
+from .gui_mixins import (CancellableWorker, MapResultsDialogMixin, make_legend_checkbox, make_panel_button,
+                         show_text_dialog)
 from .unit_converter import CGS_FLUX_NAME, cgs_flux_label
 from .gui_sizing import fit_to_screen
 from .rotational_diagram_map import (
     save_rotational_diagram_map_fits,
     fit_map_pixel, calculate_maps, run_map,
     fit_summed_spectrum,
-    STATUS_OK, STATUS_NO_DATA, STATUS_TOO_FEW_LINES, STATUS_FIT_FAILED,
+    STATUS_OK,
     ORIGINAL_PX_UL, ORIGINAL_PX_DETECTION,
 )
 from .rotational_diagram_h2_fitter import model_1T, model_2T
@@ -40,8 +41,10 @@ from .gui_region_selection import RegionSelectionMixin
 from .visualization import SlicePlotter, draw_map
 from .colormap_dialog import ColorMapDialog
 from .scale_dialog import ScaleDialog, ScaleSettings, build_norm, scaling_stats_text
+from .result_text import (pixel_result_text, rot_diagram_map_statistics_text,
+                          line_flux_map_statistics_text)
 from .visualization import (
-    ROT_DIAGRAM_MAP_PARAMS as _PARAMS, ROT_DIAGRAM_CATEGORICAL_KEYS as _CATEGORICAL_KEYS, column_unit,
+    ROT_DIAGRAM_MAP_PARAMS as _PARAMS, ROT_DIAGRAM_CATEGORICAL_KEYS as _CATEGORICAL_KEYS,
     rot_diagram_map_data, draw_rot_diagram_map, plot_rot_diagram,
 )
 
@@ -187,122 +190,6 @@ class CombineMapsWorker(CancellableWorker):
         except Exception as exc:
             self.error.emit(f"{exc}\n{traceback.format_exc()}")
 
-
-def input_lines(r_au, dist_pc, per_pixel=False):
-    """
-    The emitting radius and distance lines of a results text, the Run Fit wording.
-    A fit of one pixel divides by the area of that pixel, so it names the pixel and not a radius.
-
-    Args:
-        r_au (float): Emitting radius in au, or None if the user left it empty
-        dist_pc (float): Distance in pc
-        per_pixel (bool): True for the fit of one pixel of a map
-
-    Returns:
-        lines (str): "Emitting radius = ... au" or "Emitting area = one pixel", and "Distance = ... pc", one per line
-    """
-    if per_pixel and r_au is not None:
-        emitting = "Emitting area = one pixel"
-    else:
-        emitting = f"Emitting radius = {'not set' if r_au is None else f'{r_au:g} au'}"
-    return f"{emitting}{chr(10)}Distance = {dist_pc:g} pc{chr(10)}"
-
-
-def _opr_line(results):
-    """
-    One text line describing the OPR the fit used, the Run Fit wording.
-
-    Args:
-        results (dict): A rotational_diagram result dict
-
-    Returns:
-        line (str): "OPR = 3.00 (fixed)", "OPR = ... (fitted)", or "" for non-H2
-    """
-    if "OPR" not in results:
-        return ""
-    if "OPR_err" in results:
-        return f"OPR = {results['OPR']:.3f} ± {results['OPR_err']:.3f} (fitted)\n"
-    return f"OPR = {results['OPR']:.2f} (fixed)\n"
-
-
-def _fit_block(results, r_au, dist_pc, per_pixel=False):
-    """
-    The "--- 1T FIT ---" or "--- 2T FIT ---" block, formatted like Run Fit's
-    show_results -- whichever of '1T'/'2T' is present in `results`.
-
-    Args:
-        results (dict): A rotational_diagram result dict with a '1T' or '2T' entry
-        r_au (float): Emitting radius in au, or None
-        dist_pc (float): Distance in pc
-        per_pixel (bool): True for the fit of one pixel of a map
-
-    Returns:
-        text (str): The radius, distance and OPR lines plus the fit's temperature(s) and column density(s)
-    """
-    unit = column_unit(r_au)
-    text = input_lines(r_au, dist_pc, per_pixel) + _opr_line(results)
-    if "1T" in results:
-        r1 = results["1T"]
-        text += (
-            "\n--- 1T FIT ---\n"
-            + f"T = {r1['T']:.1f} ± {r1['dT']:.1f} K\n"
-            + f"Ncol = {r1['Ncol']:.2e} ± {r1['dNcol']:.2e} {unit}\n"
-        )
-    if "2T" in results:
-        r2 = results["2T"]
-        text += (
-            "\n--- 2T FIT ---\n"
-            + f"T1 = {r2['T1']:.1f} ± {r2.get('dT1', float('nan')):.1f} K\n"
-            + f"T2 = {r2['T2']:.1f} ± {r2.get('dT2', float('nan')):.1f} K\n"
-            + f"Ncol1 = {r2['Ncol1']:.2e} ± {r2.get('dNcol1', float('nan')):.2e} {unit}\n"
-            + f"Ncol2 = {r2['Ncol2']:.2e} ± {r2.get('dNcol2', float('nan')):.2e} {unit}\n"
-        )
-    return text
-
-
-def region_result_text(region, r_au, dist_pc):
-    """
-    Run-Fit-style block for the whole-cube summed spectrum.
-
-    Args:
-        region (dict): The 'region_fit' entry of a map result, or None
-        r_au (float): Emitting radius in au, or None
-        dist_pc (float): Distance in pc
-
-    Returns:
-        text (str): The header, 1T block, and spaxel count, or a short note
-    """
-    bar = "=" * 50
-    head = (f"{bar}\nROTATIONAL DIAGRAM ANALYSIS RESULTS\n"
-            f"(whole-cube summed spectrum -- same as Run Fit)\n{bar}\n\n")
-    if not region or region.get("status") != STATUS_OK:
-        reason = region.get("reason", "no data") if region else "not available"
-        return head + f"No region fit: {reason}\n{bar}\n"
-    tail = f"\nSpaxels summed: {region.get('n_pixels', 0)}"
-    if region.get("n_cubes"):
-        tail += f" (across {region['n_cubes']} cubes)"
-    return head + _fit_block(region["results"], r_au, dist_pc) + tail + f"\n{bar}\n"
-
-
-def pixel_result_text(x, y, out, r_au, dist_pc):
-    """
-    Format one pixel's fit like the Run Fit results panel.
-
-    Args:
-        x (int): Spatial x index
-        y (int): Spatial y index
-        out (dict): fit_map_pixel output
-        r_au (float): Emitting radius in au, or None
-        dist_pc (float): Distance in pc
-
-    Returns:
-        text (str): Multi-line summary
-    """
-    bar = "=" * 50
-    head = f"{bar}\nROTATIONAL DIAGRAM ANALYSIS RESULTS -- PIXEL ({x}, {y})\n{bar}\n\n"
-    if out.get("status") != STATUS_OK:
-        return head + f"No fit: {out.get('reason', 'n/a')}\nLines used: {out.get('n_lines', 0)}\n{bar}\n"
-    return head + _fit_block(out["results"], r_au, dist_pc, per_pixel=True) + f"\nLines used: {out['n_lines']}\n{bar}\n"
 
 
 def pixel_result_html(text, highlight=None):
@@ -819,75 +706,10 @@ class RotDiagMapResultsDialog(QDialog):
         Returns:
             None
         """
-        status = self.result["status"]
-        ok = status == STATUS_OK
-        total = status.size
-        n_ok = int(ok.sum())
         min_lines = self.fit_kwargs.get("min_lines", self.result.get("min_lines", 3))
-        t_cap = self.result.get("t_cap", 3000.0)
+        text = rot_diagram_map_statistics_text(self.result, self.fit_kwargs["r_au"], self.fit_kwargs["dist_pc"], min_lines)
 
-        # Region fit first, Run-Fit style, then the per-pixel spread.
-        lines = region_result_text(self.result.get("region_fit"), self.fit_kwargs["r_au"],
-                                   self.fit_kwargs["dist_pc"]).splitlines() + [""]
-        lines += ["PER-PIXEL SPREAD", "=" * 50, ""]
-
-        def _block(name, arr, fmt):
-            """Format one parameter's median/min/max/std over the fitted pixels.
-
-            Args:
-                name (str): Section heading to print.
-                arr (ndarray): Per-pixel values for this parameter.
-                fmt (str): Format spec applied to each printed number.
-
-            Returns:
-                lines (list): Text lines for this section, including a trailing blank line.
-            """
-            # Upcast from float32: Ncol's ~1e17-1e21 range overflows float32
-            # during std's internal squaring, wrongly reporting inf.
-            vals = arr[ok].astype(np.float64)
-            vals = vals[np.isfinite(vals)]
-            if not vals.size:
-                return [f"{name}:", "  (no fitted pixels)", ""]
-            return [
-                f"{name}:",
-                f"  Median:  {format(np.median(vals), fmt)}",
-                f"  Min/Max: {format(np.min(vals), fmt)} / {format(np.max(vals), fmt)}",
-                f"  Std:     {format(np.std(vals), fmt)}",
-                "",
-            ]
-
-        t1_label = "TEMPERATURE T1 (K)" if self.fit2t else "TEMPERATURE (K)"
-        unit = column_unit(self.fit_kwargs["r_au"])
-        ncol1_label = f"COLUMN DENSITY N_u T1 ({unit})" if self.fit2t else f"COLUMN DENSITY N_u ({unit})"
-        lines += _block(t1_label, self.result["T"], ".1f")
-        lines += _block(ncol1_label, self.result["Ncol"], ".3e")
-        if self.fit2t:
-            lines += _block("TEMPERATURE T2 (K)", self.result["T2"], ".1f")
-            lines += _block(f"COLUMN DENSITY N_u T2 ({unit})", self.result["Ncol2"], ".3e")
-        lines += _block("LINES USED PER FITTED PIXEL", self.result["n_lines"].astype(float), ".1f")
-
-        n_ceiling = int(np.sum(ok & (self.result["T"] >= 0.99 * t_cap)))
-        if self.fit2t:
-            n_ceiling += int(np.sum(ok & (self.result["T2"] >= 0.99 * t_cap)))
-        lines += ["PIXEL STATUS:", f"  Fitted:     {n_ok:,} ({100 * n_ok / total:.1f}%)"]
-        lines.append(f"    of which T at the highest value that the fit allows (≥ {t_cap:.0f} K): {n_ceiling:,}")
-        lines.append(f"  Not fitted: {total - n_ok:,}")
-        lines.append(f"    no data: {int(np.sum(status == STATUS_NO_DATA)):,}")
-        lines.append(f"    too few lines (< {min_lines} detections): {int(np.sum(status == STATUS_TOO_FEW_LINES)):,}")
-        lines.append(f"    fit failed: {int(np.sum(status == STATUS_FIT_FAILED)):,}")
-
-        dlg = QDialog(self)
-        dlg.setWindowTitle("Rotational Diagram Map Statistics")
-        dlg.resize(520, 520)
-        v = QVBoxLayout(dlg)
-        body = QLabel("\n".join(lines))
-        body.setStyleSheet("font-family: monospace; white-space: pre;")
-        make_selectable(body)
-        v.addWidget(body)
-        close_btn = QPushButton("Close")
-        close_btn.clicked.connect(dlg.accept)
-        v.addWidget(close_btn)
-        dlg.exec_()
+        show_text_dialog(self, "Rotational Diagram Map Statistics", text, (520, 520))
 
     def _export_fits(self):
         """
@@ -1596,33 +1418,8 @@ class LineFluxMapDialog(MapResultsDialogMixin, QDialog):
         Returns:
             None
         """
-        dlg = QDialog(self)
-        dlg.setWindowTitle("Statistics")
-        dlg.resize(420, 260)
-        layout = QVBoxLayout(dlg)
-
-        data = np.asarray(self.flux_map, dtype=float)
-        finite = data[np.isfinite(data)]
-        pct = 100 * finite.size / data.size if data.size else 0.0
-        stats = f"{self.molecule.upper()} FLUX @ {self.wavelength:.6f} um\n" + "=" * 45 + "\n\n"
-        if finite.size > 0:
-            stats += f"FLUX ({cgs_flux_label()}):\n"
-            stats += f"  Count: {finite.size:,}/{data.size:,} ({pct:.1f}%)\n"
-            stats += f"  Sum:   {np.sum(finite):.4e}\n"
-            stats += f"  Mean:  {np.mean(finite):.4e}\n"
-            stats += f"  Std:   {np.std(finite):.4e}\n"
-            stats += f"  Min/Max: {np.min(finite):.4e} / {np.max(finite):.4e}\n"
-        else:
-            stats += "No valid pixels.\n"
-
-        label = QLabel(stats)
-        label.setStyleSheet("font-family: monospace; white-space: pre;")
-        make_selectable(label)
-        layout.addWidget(label)
-        close_btn = QPushButton("Close")
-        close_btn.clicked.connect(dlg.accept)
-        layout.addWidget(close_btn)
-        dlg.exec_()
+        stats = line_flux_map_statistics_text(self.molecule, self.wavelength, self.flux_map)
+        show_text_dialog(self, "Statistics", stats, (420, 260))
 
     def _export_fits(self):
         """

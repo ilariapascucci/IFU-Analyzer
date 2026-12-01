@@ -6,7 +6,8 @@ import numpy as np
 from matplotlib.text import Text
 from PyQt5.QtWidgets import QTabBar, QCheckBox, QPushButton, QMenu
 
-from .visualization import HIDDEN_LEGEND_GROUPS, LEGEND_GROUPS, draw_spectrum_legend, draw_continuum, draw_zero_level
+from .visualization import (HIDDEN_LEGEND_GROUPS, LEGEND_GROUPS, draw_spectrum_legend, draw_continuum, draw_zero_level,
+                            spectrum_peak, normalization_divisor, spectrum_overlay_converter)
 
 
 class GuiSpectrumMixin:
@@ -147,14 +148,7 @@ class GuiSpectrumMixin:
         Returns:
             peak (float): The Full spectrum's maximum finite value, or None.
         """
-        original = getattr(self, 'original_spectrum', None)
-        if original is None:
-            return None
-        y = np.asarray(original, dtype=float)
-        finite = y[np.isfinite(y)]
-        if finite.size == 0:
-            return None
-        return float(finite.max())
+        return spectrum_peak(getattr(self, 'original_spectrum', None))
 
     def _normalization_divisor(self, tab, y):
         """Find the number that the plot divides a tab's trace by. This is the
@@ -178,8 +172,7 @@ class GuiSpectrumMixin:
             return float(finite.max())
         if not self.spectrum_normalized:
             return 1.0
-        peak = self._full_spectrum_peak()
-        return peak if peak and peak > 0 else 1.0
+        return normalization_divisor(self._full_spectrum_peak())
 
     def _maybe_normalize(self, y):
         """Divide by Full's peak if Normalize is on; otherwise return as-is.
@@ -230,22 +223,7 @@ class GuiSpectrumMixin:
         self_normalize = {"left": self.self_normalize_left, "right": self.self_normalize_right}.get(tab, False)
         trace = self._apply_continuum(tab, self._get_tab_raw_flux(tab)) if self_normalize else None
         divisor = self._normalization_divisor(tab, trace)
-
-        def convert(x, y):
-            """Convert one raw-flux curve to the units of the plotted spectrum.
-
-            Args:
-                x (numpy.ndarray): Wavelengths of the curve, on the tab's wavelength axis.
-                y (numpy.ndarray): Raw flux values of the curve.
-
-            Returns:
-                y (numpy.ndarray): The curve in the units of the plotted spectrum.
-            """
-            y = np.asarray(y, dtype=float)
-            if continuum is not None:
-                y = y - np.interp(x, grid, continuum)
-            return y / divisor
-        return convert
+        return spectrum_overlay_converter(grid, continuum, divisor)
 
     def _mark_slice_indicator_set(self, target):
         """Record that the user explicitly picked a wavelength for this side
@@ -544,7 +522,8 @@ class GuiSpectrumMixin:
         if continuum_shown and continuum_fit is not None:
             x_t = tab_x(tab)
             if len(continuum_fit) == len(x_t):
-                self._continuum_line_artist.set_data(x_t, np.asarray(continuum_fit, dtype=float))
+                # The line is drawn in the units of the plotted spectrum, so it follows Normalize.
+                self._continuum_line_artist.set_data(x_t, self._overlay_converter()(x_t, continuum_fit))
                 self._continuum_line_artist.set_visible(True)
             else:
                 self._continuum_line_artist.set_visible(False)

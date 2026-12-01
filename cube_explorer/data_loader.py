@@ -12,7 +12,9 @@ from astropy.wcs import WCS
 from .utils import TELESCOPE_LOADERS, detect_instrument, infer_spec_axis, get_wavelength
 from .fits_export import build_2d_export_header, write_fits_product
 from .spectrum_file import prepare_spectrum, normalize_wave_unit
-from .unit_converter import spectrum_flux_density_unit, _string_to_astropy_unit
+from .unit_converter import (
+    spectrum_flux_density_unit, _string_to_astropy_unit, doppler_velocity_to_wavelength_factor, SPEED_OF_LIGHT_KMS,
+)
 
 class CubeData:
     """
@@ -37,6 +39,9 @@ class CubeData:
         flux_unit (str): Unit of the pixel values of the cube (erg/cm**2*s*Angstrom, MJy/sr)
         spectrum_error (array): Flux error of each point of spectrum, or None. Only a spectrum file gives it.
         header_comments (list): The comment lines of the spectrum file, or None for a cube
+        shift_factor (float): The number that the original wavelengths were multiplied by (the Doppler shift), 1.0 if
+            they are not shifted. apply_doppler_shift and revert_doppler_shift change it
+        base_wavelength (astropy.units.Quantity): The wavelengths before any shift, or None if no shift was applied
     """
 
 
@@ -64,6 +69,57 @@ class CubeData:
         self.spectrum_flux_unit = ""
         self.spectrum_error = None
         self.header_comments = None
+        self.shift_factor = 1.0
+        self.base_wavelength = None
+
+
+    def apply_doppler_shift(self, velocity):
+        """
+        Move the wavelengths to the rest frame of a source that moves at a velocity. This is Preview Shift followed
+        by Apply Shift of the Full spectrum in the main window. A shift on top of a shift adds to it, as in the
+        window. revert_doppler_shift undoes all of them.
+
+        Args:
+            velocity (float): Systemic velocity in km/s. Positive means moving away (redshift).
+
+        Returns:
+            shift_factor (float): The number that the original wavelengths are multiplied by now.
+
+        Raises:
+            ValueError: if there is no spectrum, the axis is a velocity, or the velocity is not a finite number
+                greater than minus the speed of light
+        """
+        if self.wavelength is None:
+            raise ValueError("There is no spectrum to shift.")
+        if self.wave_unit == 'km/s':
+            raise ValueError("The spectral axis is a velocity. Only wavelengths can be shifted.")
+        velocity = float(velocity)
+        if not np.isfinite(velocity) or velocity <= -SPEED_OF_LIGHT_KMS:
+            raise ValueError(f"The velocity must be a finite number greater than -{SPEED_OF_LIGHT_KMS:.0f} km/s, "
+                             f"not {velocity}.")
+        if self.base_wavelength is None:
+            self.base_wavelength = self.wavelength.copy()
+        self.shift_factor = self.shift_factor * doppler_velocity_to_wavelength_factor(velocity)
+        self.wavelength = self.base_wavelength * self.shift_factor
+        return self.shift_factor
+
+
+    def revert_doppler_shift(self):
+        """
+        Put the wavelengths back to the original ones. This is Apply Shift of the Full spectrum when it undoes the
+        shift in the main window. It is not a step back: every shift is undone. Nothing happens if there is no shift.
+
+        Args:
+            None
+
+        Returns:
+            None
+        """
+        if self.base_wavelength is None:
+            return
+        self.wavelength = self.base_wavelength
+        self.base_wavelength = None
+        self.shift_factor = 1.0
 
 
     def to_spectrum_units(self, values):
@@ -202,6 +258,7 @@ class CubeData:
             # Get wavelength information (returns Quantity with units, plus any
             # instrument-specific metadata to apply onto this instance)
             wave_info = get_wavelength(self.header, self.instrument, self.cube.shape)
+            self.shift_factor, self.base_wavelength = 1.0, None
             self.wavelength = wave_info.pop('wavelength')
             self.wave_unit = wave_info.pop('unit')
             for key, value in wave_info.items():
@@ -290,6 +347,7 @@ class CubeData:
 
         self.cube = None
         self.header = header
+        self.shift_factor, self.base_wavelength = 1.0, None
         self.wavelength = wavelength * (u.um if wave_unit == 'um' else u.AA)
         self.wave_unit = wave_unit
         self.spec_axis = 0
