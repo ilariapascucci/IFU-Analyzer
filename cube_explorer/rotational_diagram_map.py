@@ -44,6 +44,25 @@ ORIGINAL_PX_NONE = 0           # no fit: empty spectrum, failed fit, or outside 
 ORIGINAL_PX_UL = 1             # fit succeeded but is below the n-sigma floor
 ORIGINAL_PX_DETECTION = 2      # fit succeeded and is at or above the n-sigma floor
 
+# Fewest detected lines a fit needs. A 2T fit has 4 free parameters, a 1T fit has 2.
+MIN_LINES_1T = 3
+MIN_LINES_2T = 5
+
+
+def resolve_min_lines(min_lines, fit2t):
+    """Give the number of lines that a fit needs.
+
+    Args:
+        min_lines (int or None): The value the caller chose, or None for the default.
+        fit2t (bool): Whether the fit is the two-temperature fit.
+
+    Returns:
+        int: min_lines when it is given, otherwise MIN_LINES_2T for 2T and MIN_LINES_1T for 1T.
+    """
+    if min_lines is not None:
+        return min_lines
+    return MIN_LINES_2T if fit2t else MIN_LINES_1T
+
 
 def _pixel_sr(header):
     """
@@ -336,7 +355,7 @@ def _original_line_map(cube, line_wavelength, contam_lines=None, n_jobs=None,
 
 def fit_summed_spectrum(cubes_and_lines, imported_lines=None, molecule="H2", isotopologue=1, opr=None,
             fit_opr=False, opr_grid=None, dist_pc=None, r_au=None,
-            min_lines=3, dedup_tol_um=1e-5, contam_lines=None, region_masks=None,
+            min_lines=None, dedup_tol_um=1e-5, contam_lines=None, region_masks=None,
             imported_region_masks=None, fit2t=False):
     """
     Fit one rotational diagram from the whole-cube (or region-restricted) summed
@@ -360,7 +379,7 @@ def fit_summed_spectrum(cubes_and_lines, imported_lines=None, molecule="H2", iso
         dist_pc (float): Source distance in parsecs. Required, no default is assumed
         r_au (float): Emitting radius in AU, or None. With a radius, the summed flux is divided
             by the area of the disk of that radius, and N is per cm^2 of that disk
-        min_lines (int): Fewest detections this fit needs
+        min_lines (int, optional): Fewest detections this fit needs. None gives 3 for 1T and 5 for 2T
         dedup_tol_um (float): Co-located-line merge tolerance in microns
         contam_lines (pd.DataFrame): Contaminating lines, or None
         region_masks (dict): {CubeData: boolean mask (ny, nx)}, restricting which pixels
@@ -380,6 +399,7 @@ def fit_summed_spectrum(cubes_and_lines, imported_lines=None, molecule="H2", iso
         ValueError: if dist_pc is missing or not above 0
     """
     dist_pc = require_distance(dist_pc, "dist_pc")
+    min_lines = resolve_min_lines(min_lines, fit2t)
     imported_lines = list(imported_lines or [])
     items =[(cube, line) for cube, line in cubes_and_lines] + \
             [(None, line) for line in imported_lines]
@@ -838,7 +858,7 @@ def add_imported_maps(original_cube_result, imported_lines, dedup_tol_um=1e-5):
 
 
 def run_map(convolved_result, molecule="H2", isotopologue=1, opr=None, fit_opr=False,
-                      opr_grid=None, dist_pc=None, r_au=None, min_lines=3, region_fit=None,
+                      opr_grid=None, dist_pc=None, r_au=None, min_lines=None, region_fit=None,
                       progress_callback=None, cancel_flag=None, fit2t=False):
     """
     Combine already-convolved per-line flux maps into a rotational diagram at
@@ -855,7 +875,7 @@ def run_map(convolved_result, molecule="H2", isotopologue=1, opr=None, fit_opr=F
         dist_pc (float): Source distance in parsecs. Required, no default is assumed
         r_au (float): Emitting radius in AU, or None (total-molecules mode). A map does not use
             the value: with a radius, N is per cm^2 of each pixel's own area
-        min_lines (int): Fewest detections a pixel needs for a fit
+        min_lines (int, optional): Fewest detections a pixel needs for a fit. None gives 3 for 1T and 5 for 2T
         region_fit (dict): Output of fit_summed_spectrum. This stage has no cube
             access to compute it itself -- the caller supplies it (see
             create_rotational_diagram_map), or leaves it None to omit
@@ -877,6 +897,7 @@ def run_map(convolved_result, molecule="H2", isotopologue=1, opr=None, fit_opr=F
         ValueError: if dist_pc is missing or not above 0
     """
     dist_pc = require_distance(dist_pc, "dist_pc")
+    min_lines = resolve_min_lines(min_lines, fit2t)
     kept_lines = convolved_result["kept_lines"]
     keys = _line_keys(kept_lines, molecule)
     molecular_data = _build_molecular_data(kept_lines, keys, molecule)
@@ -989,7 +1010,7 @@ def run_map(convolved_result, molecule="H2", isotopologue=1, opr=None, fit_opr=F
 
 def create_rotational_diagram_map(cubes_and_lines, imported_lines=None, molecule="H2",
                                   isotopologue=1, opr=None, fit_opr=False, opr_grid=None,
-                                  dist_pc=None, r_au=None, min_lines=3,
+                                  dist_pc=None, r_au=None, min_lines=None,
                                   dedup_tol_um=1e-5, n_jobs=None, contam_lines=None,
                                   region_fit=None, progress_callback=None,
                                   cancel_flag=None, region_masks=None,
@@ -1013,7 +1034,7 @@ def create_rotational_diagram_map(cubes_and_lines, imported_lines=None, molecule
         dist_pc (float): Source distance in parsecs. Required, no default is assumed
         r_au (float): Emitting radius in AU, or None (total-molecules mode). A map does not use
             the value: with a radius, N is per cm^2 of each pixel's own area
-        min_lines (int): Fewest detections a pixel needs for a fit
+        min_lines (int, optional): Fewest detections a pixel needs for a fit. None gives 3 for 1T and 5 for 2T
         dedup_tol_um (float): Co-located-line merge tolerance in microns
         n_jobs (int): Worker processes for each original-grid extraction. None uses the CPU cores
             (at most 8), and the available memory can lower any value.
@@ -1045,6 +1066,7 @@ def create_rotational_diagram_map(cubes_and_lines, imported_lines=None, molecule
         ValueError: if dist_pc is missing or not above 0
     """
     dist_pc = require_distance(dist_pc, "dist_pc")
+    min_lines = resolve_min_lines(min_lines, fit2t)
     imported_lines = list(imported_lines or [])
     if not cubes_and_lines and not imported_lines:
         raise ValueError("Need at least one cube-backed or imported line.")
@@ -1126,7 +1148,7 @@ def create_rotational_diagram_map(cubes_and_lines, imported_lines=None, molecule
 
 def fit_map_pixel(result, x, y, molecule="H2", isotopologue=1, opr=None,
                     fit_opr=False, opr_grid=None, dist_pc=None, r_au=None,
-                    min_lines=3, fit2t=False):
+                    min_lines=None, fit2t=False):
     """
     Re-fit one pixel of a convolved/reprojected map from its cached per-line
     flux/error maps instead of redoing convolution -- a blurred pixel depends
@@ -1144,7 +1166,7 @@ def fit_map_pixel(result, x, y, molecule="H2", isotopologue=1, opr=None,
         dist_pc (float): Source distance in parsecs. Required, no default is assumed
         r_au (float): Emitting radius in AU, or None. With a radius, N is per cm^2 of that pixel's own area.
             Without one, N is molecules per pixel
-        min_lines (int): Fewest detections this fit needs
+        min_lines (int, optional): Fewest detections this fit needs. None gives 3 for 1T and 5 for 2T
         fit2t (bool): Report the two-temperature fit instead of 1T
 
     Returns:
@@ -1157,6 +1179,7 @@ def fit_map_pixel(result, x, y, molecule="H2", isotopologue=1, opr=None,
         ValueError: if dist_pc is missing or not above 0
     """
     dist_pc = require_distance(dist_pc, "dist_pc")
+    min_lines = resolve_min_lines(min_lines, fit2t)
     flux_maps = result["_flux_maps"]
     err_maps = result["_err_maps"]
     keys = result["_keys"]

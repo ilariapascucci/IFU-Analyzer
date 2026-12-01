@@ -35,13 +35,14 @@ from . import region_io
 from .region_selector import mask_from_saved_region
 from .rotational_diagram_h2_fitter import (
     rotational_diagram as rotational_diagram_h2,
-    get_gu, compute_line_fluxes_collective,
+    get_gu, compute_line_fluxes_collective, OPR_GRID_MIN, OPR_GRID_MAX, OPR_GRID_STEPS,
 )
 from .rotational_diagram_general_fitter import rotational_diagram as rotational_diagram_general
 from .flux_map_extractor import DISPLAY_CROP_SIGMA_MULTIPLIER, gaussian
 from .gaussian_fitter import save_spectrum_and_fit, DEFAULT_DETECTION_SIGMA
 from .rotational_diagram_map import (
     _line_keys, build_imported_map_payload, add_imported_maps, _peek_header, _has_real_error,
+    resolve_min_lines,
 )
 from .rotational_diagram_map_dialogs import (
     RotDiagMapResultsDialog, LineFluxMapDialog,
@@ -763,7 +764,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         self.opr_min_default_check.stateChanged.connect(self.on_opr_min_default_toggled)
         opr_advanced_layout.addWidget(self.opr_min_default_check)
         self.opr_min_input = QLineEdit()
-        self.opr_min_input.setText("0.1")
+        self.opr_min_input.setText(str(OPR_GRID_MIN))
         self.opr_min_input.setMaximumWidth(60)
         self.opr_min_input.setEnabled(False)
         opr_advanced_layout.addWidget(self.opr_min_input)
@@ -774,7 +775,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         self.opr_max_default_check.stateChanged.connect(self.on_opr_max_default_toggled)
         opr_advanced_layout.addWidget(self.opr_max_default_check)
         self.opr_max_input = QLineEdit()
-        self.opr_max_input.setText("3.0")
+        self.opr_max_input.setText(str(OPR_GRID_MAX))
         self.opr_max_input.setMaximumWidth(60)
         self.opr_max_input.setEnabled(False)
         opr_advanced_layout.addWidget(self.opr_max_input)
@@ -785,7 +786,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         self.opr_steps_default_check.stateChanged.connect(self.on_opr_steps_default_toggled)
         opr_advanced_layout.addWidget(self.opr_steps_default_check)
         self.opr_steps_input = QLineEdit()
-        self.opr_steps_input.setText("400")
+        self.opr_steps_input.setText(str(OPR_GRID_STEPS))
         self.opr_steps_input.setMaximumWidth(60)
         self.opr_steps_input.setEnabled(False)
         opr_advanced_layout.addWidget(self.opr_steps_input)
@@ -1364,7 +1365,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         checked = self.opr_min_default_check.isChecked()
         self.opr_min_input.setEnabled(not checked)
         if checked:
-            self.opr_min_input.setText("0.1")
+            self.opr_min_input.setText(str(OPR_GRID_MIN))
 
     def on_opr_max_default_toggled(self):
         """Lock OPR max to its default value while 'Default' is checked.
@@ -1378,7 +1379,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         checked = self.opr_max_default_check.isChecked()
         self.opr_max_input.setEnabled(not checked)
         if checked:
-            self.opr_max_input.setText("3.0")
+            self.opr_max_input.setText(str(OPR_GRID_MAX))
 
     def on_opr_steps_default_toggled(self):
         """Lock OPR steps to its default value while 'Default' is checked.
@@ -1392,8 +1393,8 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         checked = self.opr_steps_default_check.isChecked()
         self.opr_steps_input.setEnabled(not checked)
         if checked:
-            self.opr_steps_input.setText("400")
-    
+            self.opr_steps_input.setText(str(OPR_GRID_STEPS))
+
     def on_table_item_changed(self, item):
         """Auto-calculate flux error or percentage; sync manually-entered A_ul/E_u/g_u.
 
@@ -3764,7 +3765,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         # 1T needs 3 detections/pixel to constrain its slope, 2T needs 5 --
         # fewer total checked lines than that can never reach the threshold.
         fit2t = self.fit_mode.currentText() == "2T"
-        min_lines_needed = 5 if fit2t else 3
+        min_lines_needed = resolve_min_lines(None, fit2t)
         self.run_map_btn.setEnabled(checked_count >= min_lines_needed and convolved_covers and not region_active)
         if region_active:
             self._set_gated_tooltip(self.run_map_btn, region_reason)
@@ -4906,7 +4907,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
 
         fit2t = self.fit_mode.currentText() == "2T"
         # 2T has 4 free parameters vs 1T's 2, so it needs more detections per pixel.
-        min_lines = 5 if fit2t else 3
+        min_lines = resolve_min_lines(None, fit2t)
 
         return dict(
             molecule=self.current_molecule,

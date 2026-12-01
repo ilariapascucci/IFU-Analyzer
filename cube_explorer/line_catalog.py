@@ -707,6 +707,37 @@ def row_wavelength(row):
     return row.get("lambda_micron") or row.get("wavelength")
 
 
+# A line within this distance (um) of a given wavelength is the same line. The Flux Map uses it to
+# leave out the lines that the user deselects.
+EXCLUDE_TOLERANCE_UM = 0.001
+
+
+def find_excluded_lines(line_waves, excluded_wavelengths, tolerance=EXCLUDE_TOLERANCE_UM):
+    """Find the lines that a list of wavelengths leaves out.
+
+    Args:
+        line_waves (list): The wavelength of each line, in um.
+        excluded_wavelengths (list or None): Wavelengths in um of lines to leave out.
+        tolerance (float): The largest distance in um between a line and a wavelength of the list.
+
+    Returns:
+        set: The position (index in line_waves) of each line to leave out. Empty if the list is None or empty.
+
+    Raises:
+        ValueError: if a wavelength of the list has no line within the tolerance.
+    """
+    if excluded_wavelengths is None:
+        return set()
+    positions = set()
+    for excluded in excluded_wavelengths:
+        matches = {index for index, wave in enumerate(line_waves) if abs(wave - excluded) < tolerance}
+        if not matches:
+            raise ValueError(f"No line is within {tolerance} um of the excluded wavelength {excluded}. "
+                             "Give the wavelength of a line of the catalog.")
+        positions |= matches
+    return positions
+
+
 def contaminating_line_rows(contam_lines):
     """Turn a contaminating-line catalog into rows like the HITRAN and custom rows, tagged 'source': 'Contaminant',
     so that they share the Lines table and the plot of the lines.

@@ -66,6 +66,25 @@ UL_BARRIER_K = 1e3
 # Arbitrary, no theory behind the value; other modules import this rather than repeat it.
 T_CAP = 10000
 
+# OPR search grid when Fit OPR is on and the user gives no grid. The Advanced boxes of the
+# rotational diagram window start at these values, so the window and the API fit the same grid.
+OPR_GRID_MIN = 0.1
+OPR_GRID_MAX = 3.0
+OPR_GRID_STEPS = 400
+
+
+def default_opr_grid():
+    """Build the default OPR search grid.
+
+    Args:
+        None
+
+    Returns:
+        numpy.ndarray: OPR_GRID_STEPS evenly spaced values from OPR_GRID_MIN to OPR_GRID_MAX.
+    """
+    return np.linspace(OPR_GRID_MIN, OPR_GRID_MAX, OPR_GRID_STEPS)
+
+
 '''
 HITRAN DATA
 '''
@@ -1018,7 +1037,7 @@ def rotational_diagram(fluxes, flux_errors, molecular_data=None, OPR=None, fit_o
         molecular_data (dict): 'wavelengths', 'Aul', 'Eu', 'gu' keys, each {J: value}
         OPR (float): Fixed ortho-para ratio. None defaults to 3.0
         fit_opr (bool): Grid-search OPR to minimize chi-squared
-        opr_grid (array): OPR values to search. Defaults to np.linspace(0.1, 5.0, 200)
+        opr_grid (array): OPR values to search. Defaults to np.linspace(0.1, 3.0, 400)
         fit1T (bool): Report the 1T fit (always computed regardless, as 2T's own seed)
         fit2T (bool): Perform the 2T fit
         R (float): Emitting radius (AU), or None
@@ -1108,7 +1127,7 @@ def rotational_diagram(fluxes, flux_errors, molecular_data=None, OPR=None, fit_o
 
     if fit_opr:
         if opr_grid is None:
-            opr_grid = np.linspace(0.1, 5.0, 200)
+            opr_grid = default_opr_grid()
 
         chi2_list = []
         for opr_try in opr_grid:

@@ -298,7 +298,7 @@ print(f"Line centre: {result.center:.4f} um, FWHM: {result.fwhm:.4f} um")
 - The rotational-diagram buttons "Calculate Maps", "Convolve Maps" and "Run Map" are `calculate_maps`, `convolve_maps` and `run_map`. Save the maps between the steps with `save_line_maps`. `load_line_map` is "Load Maps".
 - The map functions use several processes. On Windows and macOS, put the code of your script under `if __name__ == "__main__":`.
 - The map functions choose the number of workers from your CPU cores and your free memory, as the GUI does. A fit of the whole cube uses at most 8 processes, and the Flux Map uses at most 4 threads. Give `n_jobs` to choose another number. The free memory can still lower it.
-- `extract_flux` and `create_flux_map` read the target lines from a CSV file with the columns `species` and `wavelength` (the file of "Import from CSV" in the GUI), or from an ECSV file with the columns `species` and `line_wave_um`.
+- `extract_flux` and `create_flux_map` read the target lines from a CSV file with the columns `species` and `wavelength` (the file of "Import from CSV" in the GUI), or from an ECSV file with the columns `species` and `line_wave_um`. `excluded_wavelengths=[...]` (in um) leaves target lines out of the fit, the same as a click on a plotted line in the GUI. `fit_multi_gaussian` takes the same argument. A wavelength with no line within 0.001 um raises an error.
 
 ---
 

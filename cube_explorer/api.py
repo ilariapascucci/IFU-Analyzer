@@ -945,7 +945,7 @@ class LineFits(list):
 def fit_multi_gaussian(wavelength, spectrum, molecule, wavelength_min=None, wavelength_max=None,
                      isotopologue=1, refresh_cache=False, v_upper=None, v_lower=None,
                      header=None, wave_unit=None, continuum=None, contam_catalog=None,
-                     save_path=None, parameters_path=None):
+                     save_path=None, parameters_path=None, excluded_wavelengths=None):
     """Fit HITRAN spectral lines automatically using database lookup. Same
     algorithm as the GUI's Multi-Gaussian Fit: every requested line and any
     contaminant sharing its chunk fit simultaneously, so they don't double-claim flux.
@@ -985,10 +985,15 @@ def fit_multi_gaussian(wavelength, spectrum, molecule, wavelength_min=None, wave
             a flag for an unreliable area error (the GUI's "Save Parameters" file).
             Lines that could not be fit are listed as ``skipped`` with the reason.
             The same rule applies if no line fit succeeded.
+        excluded_wavelengths (list, optional): Wavelengths in um of lines to leave out. The lines are not fitted,
+            as when you click a plotted line to deselect it before Multi-Gauss in the GUI. The GUI does not
+            deselect a line of a finished fit: you deselect the line and fit again. A line within 0.001 um of a
+            value is left out.
 
     Returns:
         list: List of dicts with fit results for each line (the attribute ``contaminants`` has the
             contaminating lines that were fit with them, for plot):
+
             - wavelength: Fitted line center wavelength
             - species: Molecule name
             - transition: Transition description
@@ -1007,6 +1012,8 @@ def fit_multi_gaussian(wavelength, spectrum, molecule, wavelength_min=None, wave
 
     Raises:
         RuntimeError: if the HITRAN fetch fails, or HITRAN does not know the molecule
+        ValueError: if a wavelength of excluded_wavelengths has no line within 0.001 um, or the list leaves
+            out every line
 
     Example:
         >>> # Fit CO v=1->0 lines only
@@ -1048,6 +1055,13 @@ def fit_multi_gaussian(wavelength, spectrum, molecule, wavelength_min=None, wave
         warnings.warn(
             f"No HITRAN lines found for {molecule} in range {wavelength_min:.6f}-{wavelength_max:.6f} um")
         return []
+
+    # A deselected line is not fitted: the GUI fits only the lines that are still plotted
+    left_out = find_excluded_lines([row_wavelength(line) for line in hitran_lines], excluded_wavelengths)
+    if left_out:
+        hitran_lines = [line for index, line in enumerate(hitran_lines) if index not in left_out]
+        if not hitran_lines:
+            raise ValueError("excluded_wavelengths leaves out every line, so there is nothing to fit.")
 
     if continuum is None:
         continuum_arr = fit_auto_continuum(wl, sp)
@@ -1689,12 +1703,15 @@ from .flux_map_extractor import (
     extract_flux_from_spectrum as _extract_flux_internal,
     create_flux_map as _create_flux_map_internal,
 )
-from .line_catalog import load_target_lines_catalog, load_contaminating_lines_catalog, target_species_label
+from .line_catalog import (
+    load_target_lines_catalog, load_contaminating_lines_catalog, target_species_label,
+    find_excluded_lines, row_wavelength,
+)
 from .rotational_diagram_h2_fitter import compute_line_fluxes_collective as _compute_line_fluxes_collective
 
 def extract_flux(wavelength, spectrum, target_catalog_path, contamination_catalog_path=None,
                      continuum_params=None,
-                     header=None, wave_unit=None):
+                     header=None, wave_unit=None, excluded_wavelengths=None):
     """Extract total flux by fitting all target lines in a spectrum
     simultaneously with contaminating lines and continuum; the same
     algorithm as the GUI's Flux Map button, run on a single spectrum.
@@ -1719,6 +1736,9 @@ def extract_flux(wavelength, spectrum, target_catalog_path, contamination_catalo
             erg/s/cm2 -- 'flux_unit' in the result always tells you which you got.
         wave_unit (str, optional): Wavelength unit (e.g. 'um'). Used alongside
             header for the CGS conversion.
+        excluded_wavelengths (list, optional): Wavelengths in um of target lines to leave out of the fit.
+            This is the line that you click to deselect in the GUI. A target line within 0.001 um of a
+            value is left out. A value with no line within 0.001 um raises ValueError.
 
     Returns:
         dict: Results containing:
@@ -1747,6 +1767,7 @@ def extract_flux(wavelength, spectrum, target_catalog_path, contamination_catalo
 
     # Load catalogs from files
     target_catalog = load_target_lines_catalog(target_catalog_path)
+    find_excluded_lines(list(target_catalog['line_wave_um']), excluded_wavelengths)  # raises if one matches no line
     contam_catalog = None
     if contamination_catalog_path:
         contam_catalog = load_contaminating_lines_catalog(contamination_catalog_path)
@@ -1756,6 +1777,7 @@ def extract_flux(wavelength, spectrum, target_catalog_path, contamination_catalo
         wavelength, spectrum,
         target_catalog, contam_catalog,
         do_duplicate_removal=True,
+        excluded_wavelengths=excluded_wavelengths,
         continuum_params=continuum_params,
         header=header, wave_unit=wave_unit,
     )
@@ -1768,7 +1790,8 @@ def extract_flux(wavelength, spectrum, target_catalog_path, contamination_catalo
 
 
 def create_flux_map(cube_data, target_catalog_path=None, contamination_catalog_path=None, n_jobs=None,
-                        wavelength_min=None, wavelength_max=None, continuum_params=None):
+                        wavelength_min=None, wavelength_max=None, continuum_params=None,
+                        excluded_wavelengths=None):
     """Create a 2D map of target-line flux across the entire data cube:
     HITRAN CO by default, or a custom target_catalog_path. Same algorithm
     as the GUI's Flux Map button (continuum subtraction, then per-pixel fit).
@@ -1789,6 +1812,9 @@ def create_flux_map(cube_data, target_catalog_path=None, contamination_catalog_p
         continuum_params (dict, optional): Override the default continuum-fitting
             parameters, applied identically to every pixel. If None, uses the defaults,
             which work well for typical spectra.
+        excluded_wavelengths (list, optional): Wavelengths in um of target lines to leave out of the map.
+            This is the line that you click to deselect in the GUI. A target line within 0.001 um of a
+            value is left out. A value with no line within 0.001 um raises ValueError.
 
     Returns:
         dict: Map data containing:
@@ -1808,7 +1834,7 @@ def create_flux_map(cube_data, target_catalog_path=None, contamination_catalog_p
     Raises:
         RuntimeError: if the CO line list for the cube's wavelength range cannot be
             fetched from HITRAN
-        ValueError: if cube_data has no cube loaded
+        ValueError: if cube_data has no cube loaded, or a value of excluded_wavelengths has no line within 0.001 um
 
     Example:
         >>> cube = load_cube("data.fits")
@@ -1842,6 +1868,7 @@ def create_flux_map(cube_data, target_catalog_path=None, contamination_catalog_p
         target_catalog = pd.DataFrame(hitran_lines).rename(columns={'wavelength': 'line_wave_um'})
     else:
         target_catalog = load_target_lines_catalog(target_catalog_path)
+    find_excluded_lines(list(target_catalog['line_wave_um']), excluded_wavelengths)  # raises if one matches no line
 
     # The contaminating lines work with any target lines, as in the GUI
     contam_catalog = None
@@ -1853,6 +1880,7 @@ def create_flux_map(cube_data, target_catalog_path=None, contamination_catalog_p
         n_jobs=n_jobs,
         continuum_params=continuum_params,
         wave_min=wavelength_min, wave_max=wavelength_max,
+        excluded_wavelengths=excluded_wavelengths,
     )
     result['species'] = target_species_label(target_catalog)
     return result
@@ -1879,7 +1907,7 @@ def rotational_diagram(fluxes, flux_errors, molecular_data=None, OPR=None, fit_o
         molecular_data (dict): 'wavelengths', 'Aul', 'Eu', 'gu' keys, each {J: value}
         OPR (float): Fixed ortho-para ratio (H2 only; ignored otherwise)
         fit_opr (bool): Grid-search OPR to minimize chi-squared (H2 only; ignored otherwise)
-        opr_grid (array): OPR values to search (H2 only). Defaults to np.linspace(0.1, 5.0, 200)
+        opr_grid (array): OPR values to search (H2 only). Defaults to np.linspace(0.1, 3.0, 400)
         fit1T (bool): Report the 1T fit (always computed regardless, as 2T's own seed)
         fit2T (bool): Perform the 2T fit
         R (float): Emitting radius (AU), or None
@@ -2040,7 +2068,7 @@ def run_fit(lines, molecule='H2', isotopologue=1, opr=None, fit_opr=False, opr_g
         opr (float, optional): Fixed ortho-para ratio, H2 only
         fit_opr (bool): Fit the ortho-para ratio on a grid, H2 only. The window shows this as the Fit OPR box
         opr_grid (array, optional): OPR values to search. The window builds it from its Advanced boxes (minimum,
-            maximum and number of steps), for example numpy.linspace(0.1, 5.0, 200)
+            maximum and number of steps). None gives the window default, numpy.linspace(0.1, 3.0, 400)
         dist_pc (float): Source distance in parsecs. Required, no default is assumed
         r_au (float, optional): Emitting region radius in AU. None reports N as a total molecule count
         fit2t (bool): Report the two-temperature fit instead of 1T
@@ -2091,7 +2119,7 @@ def run_fit(lines, molecule='H2', isotopologue=1, opr=None, fit_opr=False, opr_g
 
 
 def fit_summed_spectrum(cubes_and_lines, imported_lines=None, molecule='H2', isotopologue=1, opr=None,
-            fit_opr=False, opr_grid=None, dist_pc=None, r_au=None, min_lines=3,
+            fit_opr=False, opr_grid=None, dist_pc=None, r_au=None, min_lines=None,
             dedup_tol_um=1e-5, contam_lines=None, region_masks=None, imported_region_masks=None,
             fit2t=False):
     """Fit one rotational diagram to the summed spectrum of each cube, one line per pair.
@@ -2114,7 +2142,8 @@ def fit_summed_spectrum(cubes_and_lines, imported_lines=None, molecule='H2', iso
         dist_pc (float): Source distance in parsecs. Required, no default is assumed
         r_au (float, optional): Emitting region radius in AU. None reports Ncol as a total
             molecule count instead of a column density
-        min_lines (int): Fewest detected lines needed before fitting
+        min_lines (int, optional): Fewest detected lines needed before fitting. None gives 3 for 1T and 5 for 2T,
+            as the window does
         dedup_tol_um (float): Co-located-line merge tolerance in microns
         contam_lines (pd.DataFrame, optional): Contaminating lines to give their own component in
             the fit, same format create_flux_map accepts
@@ -2144,7 +2173,7 @@ def fit_summed_spectrum(cubes_and_lines, imported_lines=None, molecule='H2', iso
 
 def create_rotational_diagram_map(cubes_and_lines, imported_lines=None, molecule='H2', isotopologue=1,
                                   opr=None, fit_opr=False, opr_grid=None, dist_pc=None, r_au=None,
-                                  min_lines=3, dedup_tol_um=1e-5, n_jobs=None, contam_lines=None,
+                                  min_lines=None, dedup_tol_um=1e-5, n_jobs=None, contam_lines=None,
                                   region_fit=None, progress_callback=None, cancel_flag=None,
                                   region_masks=None, imported_region_masks=None,
                                   n_sigma=DEFAULT_DETECTION_SIGMA, fit2t=False):
@@ -2166,7 +2195,8 @@ def create_rotational_diagram_map(cubes_and_lines, imported_lines=None, molecule
         dist_pc (float): Source distance in parsecs. Required, no default is assumed
         r_au (float, optional): Emitting region radius in AU. A map does not use the value: with a
             radius, N is per cm^2 of each pixel's own area. Without one, N is molecules per pixel
-        min_lines (int): Fewest lines a pixel needs. Raise this for fit2t (a 2T fit has 4 free parameters)
+        min_lines (int, optional): Fewest lines a pixel needs. None gives 3 for 1T and 5 for 2T (a 2T fit has
+            4 free parameters), as the window does
         dedup_tol_um (float): Co-located-line merge tolerance in microns
         n_jobs (int, optional): Worker processes for each cube's extraction on its own grid. None uses the
             CPU cores (at most 8). The available memory can lower any value, as in the GUI.
@@ -2213,7 +2243,7 @@ def create_rotational_diagram_map(cubes_and_lines, imported_lines=None, molecule
 
 
 def fit_map_pixel(result, x, y, molecule='H2', isotopologue=1, opr=None, fit_opr=False,
-                     opr_grid=None, dist_pc=None, r_au=None, min_lines=3, fit2t=False):
+                     opr_grid=None, dist_pc=None, r_au=None, min_lines=None, fit2t=False):
     """Re-fit one pixel of a create_rotational_diagram_map result.
     Uses its cached per-line maps instead of redoing the convolution.
 
@@ -2229,7 +2259,7 @@ def fit_map_pixel(result, x, y, molecule='H2', isotopologue=1, opr=None, fit_opr
         dist_pc (float): Source distance in parsecs. Required, no default is assumed
         r_au (float, optional): Emitting region radius in AU. With a radius, N is per cm^2 of that
             pixel's own area. Without one, N is molecules per pixel
-        min_lines (int): Fewest detected lines needed before fitting
+        min_lines (int, optional): Fewest detected lines needed before fitting. None gives 3 for 1T and 5 for 2T
         fit2t (bool): Report the two-temperature fit instead of 1T
 
     Returns:
@@ -2404,7 +2434,7 @@ def batch_convolution(paths, wavelengths_um=None):
 
 
 def save_convolved_maps(result, out_path):
-    """Save the maps of batch_convolution as FITS files. Each file is named matched_ and the name of the
+    """Save the maps of batch_convolution as FITS files. Each file is named ``matched_`` and the name of the
     input file. It has the image, and the overlap fraction of each pixel in the extension COVERAGE.
     This is the ZIP file that Batch Convolution of the 2D viewer writes.
 
@@ -2423,7 +2453,7 @@ def save_convolved_maps(result, out_path):
 
 
 def run_map(convolved_result, molecule='H2', isotopologue=1, opr=None, fit_opr=False,
-                      opr_grid=None, dist_pc=None, r_au=None, min_lines=3, region_fit=None,
+                      opr_grid=None, dist_pc=None, r_au=None, min_lines=None, region_fit=None,
                       progress_callback=None, cancel_flag=None, fit2t=False):
     """Fit a rotational diagram at every pixel of the convolved line maps. This is the last step of
     Run Map. It has no detection threshold of its own. The threshold was set in calculate_maps.
@@ -2438,7 +2468,7 @@ def run_map(convolved_result, molecule='H2', isotopologue=1, opr=None, fit_opr=F
         dist_pc (float): Distance in parsecs. Required, no default is assumed
         r_au (float, optional): Emitting radius in AU. A map does not use the value: with a radius,
             N is per cm^2 of the area of each pixel. None gives molecules per pixel.
-        min_lines (int): Fewest detected lines that a pixel needs for a fit
+        min_lines (int, optional): Fewest detected lines that a pixel needs for a fit. None gives 3 for 1T and 5 for 2T
         region_fit (dict, optional): Result of fit_summed_spectrum, to add the fit of the summed region
         progress_callback (callable, optional): progress_callback(done_pixels, total_pixels)
         cancel_flag (object, optional): Object with a `.cancelled` attribute
