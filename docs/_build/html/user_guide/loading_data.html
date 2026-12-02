@@ -72,7 +72,7 @@
 <li class="toctree-l2"><a class="reference internal" href="rotational_diagram.html">Rotational Diagram</a></li>
 <li class="toctree-l2"><a class="reference internal" href="exporting_data.html">Exporting Data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="2d_viewer.html">2D FITS Dual Image Viewer</a></li>
-<li class="toctree-l2"><a class="reference internal" href="api_examples.html">Using IFU Analyzer Without the GUI</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api_tutorial.html">Using IFU Analyzer Without the GUI</a></li>
 </ul>
 </li>
 </ul>
@@ -187,62 +187,61 @@
 </section>
 <section id="using-the-api">
 <h2>Using the API<a class="headerlink" href="#using-the-api" title="Link to this heading"></a></h2>
-<p>Load and access FITS data programmatically in Python scripts or Jupyter notebooks.</p>
+<p>Load and access FITS data programmatically in Python scripts or Jupyter notebooks. The code on this
+page comes from the notebook <code class="docutils literal notranslate"><span class="pre">notebooks/api_tutorial.ipynb</span></code>, which runs on the sample data in
+<code class="docutils literal notranslate"><span class="pre">docs_data/</span></code>. The page <a class="reference internal" href="api_tutorial.html"><span class="doc">Using IFU Analyzer Without the GUI</span></a> explains the first lines that every example needs.</p>
 <p><strong>Basic Data Loading</strong></p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">cube_explorer.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_cube</span>
-
-<span class="c1"># Load a FITS file (instrument auto-detected)</span>
-<span class="n">cube</span> <span class="o">=</span> <span class="n">load_cube</span><span class="p">(</span><span class="s2">"Level3_ch1-long_s3d.fits"</span><span class="p">)</span>
-
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Instrument: </span><span class="si">{</span><span class="n">cube</span><span class="o">.</span><span class="n">instrument</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Wavelength range: </span><span class="si">{</span><span class="n">cube</span><span class="o">.</span><span class="n">wavelength</span><span class="o">.</span><span class="n">min</span><span class="p">()</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> - </span><span class="si">{</span><span class="n">cube</span><span class="o">.</span><span class="n">wavelength</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Cube shape (wavelength, x, y): </span><span class="si">{</span><span class="n">cube</span><span class="o">.</span><span class="n">cube</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Spectrum shape: </span><span class="si">{</span><span class="n">cube</span><span class="o">.</span><span class="n">spectrum</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<p><code class="docutils literal notranslate"><span class="pre">load_cube</span></code> is <strong>Open FITS</strong>. It finds the instrument from the header, and reads the wavelengths and the
+spectrum of the whole cube.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">cube</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_cube</span><span class="p">(</span><span class="n">miri_cube</span><span class="p">(</span><span class="s2">&quot;ch1-long&quot;</span><span class="p">))</span>
+<span class="n">wavelength</span><span class="p">,</span> <span class="n">flux</span> <span class="o">=</span> <span class="n">cube</span><span class="o">.</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">cube</span><span class="o">.</span><span class="n">spectrum</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">cube</span><span class="o">.</span><span class="n">instrument</span><span class="p">,</span> <span class="n">cube</span><span class="o">.</span><span class="n">cube</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">cube</span><span class="o">.</span><span class="n">wave_unit</span><span class="p">,</span> <span class="n">flux</span><span class="o">.</span><span class="n">unit</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><strong>Access Cube Components</strong></p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">cube</span> <span class="o">=</span> <span class="n">load_cube</span><span class="p">(</span><span class="s2">"data.fits"</span><span class="p">)</span>
-
-<span class="c1"># Wavelength array</span>
-<span class="n">wavelength</span> <span class="o">=</span> <span class="n">cube</span><span class="o">.</span><span class="n">wavelength</span>        <span class="c1"># Array of wavelength values</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Wavelengths: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">wavelength</span><span class="p">)</span><span class="si">}</span><span class="s2"> points"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Range: </span><span class="si">{</span><span class="n">wavelength</span><span class="o">.</span><span class="n">min</span><span class="p">()</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> - </span><span class="si">{</span><span class="n">wavelength</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-<span class="c1"># 3D spectral cube</span>
-<span class="n">full_cube</span> <span class="o">=</span> <span class="n">cube</span><span class="o">.</span><span class="n">cube</span>              <span class="c1"># Shape: (wavelength, x_pixels, y_pixels)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Cube dimensions: </span><span class="si">{</span><span class="n">full_cube</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-<span class="c1"># 1D spectrum (summed over all spatial pixels)</span>
-<span class="n">spectrum_1d</span> <span class="o">=</span> <span class="n">cube</span><span class="o">.</span><span class="n">spectrum</span>         <span class="c1"># Array of flux values</span>
-
-<span class="c1"># Metadata</span>
-<span class="n">header_info</span> <span class="o">=</span> <span class="n">cube</span><span class="o">.</span><span class="n">header</span>           <span class="c1"># FITS header dictionary</span>
-<span class="n">wcs_info</span> <span class="o">=</span> <span class="n">cube</span><span class="o">.</span><span class="n">wcs</span>                 <span class="c1"># World Coordinate System</span>
-<span class="n">instrument</span> <span class="o">=</span> <span class="n">cube</span><span class="o">.</span><span class="n">instrument</span>        <span class="c1"># Instrument name (MUSE, MIRI, etc.)</span>
+<div class="literal-block-wrapper docutils container" id="id1">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id1" title="Link to this code"></a></div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>MIRI (1400, 33, 39) um Jy
 </pre></div>
 </div>
-<p><strong>Available Cube Properties</strong></p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">cube</span> <span class="o">=</span> <span class="n">load_cube</span><span class="p">(</span><span class="s2">"data.fits"</span><span class="p">)</span>
+</div>
+<p><strong>Cube Properties</strong></p>
+<p>The object that <code class="docutils literal notranslate"><span class="pre">load_cube</span></code> gives has the data and the metadata of the file:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">cube.wavelength</span></code>: the wavelengths, with their unit</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">cube.spectrum</span></code>: the spectrum of the whole cube, the sum of all spatial pixels, as a flux in Jy</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">cube.cube</span></code>: the 3D cube, with the shape (wavelength, y, x)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">cube.header</span></code>, <code class="docutils literal notranslate"><span class="pre">cube.wcs</span></code>, <code class="docutils literal notranslate"><span class="pre">cube.instrument</span></code> and <code class="docutils literal notranslate"><span class="pre">cube.filename</span></code>: the metadata</p></li>
+</ul>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Wavelength points: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">cube</span><span class="o">.</span><span class="n">wavelength</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Spectrum points:   </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">cube</span><span class="o">.</span><span class="n">spectrum</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Cube shape:        </span><span class="si">{</span><span class="n">cube</span><span class="o">.</span><span class="n">cube</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Instrument:        </span><span class="si">{</span><span class="n">cube</span><span class="o">.</span><span class="n">instrument</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Header cards:      </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">cube</span><span class="o">.</span><span class="n">header</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;WCS:               </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">cube</span><span class="o">.</span><span class="n">wcs</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Filename:          </span><span class="si">{</span><span class="n">Path</span><span class="p">(</span><span class="n">cube</span><span class="o">.</span><span class="n">filename</span><span class="p">)</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
 
-<span class="c1"># Data access</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Wavelength points: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">cube</span><span class="o">.</span><span class="n">wavelength</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Spectrum points:   </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">cube</span><span class="o">.</span><span class="n">spectrum</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Cube shape:        </span><span class="si">{</span><span class="n">cube</span><span class="o">.</span><span class="n">cube</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-<span class="c1"># Metadata</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Instrument:        </span><span class="si">{</span><span class="n">cube</span><span class="o">.</span><span class="n">instrument</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Header cards:      </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">cube</span><span class="o">.</span><span class="n">header</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"WCS:               </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">cube</span><span class="o">.</span><span class="n">wcs</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-<span class="c1"># File information</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Filename:          </span><span class="si">{</span><span class="n">cube</span><span class="o">.</span><span class="n">filename</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-<span class="c1"># Remaining metadata comes from the FITS header. Keyword names are</span>
-<span class="c1"># instrument-specific, so use .get() rather than indexing.</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Target:            </span><span class="si">{</span><span class="n">cube</span><span class="o">.</span><span class="n">header</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'TARGNAME'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Observation date:  </span><span class="si">{</span><span class="n">cube</span><span class="o">.</span><span class="n">header</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'DATE-OBS'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="c1"># The rest of the metadata comes from the FITS header. The keywords depend on the instrument, so use .get().</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Target:            </span><span class="si">{</span><span class="n">cube</span><span class="o">.</span><span class="n">header</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;TARGNAME&#39;</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Observation date:  </span><span class="si">{</span><span class="n">cube</span><span class="o">.</span><span class="n">header</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;DATE-OBS&#39;</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
 </pre></div>
 </div>
+<div class="literal-block-wrapper docutils container" id="id2">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id2" title="Link to this code"></a></div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Wavelength points: 1400
+Spectrum points:   1400
+Cube shape:        (1400, 33, 39)
+Instrument:        MIRI
+Header cards:      314
+WCS:               WCS
+Filename:          jw01282-c1024_t029_miri_ch1-long_s3d.fits
+Target:            HH30
+Observation date:  2023-02-20
+</pre></div>
+</div>
+</div>
+<p><strong>Loading a Spectrum File</strong></p>
+<p><code class="docutils literal notranslate"><span class="pre">load_spectrum</span></code> reads a spectrum from a text or CSV file, or from a 1D FITS table, such as a JWST x1d
+file. It is <strong>Load Spectrum</strong>. The page <a class="reference internal" href="exporting_data.html"><span class="doc">Exporting Data</span></a> shows how to write and read a spectrum file.</p>
 </section>
 </section>
 

@@ -110,3 +110,58 @@ Export intensity map as image:
 
 1. Display desired map/wavelength
 2. Click on the **Save** icon under every visualization
+
+Using the API
+=============
+
+Every export above has a function with the name of its button. The code on this page comes from the notebook
+``notebooks/api_tutorial.ipynb``, which runs on the sample data in ``docs_data/``. The page
+:doc:`api_tutorial` explains the first lines that every example needs. ``cube``, ``flux`` and ``region`` are
+the results of the examples of :doc:`loading_data` and :doc:`selecting_regions`. The files go to the folder
+that ``out(...)`` gives.
+
+**Spectrum**
+
+``save_spectrum`` is **Save Spectrum**. It writes the kind of file that the example above shows, and
+``load_spectrum`` reads it back. A spectrum file can have a column with the flux error, and ``plot`` draws it
+with ``error_bars=True``, as the **Error bars** check box does.
+
+.. literalinclude:: ../_snippets/save_spectrum.py
+   :language: python
+
+.. literalinclude:: ../_snippets/spectrum_error.py
+   :language: python
+
+**Region**
+
+``save_region`` is **Save Region**, and ``load_region`` is **Import Region**.
+
+.. literalinclude:: ../_snippets/save_region.py
+   :language: python
+
+**The other exports**
+
+Each of these has its example on the page of its tool:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 35 30
+
+   * - Button
+     - Function
+     - Example
+   * - **Save Continuum Cubes**
+     - ``save_continuum_cubes``
+     - :doc:`continuum_subtraction`
+   * - **Save as FITS File** (Gaussian maps)
+     - ``save_gaussian_map``, ``save_gaussian_maps``, ``export_residual_cube``
+     - :doc:`gaussian_fitting_cube`
+   * - **Export as FITS** (Flux Map)
+     - ``save_flux_map``
+     - :doc:`flux_extraction`
+   * - **Save Fluxes**, **Save Fit**, **Save Maps**
+     - ``save_line_fluxes``, ``save_rotational_fit``, ``save_rotational_diagram_map_fits``, ``save_line_maps``
+     - :doc:`rotational_diagram`
+   * - **Save FITS**, **Save** (contours), **Batch**
+     - ``save_image_fits``, ``save_contours``, ``save_convolved_maps``
+     - :doc:`2d_viewer`

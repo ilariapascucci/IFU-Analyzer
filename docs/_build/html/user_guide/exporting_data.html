@@ -69,10 +69,11 @@
 <li class="toctree-l3"><a class="reference internal" href="#exporting-gaussian-fit-maps">Exporting Gaussian Fit Maps</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#exporting-flux-maps-and-rotational-diagrams">Exporting Flux Maps and Rotational Diagrams</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#exporting-from-the-2d-viewer">Exporting from the 2D Viewer</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#using-the-api">Using the API</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="2d_viewer.html">2D FITS Dual Image Viewer</a></li>
-<li class="toctree-l2"><a class="reference internal" href="api_examples.html">Using IFU Analyzer Without the GUI</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api_tutorial.html">Using IFU Analyzer Without the GUI</a></li>
 </ul>
 </li>
 </ul>
@@ -252,6 +253,71 @@ ZIP file (<a class="reference internal" href="rotational_diagram.html"><span cla
 <li><p>Display desired map/wavelength</p></li>
 <li><p>Click on the <strong>Save</strong> icon under every visualization</p></li>
 </ol>
+</section>
+<section id="using-the-api">
+<h2>Using the API<a class="headerlink" href="#using-the-api" title="Link to this heading"></a></h2>
+<p>Every export above has a function with the name of its button. The code on this page comes from the notebook
+<code class="docutils literal notranslate"><span class="pre">notebooks/api_tutorial.ipynb</span></code>, which runs on the sample data in <code class="docutils literal notranslate"><span class="pre">docs_data/</span></code>. The page
+<a class="reference internal" href="api_tutorial.html"><span class="doc">Using IFU Analyzer Without the GUI</span></a> explains the first lines that every example needs. <code class="docutils literal notranslate"><span class="pre">cube</span></code>, <code class="docutils literal notranslate"><span class="pre">flux</span></code> and <code class="docutils literal notranslate"><span class="pre">region</span></code> are
+the results of the examples of <a class="reference internal" href="loading_data.html"><span class="doc">Loading Data</span></a> and <a class="reference internal" href="selecting_regions.html"><span class="doc">Selecting Regions</span></a>. The files go to the folder
+that <code class="docutils literal notranslate"><span class="pre">out(...)</span></code> gives.</p>
+<p><strong>Spectrum</strong></p>
+<p><code class="docutils literal notranslate"><span class="pre">save_spectrum</span></code> is <strong>Save Spectrum</strong>. It writes the kind of file that the example above shows, and
+<code class="docutils literal notranslate"><span class="pre">load_spectrum</span></code> reads it back. A spectrum file can have a column with the flux error, and <code class="docutils literal notranslate"><span class="pre">plot</span></code> draws it
+with <code class="docutils literal notranslate"><span class="pre">error_bars=True</span></code>, as the <strong>Error bars</strong> check box does.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">api</span><span class="o">.</span><span class="n">save_spectrum</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;spectrum.txt&quot;</span><span class="p">),</span> <span class="n">cube</span><span class="p">)</span>
+<span class="n">spectrum_back</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_spectrum</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;spectrum.txt&quot;</span><span class="p">))</span>
+</pre></div>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">api</span><span class="o">.</span><span class="n">save_spectrum</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;spectrum_with_error.txt&quot;</span><span class="p">),</span> <span class="n">cube</span><span class="p">,</span> <span class="n">error</span><span class="o">=</span><span class="mf">0.1</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">flux</span><span class="o">.</span><span class="n">value</span><span class="p">)</span> <span class="o">+</span> <span class="mf">1e-4</span><span class="p">)</span>
+<span class="n">with_error</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_spectrum</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;spectrum_with_error.txt&quot;</span><span class="p">))</span>
+<span class="n">ax</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">with_error</span><span class="p">,</span> <span class="n">error_bars</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">xlim</span><span class="o">=</span><span class="p">(</span><span class="mf">6.85</span><span class="p">,</span> <span class="mf">6.97</span><span class="p">))</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+<p><strong>Region</strong></p>
+<p><code class="docutils literal notranslate"><span class="pre">save_region</span></code> is <strong>Save Region</strong>, and <code class="docutils literal notranslate"><span class="pre">load_region</span></code> is <strong>Import Region</strong>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">api</span><span class="o">.</span><span class="n">save_region</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;region.txt&quot;</span><span class="p">),</span> <span class="o">*</span><span class="n">region</span><span class="p">,</span> <span class="n">cube</span><span class="p">)</span>
+<span class="n">mask_back</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_region</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;region.txt&quot;</span><span class="p">),</span> <span class="n">cube</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><strong>The other exports</strong></p>
+<p>Each of these has its example on the page of its tool:</p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 35.0%" />
+<col style="width: 35.0%" />
+<col style="width: 30.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Button</p></th>
+<th class="head"><p>Function</p></th>
+<th class="head"><p>Example</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Save Continuum Cubes</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">save_continuum_cubes</span></code></p></td>
+<td><p><a class="reference internal" href="continuum_subtraction.html"><span class="doc">Continuum Subtraction</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Save as FITS File</strong> (Gaussian maps)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">save_gaussian_map</span></code>, <code class="docutils literal notranslate"><span class="pre">save_gaussian_maps</span></code>, <code class="docutils literal notranslate"><span class="pre">export_residual_cube</span></code></p></td>
+<td><p><a class="reference internal" href="gaussian_fitting_cube.html"><span class="doc">Pixel-by-Pixel Cube Fitting</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Export as FITS</strong> (Flux Map)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">save_flux_map</span></code></p></td>
+<td><p><a class="reference internal" href="flux_extraction.html"><span class="doc">Flux Extraction</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Save Fluxes</strong>, <strong>Save Fit</strong>, <strong>Save Maps</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">save_line_fluxes</span></code>, <code class="docutils literal notranslate"><span class="pre">save_rotational_fit</span></code>, <code class="docutils literal notranslate"><span class="pre">save_rotational_diagram_map_fits</span></code>, <code class="docutils literal notranslate"><span class="pre">save_line_maps</span></code></p></td>
+<td><p><a class="reference internal" href="rotational_diagram.html"><span class="doc">Rotational Diagram</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Save FITS</strong>, <strong>Save</strong> (contours), <strong>Batch</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">save_image_fits</span></code>, <code class="docutils literal notranslate"><span class="pre">save_contours</span></code>, <code class="docutils literal notranslate"><span class="pre">save_convolved_maps</span></code></p></td>
+<td><p><a class="reference internal" href="2d_viewer.html"><span class="doc">2D FITS Dual Image Viewer</span></a></p></td>
+</tr>
+</tbody>
+</table>
 </section>
 </section>
 

@@ -186,42 +186,41 @@ No line's flux comes from a fit that ignored what sits next to it.
 Using the API
 --------------
 
-.. code-block:: python
+``fit_multi_gaussian`` is the **Multi-Gauss** button. It fetches the lines of one molecule from
+HITRAN, fits all of them together in chunks as described above, and gives each contaminating line its
+own component. The code on this page comes from the notebook ``notebooks/api_tutorial.ipynb``, and
+the page :doc:`api_tutorial` explains the first lines that every example needs. This example fits the
+CO v=1→0 lines of the NIRSpec cube of HH30, with the H2 lines of ``H2_ContaminatingLines.csv`` as
+contaminating lines:
 
-    from cube_explorer.api import load_cube, fit_hitran_lines
-    from cube_explorer.line_catalog import load_contaminating_lines_catalog
+.. literalinclude:: ../_snippets/fit_multi_gaussian.py
+   :language: python
 
-    cube = load_cube("data.fits")
-    contam = load_contaminating_lines_catalog("path/to/ContaminatingLines.csv")  # optional
+.. literalinclude:: ../_snippets/fit_multi_gaussian.out.txt
+   :language: text
+   :caption: Output
 
-    results = fit_hitran_lines(
-        wavelength=cube.wavelength,
-        spectrum=cube.spectrum,
-        molecule='CO',
-        wavelength_min=4.40,
-        wavelength_max=4.80,
-        v_upper=1,              # v=1->0, same filter as the HITRAN dialog
-        v_lower=0,
-        header=cube.header,     # Required for the erg/s/cm2 conversion
-        wave_unit=cube.wave_unit,
-        contam_catalog=contam,  # omit (or None) to skip contaminant handling entirely
-    )
+``v_upper`` and ``v_lower`` are the filter of the HITRAN dialog, and ``contam_catalog`` can be left out
+to skip the contaminating lines. ``save_path`` and ``parameters_path`` write the same files as
+**Save Fit** and **Save Parameters**. To leave a line out, as when you click a plotted line to deselect it
+before **Multi-Gauss**, give its wavelength in µm in ``excluded_wavelengths``. The line is then not in
+the fit, so the other lines are fitted without it.
 
-    detected = [r for r in results if r['success']]
-    print(f"Fitted {len(detected)}/{len(results)} lines")
-    for r in sorted(detected, key=lambda r: r['wavelength']):
-        print(f"  {r['wavelength']:.6f} um  area={r['area']:.4e} {r['area_unit']}  R2={r['r_squared']:.4f}")
+``plot`` draws the fit on the spectrum, ``fit_report`` gives the text of the Multi-Gaussian Fit
+Results window, and ``load_fit`` gives a saved fit back:
 
-.. code-block:: text
+.. literalinclude:: ../_snippets/multi_gaussian_plot.py
+   :language: python
 
-    Fitted 56/56 lines
-      4.402940 um  area=1.7523e-16 erg/s/cm²  R2=0.9522
-      4.407340 um  area=2.0514e-16 erg/s/cm²  R2=0.9760
-      4.411409 um  area=3.2444e-16 erg/s/cm²  R2=0.9919
-      ...
-      4.773897 um  area=5.4440e-16 erg/s/cm²  R2=0.9945
-      4.783681 um  area=5.0950e-16 erg/s/cm²  R2=0.9889
-      4.793562 um  area=5.5141e-16 erg/s/cm²  R2=0.9156
+.. literalinclude:: ../_snippets/multi_gaussian_report.py
+   :language: python
+
+.. literalinclude:: ../_snippets/multi_gaussian_report.out.txt
+   :language: text
+   :caption: Output
+
+.. literalinclude:: ../_snippets/multi_gaussian_load.py
+   :language: python
 
 **Run the Full-Cube Flux Map**
 
@@ -312,52 +311,36 @@ Extract fluxes programmatically for single spectra or full data cubes, using
    identical totals for the same spectrum. Both now fit lines simultaneously via the same
    function, so the real remaining difference isn't the fitting method itself, it's *which*
    lines get fit: ``extract_flux``/``create_flux_map`` auto-detect lines per pixel and
-   only count one that clears the 3σ detection threshold first. ``fit_hitran_lines`` has no
+   only count one that clears the 3σ detection threshold first. ``fit_multi_gaussian`` has no
    SNR gate at all: it fits whatever you selected, weak lines included. Summed over many
    pixels this adds up to Flux Map running systematically lower.
 
 **Extract Flux from a Single Spectrum**
 
-.. code-block:: python
+``extract_flux`` runs the algorithm of **Flux Map** on one spectrum, here the spectrum of the whole
+cube. The target lines and the contaminating lines are CSV files. These are the files that
+**Import from CSV** reads in the GUI. ``excluded_wavelengths`` (in µm) leaves target lines out, as a click on
+a plotted line does in the GUI.
 
-    from cube_explorer.api import load_cube, extract_flux
+.. literalinclude:: ../_snippets/extract_flux.py
+   :language: python
 
-    cube = load_cube("data.fits")
-
-    flux_result = extract_flux(
-        wavelength=cube.wavelength,
-        spectrum=cube.spectrum,
-        target_catalog_path="path/to/CO_catalog.ecsv",
-        header=cube.header,      # Required for the erg/s/cm2 conversion
-        wave_unit=cube.wave_unit,
-    )
-
-    print(f"Total flux: {flux_result['flux']:.4e} {flux_result['flux_unit']}")
-    print(f"Number of lines detected: {len(flux_result['detected_lines'])}")
-    print(f"Mean continuum level: {flux_result['mean_continuum']:.3f}")
+.. literalinclude:: ../_snippets/extract_flux.out.txt
+   :language: text
+   :caption: Output
 
 **Create Flux Maps**
 
-Generate flux maps for the entire data cube:
+``create_flux_map`` runs the same fit at every pixel of the cube. A pixel with no detected line is NaN.
+Without ``target_catalog_path`` it fetches CO from HITRAN. ``save_flux_map`` writes the Export file of
+the Flux Map window.
 
-.. code-block:: python
+.. literalinclude:: ../_snippets/create_flux_map.py
+   :language: python
 
-    from cube_explorer.api import load_cube, create_flux_map
-
-    cube = load_cube("data.fits")
-
-    # Uses HITRAN (CO by default) automatically, or pass target_catalog_path for a custom catalog
-    flux_map_result = create_flux_map(
-        cube,
-        wavelength_min=4.70, wavelength_max=4.80,
-        n_jobs=4,
-    )
-
-    print(f"Flux map shape: {flux_map_result['flux_map'].shape}, unit: {flux_map_result['flux_unit']}")
-    print(f"Mean flux: {flux_map_result['flux_map'][flux_map_result['flux_map'] > 0].mean():.4e}")
-    print(f"Pixels with a detection: {(flux_map_result['detection_map'] > 0).sum()}")
-    print(f"Pixels with a contam detection: {(flux_map_result['contam_detection_map'] > 0).sum()}")
-    print(f"Mean contam flux: {flux_map_result['contam_flux_map'][flux_map_result['contam_flux_map'] > 0].mean():.4e}")
+.. literalinclude:: ../_snippets/create_flux_map.out.txt
+   :language: text
+   :caption: Output
 
 Continuum subtraction works the same way as ``extract_flux`` above (automatic per
 pixel, with the default parameters unless you pass your own via ``continuum_params``).
@@ -387,7 +370,7 @@ The contaminating lines are a CSV file with the columns ``species`` and ``wavele
 
 - Ensure your wavelength calibration is accurate (errors affect line identification)
 - The algorithm automatically measures line widths and integrates flux
-- For more control over individual line fits, use ``fit_hitran_lines()`` instead
+- For more control over individual line fits, use ``fit_multi_gaussian()`` instead
 
 Next Steps
 ==========

@@ -245,81 +245,95 @@ Constraints
 Using the API
 =============
 
-The same fit is available without the GUI.
+The same fit is available without the GUI. The code on this page comes from the notebook
+``notebooks/api_tutorial.ipynb``, which runs on the sample data in ``docs_data/``. The page
+:doc:`api_tutorial` explains the first lines that every example needs: ``api`` is
+``cube_explorer.api``, and ``miri_cube(...)`` and ``out(...)`` give the path of a sample cube and of a
+file that the example writes.
 
 **Fitting one line**
 
-.. code-block:: python
+``fit_gaussian`` is the **Fit Gaussian** button, and its arguments are the markers of the GUI.
+``x1`` and ``x2`` are Fit Left and Fit Right, ``peak_x`` is the click on Peak (optional), and
+``noise_min`` and ``noise_max`` are Noise Left and Noise Right. ``continuum`` is the continuum that the
+window has fitted for the spectrum. Without it, the baseline is the straight line between the two edges of
+the window. ``save_path`` and ``parameters_path`` write the same files as **Save Fit** and
+**Save Parameters**.
 
-    from cube_explorer.api import load_cube, fit_line
+.. literalinclude:: ../_snippets/fit_one_line.py
+   :language: python
 
-    cube = load_cube("data.fits")
-
-    result = fit_line(
-        wavelength=cube.wavelength,
-        spectrum=cube.spectrum,
-        x1=7.491492,           # Left boundary
-        x2=7.516985,           # Right boundary
-        peak_x=7.503455,       # Centre guess - the GUI's "Peak" click
-        header=cube.header,    # Required for the erg/s/cm² conversion
-        wave_unit=cube.wave_unit,
-    )
-
-    if result.success:
-        print(f"Center:    {result.center:.6f} {cube.wave_unit}")
-        print(f"Amplitude: {result.amplitude:.4e} {cube.flux_unit}")
-        print(f"FWHM:      {result.fwhm:.6g} {cube.wave_unit}")
-        print(f"Area:      {result.area:.4e} {result.area_unit}")
-        print(f"R²:        {result.r_squared:.4f}")
-    else:
-        print(f"Fit failed: {result.message}")
+.. literalinclude:: ../_snippets/fit_one_line.out.txt
+   :language: text
+   :caption: Output
 
 .. important::
 
-   Pass ``header=cube.header`` if you want ``area`` in erg/s/cm². Without it the fitter
-   has no pixel scale to work with and leaves the area in the cube's native
-   flux×wavelength units. Always read ``result.area_unit`` rather than assuming.
+   Pass ``header=cube.header`` and ``wave_unit=cube.wave_unit``, as the GUI does. The area is in
+   erg/s/cm² when the spectrum is in Jy, which is the unit of ``cube.spectrum``. For a spectrum in
+   MJy/sr, the header gives the pixel scale for the conversion, and without it the area stays in the
+   native flux×wavelength units. Always read ``fit.area_unit`` rather than assuming.
 
-   ``peak_x`` is optional. It defaults to the brightest sample inside the window, which
-   is the programmatic equivalent of clicking on the peak.
+   ``peak_x`` is optional. It defaults to the brightest sample inside the window, which is the
+   programmatic equivalent of clicking on the peak.
 
-To fit more than one line, call ``fit_line`` again for each region. There is no batch
-function. The lines are independent fits, not one simultaneous model.
+To fit more than one line, call ``fit_gaussian`` again for each region. There is no batch
+function. The lines are independent fits, not one simultaneous model. To fit many lines together,
+use the Multi-Gaussian fit (:doc:`flux_extraction`).
+
+**The results window and the plot**
+
+``fit_report`` gives the text of the results window, and ``plot`` draws the spectrum with the
+continuum, the Gaussian, and the markers of the fit (the fit window and the noise region).
+
+.. literalinclude:: ../_snippets/fit_report.py
+   :language: python
+
+.. literalinclude:: ../_snippets/fit_report.out.txt
+   :language: text
+   :caption: Output
+
+.. literalinclude:: ../_snippets/fit_plot.py
+   :language: python
+
+**Save and load a fit**
+
+The two files that ``save_path`` and ``parameters_path`` write are the files of **Save Fit** and
+**Save Parameters**. ``load_fit`` gives a saved fit back, with its markers, without a new fit.
+
+.. literalinclude:: ../_snippets/load_fit.py
+   :language: python
+
+.. literalinclude:: ../_snippets/load_fit.out.txt
+   :language: text
+   :caption: Output
 
 **Result fields**
 
-.. code-block:: python
+``fit_gaussian`` gives a ``GaussianFitResult`` object:
 
-    result = fit_line(cube.wavelength, cube.spectrum, 7.491492, 7.516985,
-                      peak_x=7.503455,
-                      header=cube.header, wave_unit=cube.wave_unit)
-
-    # Fitted parameters
-    result.center            # Line center, spectral axis unit
-    result.amplitude         # Peak height above baseline, cube flux unit
-    result.sigma             # Gaussian sigma, spectral axis unit
-    result.fwhm              # 2.355 * sigma
-
-    # Integrated flux
-    result.area              # Converted area (erg/s/cm² when possible)
-    result.area_unit         # String naming the unit of `area` - always check this
-    result.area_native       # Area before conversion, in cube flux x wavelength units
-
-    # Baseline
-    result.baseline           # Fitted linear baseline evaluated at each data point
-    result.baseline_slope     # Continuum gradient
-    result.baseline_intercept # Baseline flux at x1 (the "Left endpoint" in the GUI)
-
-    # Quality and status
-    result.r_squared         # Coefficient of determination
-    result.success           # Did the fit converge?
-    result.message           # Human-readable status
+- ``center``, ``amplitude``, ``sigma``, ``fwhm``: the fitted Gaussian. The center, the sigma and the
+  FWHM are in the unit of the wavelength axis, and the amplitude is above the baseline
+- ``area``, ``area_unit``, ``area_native``: the integrated flux. ``area_unit`` says the unit of ``area``,
+  and ``area_native`` is the area before the conversion to erg/s/cm²
+- ``amplitude_error``, ``sigma_error``, ``area_error``: the uncertainties of the fit
+- ``equivalent_width``: ``area_native`` divided by the mean baseline of the fit, in the unit of the
+  wavelength axis. It is 0.0 when the mean baseline is not above 0
+- ``baseline_slope``, ``baseline_intercept``, ``baseline_source``: the baseline. ``baseline_source`` is
+  "fitted continuum", or "straight line between the window edges"
+- ``r_squared``, ``success``, ``message``: the quality of the fit, whether it converged, and a status
+  or error text
+- ``fit_window``, ``peak_marker``, ``noise_window``: the markers of the fit. ``fit_gaussian_map``
+  takes the window and the noise region from them (:doc:`gaussian_fitting_cube`)
+- ``x_data``, ``y_data``, ``baseline``, ``y_corrected``, ``y_fit``, ``residuals``: the arrays of the fit
+  window. These are the wavelengths, the flux, the baseline, the flux minus the baseline, the fitted
+  Gaussian, and the residuals
 
 .. note::
 
-   Use ``area_native``, not ``area``, whenever you divide by something measured in the
-   cube's own units: an equivalent width, for example. Dividing a converted erg/s/cm²
-   area by a continuum in MJy/sr mixes unit systems and gives a meaningless number.
+   Use ``area_native``, not ``area``, whenever you divide by something in the units of the cube. The
+   ``equivalent_width`` field does this for you. Dividing an area in erg/s/cm² by a continuum in Jy
+   mixes unit systems and gives a number that has no meaning.
 
 Next Steps
 ==========

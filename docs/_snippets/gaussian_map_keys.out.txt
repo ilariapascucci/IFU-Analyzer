@@ -1,0 +1,1 @@
+['amplitude', 'amplitude_error', 'area', 'area_error', 'center', 'center_limits', 'continuum', 'fac_above_stdres', 'fit_failed', 'fit_window', 'fwhm', 'global_fit', 'is_detection', 'is_upper_limit', 'noise_window', 'r_squared', 'residuals_cube', 'sigma', 'success', 'wave_shift_factor', 'wavelength_unit']

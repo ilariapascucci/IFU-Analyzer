@@ -1,0 +1,335 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Using IFU Analyzer Without the GUI &mdash; IFU Analyzer 1.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=d667c02a" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=f2a433a1"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Features" href="../features.html" />
+    <link rel="prev" title="2D FITS Dual Image Viewer" href="2d_viewer.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            IFU Analyzer
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../introduction.html">Introduction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">User Guide</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="loading_data.html">Loading Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="gui_overview.html">GUI Overview</a></li>
+<li class="toctree-l2"><a class="reference internal" href="visualization.html">Visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="selecting_regions.html">Selecting Regions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="spectrum_display.html">Spectrum Display</a></li>
+<li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_1d.html">1D Spectrum Fitting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_cube.html">Pixel-by-Pixel Cube Fitting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="continuum_subtraction.html">Continuum Subtraction</a></li>
+<li class="toctree-l2"><a class="reference internal" href="flux_extraction.html">Flux Extraction</a></li>
+<li class="toctree-l2"><a class="reference internal" href="rotational_diagram.html">Rotational Diagram</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting_data.html">Exporting Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="2d_viewer.html">2D FITS Dual Image Viewer</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">Using IFU Analyzer Without the GUI</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#quick-start">Quick Start</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#setup-of-the-examples">Setup of the Examples</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#basic-workflow">Basic Workflow</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#load-a-fits-cube">Load a FITS Cube</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#create-a-plot">Create a Plot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#fetch-hitran-molecular-lines">Fetch HITRAN Molecular Lines</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#fit-continuum">Fit Continuum</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#fit-lines-maps-and-diagrams">Fit Lines, Maps and Diagrams</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#complete-example">Complete Example</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#common-issues">Common Issues</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#for-detailed-documentation">For Detailed Documentation</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Features &amp; Analysis</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../features.html">Features</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../reference/api.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Support</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../faq.html">FAQ</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">IFU Analyzer</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="index.html">User Guide</a></li>
+      <li class="breadcrumb-item active">Using IFU Analyzer Without the GUI</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/user_guide/api_tutorial.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul><div class="rst-breadcrumbs-buttons" role="navigation" aria-label="Sequential page navigation">
+        <a href="2d_viewer.html" class="btn btn-neutral float-left" title="2D FITS Dual Image Viewer" accesskey="p"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../features.html" class="btn btn-neutral float-right" title="Features" accesskey="n">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+  </div>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="using-ifu-analyzer-without-the-gui">
+<h1>Using IFU Analyzer Without the GUI<a class="headerlink" href="#using-ifu-analyzer-without-the-gui" title="Link to this heading"></a></h1>
+<p>This guide explains how to use IFU Analyzer as a Python library directly from your scripts or Jupyter notebooks.</p>
+<p>Import only from <code class="docutils literal notranslate"><span class="pre">cube_explorer.api</span></code>. The other modules can change without notice, and some of them need PyQt5.
+For every function, see <a class="reference internal" href="../reference/api.html"><span class="doc">API Reference</span></a>.</p>
+<section id="quick-start">
+<h2>Quick Start<a class="headerlink" href="#quick-start" title="Link to this heading"></a></h2>
+<p>The easiest way is to open the notebook <code class="docutils literal notranslate"><span class="pre">notebooks/api_tutorial.ipynb</span></code>. It calls the functions of the API on the sample data in <code class="docutils literal notranslate"><span class="pre">docs_data/</span></code>, one workflow after the other: load a cube, fit the continuum, fit lines, make maps, fit rotational diagrams, and work with 2D images. The names of the functions are the names of the buttons of the application.</p>
+<p>All the code in this user guide comes from that notebook, and nothing in the guide is written separately. The notebook has a test, so an example in the guide cannot stop working without the test failing:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>test_api_notebook.py
+</pre></div>
+</div>
+<p>The notebook has lines that start with <code class="docutils literal notranslate"><span class="pre">check(...)</span></code>. They stop the notebook if a result is wrong, and the guide leaves them out.</p>
+<section id="setup-of-the-examples">
+<h3>Setup of the Examples<a class="headerlink" href="#setup-of-the-examples" title="Link to this heading"></a></h3>
+<p>Every example in the guide uses the names that the first cell of the notebook defines. <code class="docutils literal notranslate"><span class="pre">api</span></code> is <code class="docutils literal notranslate"><span class="pre">cube_explorer.api</span></code>. <code class="docutils literal notranslate"><span class="pre">DATA</span></code> is the folder <code class="docutils literal notranslate"><span class="pre">docs_data/</span></code> with the sample cubes, lines and maps. <code class="docutils literal notranslate"><span class="pre">miri_cube(&quot;ch1-long&quot;)</span></code> gives the path of a sample cube, <code class="docutils literal notranslate"><span class="pre">area_map(&quot;S5&quot;)</span></code> gives the path of a saved map, and <code class="docutils literal notranslate"><span class="pre">out(&quot;name.txt&quot;)</span></code> gives the path of a file in the folder where the examples write their files. Change <code class="docutils literal notranslate"><span class="pre">OUT</span></code> to any folder.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">astropy.wcs</span><span class="w"> </span><span class="kn">import</span> <span class="n">FITSFixedWarning</span>
+
+<span class="n">warnings</span><span class="o">.</span><span class="n">simplefilter</span><span class="p">(</span><span class="s2">&quot;ignore&quot;</span><span class="p">,</span> <span class="n">FITSFixedWarning</span><span class="p">)</span>
+
+<span class="n">ROOT</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">[</span><span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">(),</span> <span class="o">*</span><span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">]</span> <span class="k">if</span> <span class="p">(</span><span class="n">p</span> <span class="o">/</span> <span class="s2">&quot;docs_data&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">())</span>
+<span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">))</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">cube_explorer</span><span class="w"> </span><span class="kn">import</span> <span class="n">api</span>
+
+<span class="n">DATA</span> <span class="o">=</span> <span class="n">ROOT</span> <span class="o">/</span> <span class="s2">&quot;docs_data&quot;</span>
+<span class="n">MIRI</span> <span class="o">=</span> <span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;cubes&quot;</span> <span class="o">/</span> <span class="s2">&quot;MIRI&quot;</span> <span class="o">/</span> <span class="s2">&quot;HH30&quot;</span>
+
+<span class="c1"># The folder for the files that this notebook writes. Change it to any folder.</span>
+<span class="n">OUT</span> <span class="o">=</span> <span class="n">ROOT</span> <span class="o">/</span> <span class="s2">&quot;notebooks&quot;</span> <span class="o">/</span> <span class="s2">&quot;output&quot;</span>
+<span class="n">OUT</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">out</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Give the path of a file in the output folder, as text.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">OUT</span> <span class="o">/</span> <span class="n">name</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">miri_cube</span><span class="p">(</span><span class="n">channel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Give the path of one HH30 MIRI cube, for example miri_cube(&quot;ch1-long&quot;), as text.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">MIRI</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;jw01282-c1024_t029_miri_</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">_s3d.fits&quot;</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">area_map</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Give the path of the Gaussian Area map of one H2 line, for example area_map(&quot;S5&quot;), as text.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="nb">next</span><span class="p">(</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">((</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;maps&quot;</span> <span class="o">/</span> <span class="s2">&quot;area&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">&quot;*.fits&quot;</span><span class="p">))</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;H2_</span><span class="si">{</span><span class="n">line</span><span class="si">}</span><span class="s2">.fits&quot;</span><span class="p">)))</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">check</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">condition</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Stop with the label if the condition is false. Print [OK] if it is true.&quot;&quot;&quot;</span>
+    <span class="k">assert</span> <span class="n">condition</span><span class="p">,</span> <span class="n">label</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;[OK] </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Output folder:&quot;</span><span class="p">,</span> <span class="n">OUT</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+</section>
+<section id="basic-workflow">
+<h2>Basic Workflow<a class="headerlink" href="#basic-workflow" title="Link to this heading"></a></h2>
+<section id="load-a-fits-cube">
+<h3>Load a FITS Cube<a class="headerlink" href="#load-a-fits-cube" title="Link to this heading"></a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">load_cube</span></code> finds the instrument, the wavelengths and the spectrum of the whole cube. <code class="docutils literal notranslate"><span class="pre">cube.wavelength</span></code> and <code class="docutils literal notranslate"><span class="pre">cube.spectrum</span></code> are astropy quantities, so they carry their units. The spectrum is a flux in Jy.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">cube</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_cube</span><span class="p">(</span><span class="n">miri_cube</span><span class="p">(</span><span class="s2">&quot;ch1-long&quot;</span><span class="p">))</span>
+<span class="n">wavelength</span><span class="p">,</span> <span class="n">flux</span> <span class="o">=</span> <span class="n">cube</span><span class="o">.</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">cube</span><span class="o">.</span><span class="n">spectrum</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">cube</span><span class="o">.</span><span class="n">instrument</span><span class="p">,</span> <span class="n">cube</span><span class="o">.</span><span class="n">cube</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">cube</span><span class="o">.</span><span class="n">wave_unit</span><span class="p">,</span> <span class="n">flux</span><span class="o">.</span><span class="n">unit</span><span class="p">)</span>
+</pre></div>
+</div>
+<div class="literal-block-wrapper docutils container" id="id1">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id1" title="Link to this code"></a></div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>MIRI (1400, 33, 39) um Jy
+</pre></div>
+</div>
+</div>
+</section>
+<section id="create-a-plot">
+<h3>Create a Plot<a class="headerlink" href="#create-a-plot" title="Link to this heading"></a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">plot</span></code> draws the spectrum plot of the main window, with the same drawing code. It gives the matplotlib axes.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ax</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">cube</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">plot</span></code> has the display options of the main window. <code class="docutils literal notranslate"><span class="pre">normalize</span></code> is the <strong>Normalize</strong> check box, <code class="docutils literal notranslate"><span class="pre">lines</span></code> is <strong>Show Lines</strong>, and <code class="docutils literal notranslate"><span class="pre">contam_lines</span></code> draws contaminating lines in black.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">lines_to_show</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fetch_hitran_lines</span><span class="p">(</span><span class="mf">6.6</span><span class="p">,</span> <span class="mf">7.4</span><span class="p">,</span> <span class="s2">&quot;H2&quot;</span><span class="p">)</span>
+<span class="n">ax</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">cube</span><span class="p">,</span> <span class="n">normalize</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">lines</span><span class="o">=</span><span class="n">lines_to_show</span><span class="p">,</span>
+              <span class="n">contam_lines</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;lines&quot;</span> <span class="o">/</span> <span class="s2">&quot;H2_ContaminatingLines.csv&quot;</span><span class="p">))</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+</section>
+<section id="fetch-hitran-molecular-lines">
+<h3>Fetch HITRAN Molecular Lines<a class="headerlink" href="#fetch-hitran-molecular-lines" title="Link to this heading"></a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">fetch_hitran_lines</span></code> gives the lines of one molecule in a wavelength range, from HITRAN or from the local copy in <code class="docutils literal notranslate"><span class="pre">hitran_local/</span></code>. <code class="docutils literal notranslate"><span class="pre">find_rest_lines</span></code> lists the lines that can set zero velocity. For specific vibrational levels, use <code class="docutils literal notranslate"><span class="pre">v_upper</span></code> and <code class="docutils literal notranslate"><span class="pre">v_lower</span></code>, as the HITRAN dialog does.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">h2_lines</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fetch_hitran_lines</span><span class="p">(</span><span class="mf">6.8</span><span class="p">,</span> <span class="mf">7.0</span><span class="p">,</span> <span class="s2">&quot;H2&quot;</span><span class="p">)</span>
+
+<span class="n">rest_lines</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">find_rest_lines</span><span class="p">(</span><span class="s2">&quot;H2&quot;</span><span class="p">,</span> <span class="mf">6.90</span><span class="p">,</span> <span class="mf">6.92</span><span class="p">)</span>
+<span class="n">s5_line</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">rest_lines</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">line</span><span class="p">:</span> <span class="nb">abs</span><span class="p">(</span><span class="n">line</span><span class="p">[</span><span class="s2">&quot;wavelength&quot;</span><span class="p">]</span> <span class="o">-</span> <span class="mf">6.9095</span><span class="p">))</span>
+</pre></div>
+</div>
+</section>
+<section id="fit-continuum">
+<h3>Fit Continuum<a class="headerlink" href="#fit-continuum" title="Link to this heading"></a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">fit_auto_continuum</span></code> is the automatic continuum of the GUI. It gives the continuum with the unit of the spectrum, so the subtraction works.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">auto</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_auto_continuum</span><span class="p">(</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">flux</span><span class="p">)</span>
+<span class="n">line_only</span> <span class="o">=</span> <span class="n">flux</span> <span class="o">-</span> <span class="n">auto</span>
+
+<span class="n">ax</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">cube</span><span class="p">,</span> <span class="n">continuum</span><span class="o">=</span><span class="n">auto</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+</section>
+<section id="fit-lines-maps-and-diagrams">
+<h3>Fit Lines, Maps and Diagrams<a class="headerlink" href="#fit-lines-maps-and-diagrams" title="Link to this heading"></a></h3>
+<p>The other workflows have their own pages, and each page ends with the code of its workflow:</p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 40.0%" />
+<col style="width: 60.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Workflow</p></th>
+<th class="head"><p>Page</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>One line, with Save Fit and Load Fit</p></td>
+<td><p><a class="reference internal" href="gaussian_fitting_1d.html"><span class="doc">1D Spectrum Fitting</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>A Gaussian map and a velocity map</p></td>
+<td><p><a class="reference internal" href="gaussian_fitting_cube.html"><span class="doc">Pixel-by-Pixel Cube Fitting</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>The Multi-Gaussian fit and the flux map</p></td>
+<td><p><a class="reference internal" href="flux_extraction.html"><span class="doc">Flux Extraction</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>The rotational diagram and its map</p></td>
+<td><p><a class="reference internal" href="rotational_diagram.html"><span class="doc">Rotational Diagram</span></a></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="complete-example">
+<h2>Complete Example<a class="headerlink" href="#complete-example" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">notebooks/api_tutorial.ipynb</span></code> is the full working example. It has these sections:</p>
+<ol class="arabic simple">
+<li><p>Load a cube</p></li>
+<li><p>Slices, spectra and regions</p></li>
+<li><p>Continuum (automatic, custom and masks)</p></li>
+<li><p>Fit one line, save and load the fit, and the Doppler shift</p></li>
+<li><p>Gaussian map and velocity map</p></li>
+<li><p>Multi-Gaussian fit and flux map of the CO lines</p></li>
+<li><p>Rotational diagram from line fluxes</p></li>
+<li><p>Fluxes from the cubes: Calculate Fluxes, Run Fit and the summed spectrum</p></li>
+<li><p>Rotational diagram map (Run Map)</p></li>
+<li><p>2D images (rotate, contours, convolution and superimposition)</p></li>
+</ol>
+<p>The whole notebook takes about 10 minutes.</p>
+</section>
+<section id="common-issues">
+<h2>Common Issues<a class="headerlink" href="#common-issues" title="Link to this heading"></a></h2>
+<p><strong>Issue: Wavelength values are Quantity objects</strong></p>
+<p><code class="docutils literal notranslate"><span class="pre">cube.wavelength</span></code> and <code class="docutils literal notranslate"><span class="pre">cube.spectrum</span></code> are astropy quantities. The functions of the API accept them. If another function needs plain numbers, use <code class="docutils literal notranslate"><span class="pre">cube.wavelength.value</span></code> and <code class="docutils literal notranslate"><span class="pre">cube.spectrum.value</span></code>.</p>
+<p><strong>Issue: cube_explorer not found</strong></p>
+<p>Run your script from the IFU-Analyzer folder, or add that folder to the Python path, as the setup cell above does with <code class="docutils literal notranslate"><span class="pre">sys.path.insert(0,</span> <span class="pre">...)</span></code>.</p>
+<p><strong>Issue: HITRAN fetch fails</strong></p>
+<p>The first fetch of a molecule that is not in <code class="docutils literal notranslate"><span class="pre">hitran_local/</span></code> downloads data (~100MB). Subsequent calls use local cache.</p>
+<p><strong>Issue: A script that fits many pixels starts itself again</strong></p>
+<p>The map functions use several processes. On Windows and macOS, put the code of your script under <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">__name__</span> <span class="pre">==</span> <span class="pre">&quot;__main__&quot;:</span></code>. A notebook does not need this.</p>
+</section>
+<section id="for-detailed-documentation">
+<h2>For Detailed Documentation<a class="headerlink" href="#for-detailed-documentation" title="Link to this heading"></a></h2>
+<p>Every function of the API has a docstring with its arguments and an example. In Python, <code class="docutils literal notranslate"><span class="pre">help(api.fetch_hitran_lines)</span></code> shows the docstring of one function. The same text is on the <a class="reference internal" href="../reference/api.html"><span class="doc">API Reference</span></a> page.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="2d_viewer.html" class="btn btn-neutral float-left" title="2D FITS Dual Image Viewer" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../features.html" class="btn btn-neutral float-right" title="Features" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Ilaria Pascucci.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

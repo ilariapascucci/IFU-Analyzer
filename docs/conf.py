@@ -21,6 +21,13 @@ import sys
 # needs to be importable from here.
 sys.path.insert(0, os.path.abspath('..'))
 
+# The code of the user guide comes from notebooks/api_tutorial.ipynb. make_snippets.py writes it into
+# docs/_snippets/ at every build, so the guide always shows the code of the notebook. The build stops
+# with an error if the notebook is missing.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import make_snippets
+make_snippets.generate_code()
+
 extensions = [
     'sphinx.ext.autodoc',
     'sphinx.ext.napoleon',   # understands Google-style Args:/Returns:/Raises:

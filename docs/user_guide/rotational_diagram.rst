@@ -359,113 +359,174 @@ the whole cube.
 Using the API
 ==============
 
-``rotational_diagram()`` is not a separate wrapper. It's the exact function the GUI calls,
-imported directly. There's no GUI/API divergence to account for here, unlike flux extraction above.
+Every step of the rotational diagram window has a function with the name of its button. The code on this
+page comes from the notebook ``notebooks/api_tutorial.ipynb``, which runs on the sample data in
+``docs_data/``. The page :doc:`api_tutorial` explains the first lines that every example needs. The
+examples of one section continue the examples above them, so a name like ``lines`` or ``pairs`` is the
+result of an earlier example.
 
-.. code-block:: python
+**Run Fit, from line fluxes**
 
-    from cube_explorer.api import rotational_diagram
+``load_line_fluxes`` is **Import from CSV**: it reads a CSV file of lines and fluxes, and adds the
+HITRAN constants of each line. ``run_fit`` is **Run Fit**. The distance (``dist_pc``) is required, and the
+radius (``r_au``) is optional: without it, N is a total number of molecules and not a column density.
+``opr=3.0`` is a fixed ortho-para ratio. ``fit_opr=True`` is the **Fit OPR** box, and ``opr_grid`` is its
+Advanced boxes. The default grid goes from 0.1 to 3.0 in 400 steps, the same as the window.
+``fit2t=True`` is the **2T** fit.
 
-    # H2 v=0->0 S(1)-S(7), matching data/H2_lines.csv, matched against HITRAN
-    molecular_data = {
-        'wavelengths': {1: 17.034846, 2: 12.278612, 3: 9.664911, 4: 8.025041,
-                        5: 6.909509, 6: 6.108564, 7: 5.511183},
-        'Aul': {1: 4.758e-10, 2: 2.753e-9, 3: 9.83e-9, 4: 2.641e-8,
-                5: 5.876e-8, 6: 1.141e-7, 7: 2.0e-7},
-        'Eu': {1: 1015.947, 2: 1683.068, 3: 2505.873, 4: 3477.452,
-               5: 4589.958, 6: 5834.798, 7: 7202.827},
-        'gu': {1: 7, 2: 9, 3: 11, 4: 13, 5: 15, 6: 17, 7: 19},  # bare 2*J_upper+1;
-            # apply_OPR() applies the ortho/para nuclear-spin weighting on top of this
-    }
+.. literalinclude:: ../_snippets/run_fit.py
+   :language: python
 
-    result = rotational_diagram(
-        fluxes={1: 178e-16, 2: 55.9e-16, 3: 122e-16, 4: 28.4e-16,
-                5: 72.3e-16, 6: 14.4e-16, 7: 22.2e-16},
-        flux_errors={1: 9e-16, 2: 3.2e-16, 3: 6.3e-16, 4: 2.4e-16,
-                     5: 4e-16, 6: 3.2e-16, 7: 3.8e-16},
-        molecular_data=molecular_data,
-        R=8.5,      # AU
-        dist=71.5,  # pc
-        fit2T=True,
-    )
-    print(f"1T Temperature: {result['1T']['T']:.1f} K")
-    print(f"2T Temperatures: {result['2T']['T1']:.1f} K, {result['2T']['T2']:.1f} K")
+.. literalinclude:: ../_snippets/run_fit.out.txt
+   :language: text
+   :caption: Output
 
-This reproduces the first worked example above exactly (273.4 K / 863.4 K).
+A line that is an upper limit is fitted as one, with the Bayesian censored regression, as in the window.
+
+``diagram_report`` gives the text of the Rotational Diagram Results window:
+
+.. literalinclude:: ../_snippets/diagram_report.py
+   :language: python
+
+.. literalinclude:: ../_snippets/diagram_report.out.txt
+   :language: text
+   :caption: Output
+
+``save_line_fluxes`` is **Save Fluxes**, and ``save_rotational_fit`` is **Save Fit** of the results window:
+
+.. literalinclude:: ../_snippets/save_diagram.py
+   :language: python
+
+``rotational_diagram`` is the function below ``run_fit``. It takes the numbers of the lines in dicts, and
+it gives the same fit:
+
+.. literalinclude:: ../_snippets/rotational_diagram.py
+   :language: python
+
+.. literalinclude:: ../_snippets/rotational_diagram.out.txt
+   :language: text
+   :caption: Output
 
 .. important::
 
    A 2T fit has 4 free parameters, so you need meaningfully more than 4 lines for the fit
-   (and its uncertainties) to mean anything. Passing ``fit2T=True`` with too few points
-   doesn't raise an error; it just returns a bad fit.
+   (and its uncertainties) to mean anything. Passing ``fit2t=True`` (``fit2T=True`` in
+   ``rotational_diagram``) with too few points doesn't raise an error; it just returns a bad fit.
 
-**Run Map, from a script**
+**Calculate Fluxes, from the cubes**
 
-``fit_region``, ``fit_pixel``, and ``create_rotational_diagram_map`` are the same functions
-the GUI's **Run Fit** / **Run Map** buttons call, for one cube:
+``calculate_fluxes`` is **Calculate Fluxes**. It takes the cubes and the lines, and gives the flux of each
+line from the summed spectrum of the cube that covers it. The lines of one cube are fitted together, and a
+line below the detection threshold is an upper limit. ``run_fit`` then fits the diagram to these fluxes.
+This example uses the CO lines of the NIRSpec cube, with the H2 lines as contaminating lines
+(``load_contaminating_lines`` is **Load Contaminating Lines**):
 
-.. code-block:: python
+.. literalinclude:: ../_snippets/calculate_fluxes.py
+   :language: python
 
-    from cube_explorer.api import (
-        load_cube, fetch_hitran_data, fit_region, fit_pixel,
-        create_rotational_diagram_map, save_rotational_diagram_map_fits, STATUS_OK,
-    )
+``fit_summed_spectrum`` is **Calculate Fluxes** followed by **Run Fit** in one call. It takes
+(cube, line) pairs. ``region_masks`` limits the sum to the pixels of a region, as **Import Region** does:
 
-    cube = load_cube("data.fits")
-    line_table, _ = fetch_hitran_data(2.87, 5.27, "H2", isotopologue=1, v_upper=1, v_lower=0)
+.. literalinclude:: ../_snippets/fit_summed_spectrum.py
+   :language: python
 
-    # Same fit as Run Fit -- sums the whole cube (pass mask=... to sum only some pixels)
-    region = fit_region(cube, line_table, min_lines=3)
-    if region["status"] == STATUS_OK:
-        print(f"Whole-cube T: {region['results']['1T']['T']:.1f} K")
+.. literalinclude:: ../_snippets/fit_summed_spectrum.out.txt
+   :language: text
+   :caption: Output
 
-    # One pixel's own fit
-    pixel = fit_pixel(cube, 20, 25, line_table, min_lines=3)
+**Run Map, step by step**
 
-    # Same fit as Run Map -- every pixel, run in parallel
-    result = create_rotational_diagram_map(cube, line_table, min_lines=3, n_jobs=8)
-    save_rotational_diagram_map_fits(result, "rot_diag_map.fits")
+This example does the buttons of the window one after the other for the seven H2 lines S(1) to S(7) of
+HH30. The lines are in seven MIRI cubes, so the cubes have different pixel scales. The example takes several
+minutes. ``load_line_fluxes`` reads ``H2_lines.csv``, and each line gets the cube that covers it:
 
-On a real NIRSpec cube (37 H2 v=1→0 lines, 55×53 pixels), this fits 877/2915 pixels;
-``fit_region`` sums all 2915 into T = 5000.0 ± 138.0 K (pinned at the ceiling of that older run -- this
-particular v=1→0 hot-band set doesn't constrain a clean rotational diagram the way the
-S(1)–S(7) pure-rotational set does above); ``fit_pixel`` at (20, 25) finds 8 lines
-individually, one more than the whole-cube sum found.
+.. literalinclude:: ../_snippets/rotmap_lines.py
+   :language: python
 
-**Run Map, multiple cubes at different pixel scales**
+.. literalinclude:: ../_snippets/rotmap_lines.out.txt
+   :language: text
+   :caption: Output
 
-``fit_region_multi``, ``create_rotational_diagram_map_multi``, and ``fit_pixel_multi`` are
-the multi-source equivalents, one line per cube, for cubes of different pixel scale or
-shape (see *Creating a Rotational Diagram Map* above for what happens internally):
+**Calculate Fluxes** and **Run Fit** give one diagram for the summed spectrum of each cube:
 
-.. code-block:: python
+.. literalinclude:: ../_snippets/rotmap_fluxes.py
+   :language: python
 
-    from cube_explorer.api import (
-        load_cube, create_rotational_diagram_map_multi, fit_pixel_multi, STATUS_OK,
-    )
+.. literalinclude:: ../_snippets/rotmap_fluxes.out.txt
+   :language: text
+   :caption: Output
 
-    cubes_and_lines = [
-        (load_cube("miri_ch1_long.fits"), {"wavelength": 6.909509, "a_coeff": 4.758e-10,
-                                            "e_upper": 1015.947, "Gp": 21,
-                                            "branch": "S", "j_lower": 5}),
-        (load_cube("miri_ch2_long.fits"), {"wavelength": 10.177803, "a_coeff": 1e-8,
-                                            "e_upper": 3000.0, "Gp": 11,
-                                            "branch": "S", "j_lower": 3}),
-    ]
+``calculate_maps`` is **Calculate Maps**. It fits each line at every pixel of its own cube, at the
+resolution of that cube. ``n_sigma`` is the detection threshold (3.0 by default). A line fitted below it is an
+upper limit and stays NaN in the map. ``plot`` draws the flux map of a line.
 
-    result = create_rotational_diagram_map_multi(cubes_and_lines, min_lines=2, n_jobs=4)
-    print(f"Common grid: {result['T'].shape}, worst pixel scale: "
-          f"{result['worst_pix_arcsec']:.3f} arcsec")
+.. literalinclude:: ../_snippets/calculate_maps.py
+   :language: python
 
-    # Re-fit one pixel from the cached per-line maps instead of rerunning the whole map
-    refit = fit_pixel_multi(result, 21, 18, min_lines=2)
+``convolution_preview`` gives the table that the window shows before **Convolve Maps**, and
+``convolve_maps`` is **Convolve Maps**. It convolves every map to the resolution of the line with the longest
+wavelength and puts it on the grid of that line.
 
-Real HH30 MIRI ch1-long/ch2-long data, two H2 lines: the common grid comes out at
-37×43 -- different from either input cube's own shape (33×39 and 31×37) -- at the
-worst (ch2-long's) pixel scale, 0.170 arcsec. With only 2 lines total and one of them
-below the 3σ threshold across most of the field, no pixel here reaches ``STATUS_OK``;
-the example is real and runs end-to-end, but this particular line pair is too thin to
-constrain a temperature anywhere. A real map needs several well-detected lines per source.
+.. literalinclude:: ../_snippets/convolution_preview.py
+   :language: python
+
+.. literalinclude:: ../_snippets/convolution_preview.out.txt
+   :language: text
+   :caption: Output
+
+.. literalinclude:: ../_snippets/convolve_maps.py
+   :language: python
+
+.. literalinclude:: ../_snippets/convolve_maps.out.txt
+   :language: text
+   :caption: Output
+
+``run_map`` is **Run Map**. It fits a diagram at every pixel of the convolved maps. ``min_lines`` is the
+fewest detections that a pixel needs. Without it, a pixel needs 3 lines for a 1T fit and 5 lines for a 2T fit,
+as in the window. ``map_statistics`` gives the text of the **Show Statistics** window.
+
+.. literalinclude:: ../_snippets/run_map.py
+   :language: python
+
+.. literalinclude:: ../_snippets/run_map.out.txt
+   :language: text
+   :caption: Output
+
+``fit_map_pixel`` fits one pixel again from the line maps that the result keeps, as a click on a pixel of the
+map does. The fit of a pixel has a status: ``STATUS_OK``, ``STATUS_NO_DATA``, ``STATUS_TOO_FEW_LINES`` or
+``STATUS_FIT_FAILED``.
+
+.. literalinclude:: ../_snippets/fit_map_pixel.py
+   :language: python
+
+.. literalinclude:: ../_snippets/fit_map_pixel.out.txt
+   :language: text
+   :caption: Output
+
+``create_rotational_diagram_map`` does **Calculate Maps**, **Convolve Maps** and **Run Map** in one call, and
+gives the same maps. ``fit_summed_spectrum`` gives the fit of the summed spectrum that **Run Map** shows.
+
+.. literalinclude:: ../_snippets/rotmap_one_call.py
+   :language: python
+
+.. literalinclude:: ../_snippets/rotmap_one_call.out.txt
+   :language: text
+   :caption: Output
+
+``save_rotational_diagram_map_fits`` writes the maps of the fit to a FITS file, and ``save_line_maps`` is
+**Save Maps**:
+
+.. literalinclude:: ../_snippets/save_rotmap.py
+   :language: python
+
+**Load Maps**
+
+A line can also come from a map that you made before, for example the Export file of a Gaussian map.
+``load_line_map`` is **Load Maps**, and the functions above use the loaded lines together with the lines of
+the cubes:
+
+.. literalinclude:: ../_snippets/load_line_map.py
+   :language: python
 
 Next Steps
 ==========

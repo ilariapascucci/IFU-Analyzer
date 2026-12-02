@@ -7,12 +7,8 @@ GUI-free interface for scripts and notebooks.
 
 Every entry on this page is generated from the function's own docstring, so it
 always matches the code. The sections follow the order of the tutorial notebook.
-For a worked example of each workflow, see the :doc:`../user_guide/api_tutorial`
-and the :doc:`../user_guide/index`.
-
-.. code-block:: python
-
-    from cube_explorer.api import load_cube, fit_gaussian
+For worked examples, see the :doc:`../user_guide/api_tutorial` and the
+:doc:`../user_guide/index`. The code of those examples comes from the tutorial notebook.
 
 .. note::
 

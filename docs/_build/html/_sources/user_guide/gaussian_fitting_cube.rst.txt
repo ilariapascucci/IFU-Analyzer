@@ -222,58 +222,90 @@ window, ``NSUCC``/``NTOTAL`` for the number of successful fits and the number of
 Using the API
 =============
 
+The code on this page comes from the notebook ``notebooks/api_tutorial.ipynb``, which runs on the
+sample data in ``docs_data/``. The page :doc:`api_tutorial` explains the first lines that every example
+needs. The examples of this page continue each other, so a name like ``cube`` or ``maps`` is the result of
+an earlier example.
+
 **Fitting the cube**
 
-.. code-block:: python
+``fit_gaussian_map`` is the Gaussian map of the window. It continues the one-line fit of
+:doc:`gaussian_fitting_1d`: the map takes the fit window and the noise region from the markers of the
+fit, as the window takes them from Fit Left, Fit Right, Noise Left and Noise Right. A map needs a noise
+region. Instead of a fit, you can give the four numbers ``lam_min``, ``lam_max``, ``noise_min`` and
+``noise_max``. The example takes about one minute.
 
-    from cube_explorer.api import load_cube, create_gaussian_map
+.. literalinclude:: ../_snippets/fit_gaussian_map.py
+   :language: python
 
-    cube = load_cube("data.fits")
+.. literalinclude:: ../_snippets/fit_gaussian_map.out.txt
+   :language: text
+   :caption: Output
 
-    maps = create_gaussian_map(
-        cube,
-        lam_min=7.446784,        # Left boundary
-        lam_max=7.478707,        # Right boundary
-        noise_min=7.516742,      # Line-free region, as in the GUI
-        noise_max=7.562928,
-        fac_above_stdres=3.0,    # Detection threshold in sigma
-        n_jobs=8,
-    )
-
-    print(f"Detections:   {maps['is_detection'].sum()}")
-    print(f"Upper limits: {maps['is_upper_limit'].sum()}")
-    print(f"No data:      {maps['area'].size - maps['is_detection'].sum() - maps['is_upper_limit'].sum()}")
-
-    area_map = maps['area']          # 2D array, shape (n_y, n_x)
+A pixel is a detection when its fit converged and its amplitude is at least 3σ above the noise. The
+other pixels are upper limits, or have no data.
 
 **Returned keys**
 
-.. code-block:: python
+The result is a dict of 2D arrays with the shape of the cube image, and some other values. The main
+keys are ``amplitude``, ``continuum``, ``center``, ``sigma``, ``fwhm``, ``area``, ``r_squared``,
+``success``, ``is_detection`` and ``is_upper_limit``. ``continuum`` is the mean of the baseline that the fit
+subtracted, over the fit window. ``fit_window`` and ``noise_window`` are the ranges of the fit, and
+``wave_shift_factor`` is the Doppler shift factor of the cube at the time of the fit. This is the list of all
+the keys:
 
-    maps['amplitude']         # Peak amplitude, in the cube's native flux unit (e.g. MJy/sr)
-    maps['amplitude_error']   # Amplitude uncertainty
-    maps['center']            # Line center wavelength
-    maps['sigma']             # Gaussian sigma
-    maps['fwhm']              # 2.355 * sigma
-    maps['area']              # Integrated flux, or an upper limit - check is_upper_limit
-    maps['area_error']        # Area uncertainty (NaN where the pixel is not a detection)
-    maps['r_squared']         # Reduced chi-squared (the "chi2" map in the GUI)
-    maps['success']           # Boolean: did the fit converge?
-    maps['is_detection']      # Boolean: converged and amplitude >= fac_above_stdres * noise
-    maps['is_upper_limit']    # Boolean: area is an upper limit (may still be NaN)
-    maps['fit_failed']        # Boolean: the part of is_upper_limit whose fit never ran
-    maps['center_limits']     # (lowest, highest) center a pixel fit may use, in the wavelength unit
-    maps['residuals_cube']    # 3D residuals cached during fitting
-    maps['fac_above_stdres']  # The threshold that was used
-    maps['wavelength_unit']   # Spectral axis unit string
-    maps['global_fit']        # The summed-spectrum fit used for initial guesses (also
-                               # native-unit amplitude)
+.. literalinclude:: ../_snippets/gaussian_map_keys.py
+   :language: python
+
+.. literalinclude:: ../_snippets/gaussian_map_keys.out.txt
+   :language: text
+   :caption: Output
 
 .. note::
 
    ``amplitude`` and ``area`` are **not** converted the same way. ``amplitude`` stays in
    the cube's native flux unit; only ``area`` is CGS-converted (to erg/s/cm², when the
    header has the pixel scale needed for the conversion).
+
+**Plots**
+
+``plot`` draws each map of the window: the area, the amplitude, the center, the width, the fit status
+of each pixel, and the others. A name that is not a map, with ``pixel=(x, y)``, draws the fit of one pixel.
+
+.. literalinclude:: ../_snippets/gaussian_map_plot.py
+   :language: python
+
+.. literalinclude:: ../_snippets/gaussian_map_pixel.py
+   :language: python
+
+**The velocity map**
+
+``create_velocity_map`` is the **Velocity** map of the window. The rest wavelength is the line that sets
+zero velocity: ``find_rest_lines`` lists the lines of a molecule that can do this. ``systemic_velocity`` moves
+the whole map by a velocity in km/s. A map from a cube with a Doppler shift has no velocity map.
+
+.. literalinclude:: ../_snippets/velocity_map.py
+   :language: python
+
+**Statistics and pixel windows**
+
+``map_statistics`` gives the text of the **Show Statistics** window of a map, and ``pixel_report`` gives
+the text of the window that opens when you click a pixel.
+
+.. literalinclude:: ../_snippets/gaussian_map_stats.py
+   :language: python
+
+.. literalinclude:: ../_snippets/gaussian_map_stats.out.txt
+   :language: text
+   :caption: Output
+
+**Exporting maps**
+
+``save_gaussian_map`` writes one map, as **Save as FITS File** does. ``save_gaussian_maps`` writes several
+maps in a folder, and ``export_residual_cube`` writes the residual cube.
+
+.. literalinclude:: ../_snippets/gaussian_map_save.py
+   :language: python
 
 Constraints and Tips
 ====================

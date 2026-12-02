@@ -97,27 +97,55 @@ tells you how many.
 
 **Using the Continuum API**
 
+The code on this page comes from the notebook ``notebooks/api_tutorial.ipynb``, which runs on the sample
+data in ``docs_data/``. The page :doc:`api_tutorial` explains the first lines that every example needs. The
+examples continue each other, so a name like ``auto`` or ``cube`` is the result of an earlier example.
+
+**The automatic continuum**
+
+``fit_auto_continuum`` is **Fit Continuum**. It gives the continuum with the unit of the spectrum, so the
+subtraction works. The seven settings of the "Continuum Fitting Parameters" window are its keyword
+arguments (``window_size``, ``sigma_threshold``, ``peak_width``, ``peak_distance``, ``peak_exclusion``,
+``iterations`` and ``smoothing_factor``). ``plot`` draws the continuum on the spectrum:
+
+.. literalinclude:: ../_snippets/continuum_start.py
+   :language: python
+
+``subtract_continuum=True`` is **Subtract Continuum**: the plot shows the spectrum minus the continuum,
+with the zero line.
+
+.. literalinclude:: ../_snippets/continuum_subtract.py
+   :language: python
+
+**Masks**
+
+A mask is a range of wavelengths that the automatic fit does not use, for example a line that the fit
+would follow. ``mask_ranges`` is the argument of ``fit_auto_continuum`` for them. The masks of the GUI
+(**Mask Spectrum**, **Save Masks** and **Load Masks**) have the functions ``save_continuum_masks`` and
+``load_continuum_masks``.
+
+.. literalinclude:: ../_snippets/continuum_masks.py
+   :language: python
+
+**The custom continuum**
+
+``select_continuum_points`` gives the points of the spectrum that a click at each wavelength gives in the
+application. ``fit_custom_continuum`` fits the cubic spline through the points. ``save_continuum_points`` and
+``load_continuum_points`` are **Save Points** and **Load Points**.
+
+.. literalinclude:: ../_snippets/continuum_custom.py
+   :language: python
+
 **Saving continuum cubes**
 
-``save_continuum_cubes`` does the same as the **Save Continuum Cubes** button. It needs an
-``if __name__ == "__main__":`` guard on Windows and macOS, because it uses several processes:
+``save_continuum_cubes`` does the same as the **Save Continuum Cubes** button. Without
+``anchor_wavelengths`` it uses the automatic fit at every pixel. With them it uses the custom method: the
+wavelengths of the points that you would click in the GUI. The function returns the number of pixels that
+have data but got no continuum. Each call takes about 15 seconds. It uses several processes, so a script
+needs an ``if __name__ == "__main__":`` guard on Windows and macOS. A notebook does not need it.
 
-.. code-block:: python
-
-    from cube_explorer.api import load_cube, save_continuum_cubes
-
-    if __name__ == "__main__":
-        cube = load_cube("data.fits")
-
-        # Automatic method (default parameters, or pass continuum_params={...})
-        n_failed = save_continuum_cubes(cube, "cube_continuum.fits", "cube_contsub.fits")
-
-        # Custom method: the wavelengths of the points that you would click in the GUI
-        n_failed = save_continuum_cubes(
-            cube, "cube_continuum.fits", "cube_contsub.fits",
-            anchor_wavelengths=[6.55, 6.70, 6.95, 7.20, 7.35])
-
-The function returns the number of pixels that have data but got no continuum.
+.. literalinclude:: ../_snippets/continuum_cubes.py
+   :language: python
 
 **Tips for Better Continuum Fits**
 

@@ -1,0 +1,47 @@
+AREA (AUC) STATISTICS
+==================================================
+
+PIXEL TYPES:
+  Successfully fit: 436 / 1,287 (33.9%)
+  Detections:       436
+    of which line center at the fit limit (6.9076 to 6.9123 um): 12
+  Upper limits: 671 (145 from fits that never ran)
+  No data:          180
+
+AREA (AUC) VALUES:
+  Units:   erg s⁻¹ cm⁻²
+  Count:   1,107 / 1,287 valid (86.0%)
+  Min/Max: 0.0000e+00 / 7.8506e-17
+  Mean:    4.6943e-18
+  Median:  2.4344e-18
+  Std:     7.4341e-18
+  Sum (detections only):           3.4990e-15
+  Sum (detections + upper limits): 5.1966e-15
+Pixel (x=16, y=12)   |   DETECTION - fitted, and passed the detection test
+
+FIT PARAMETERS
+--------------------------------
+ Center     6.909819 µm
+ Amplitude  1.440969e+03
+            MJy/sr
+ Sigma      0.000871 µm
+ FWHM       0.002052 µm
+
+INTEGRATED
+--------------------------------
+ Area       7.850573e-17
+            erg s⁻¹ cm⁻²
+
+FIT QUALITY
+--------------------------------
+ chi2_red   0.0086
+ Points     50 finite / 50
+ R^2        0.9913
+
+NOISE
+--------------------------------
+ 3σ level   8.485706e+02
+
+FIT WINDOW
+--------------------------------
+ 6.890000 - 6.930000 µm

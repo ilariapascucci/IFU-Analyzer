@@ -13,70 +13,7 @@ Main Categories:
 5. Unit Conversion     - Convert between wavelength/velocity/frequency units
 6. Line Catalogs       - Query and filter spectral line databases
 
-Example Usage
-=============
-
-Basic data loading and spectrum extraction:
-    >>> from cube_explorer.api import load_cube
-    >>> cube = load_cube("my_data.fits")
-    >>> spectrum = cube.spectrum
-
-Gaussian line fitting:
-    >>> from cube_explorer.api import fit_gaussian
-    >>> result = fit_gaussian(
-    ...     wavelength=cube.wavelength,
-    ...     spectrum=spectrum,
-    ...     x1=2.292, x2=2.300
-    ... )
-    >>> print(f"Line center: {result.center} um")
-    >>> print(f"FWHM: {result.fwhm} um")
-
-Flux extraction:
-    >>> from cube_explorer.api import extract_flux
-    >>> flux_result = extract_flux(
-    ...     wavelength=cube.wavelength,
-    ...     spectrum=spectrum,
-    ...     target_catalog_path="path/to/CO_catalog.ecsv"
-    ... )
-    >>> print(f"Total flux: {flux_result['flux']} erg/s/cm^2")
-
-Rotational diagram analysis (H2):
-    Needs at least 5 lines to meaningfully constrain a 2-temperature fit (4 free
-    parameters) -- fewer than that and fit2T=True is technically callable but gives
-    degenerate, meaningless uncertainties. molecular_data below is the standard H2
-    v=0->0 S(1)-S(7) pure-rotational set (5.5-17 um), matching data/H2_lines.csv:
-
-    >>> from cube_explorer.api import rotational_diagram
-    >>> molecular_data = {
-    ...     'wavelengths': {1: 17.034846, 2: 12.278612, 3: 9.664911, 4: 8.025041,
-    ...                     5: 6.909509, 6: 6.108564, 7: 5.511183},
-    ...     'Aul': {1: 4.758e-10, 2: 2.753e-9, 3: 9.83e-9, 4: 2.641e-8,
-    ...             5: 5.876e-8, 6: 1.141e-7, 7: 2.0e-7},
-    ...     'Eu': {1: 1015.947, 2: 1683.068, 3: 2505.873, 4: 3477.452,
-    ...            5: 4589.958, 6: 5834.798, 7: 7202.827},
-    ...     'gu': {1: 7, 2: 9, 3: 11, 4: 13, 5: 15, 6: 17, 7: 19},  # bare 2*J_upper+1;
-    ...         # apply_OPR() applies the ortho/para nuclear-spin weighting on top of this
-    ... }
-    >>> result = rotational_diagram(
-    ...     fluxes={1: 178e-16, 2: 55.9e-16, 3: 122e-16, 4: 28.4e-16,
-    ...             5: 72.3e-16, 6: 14.4e-16, 7: 22.2e-16},
-    ...     flux_errors={1: 9e-16, 2: 3.2e-16, 3: 6.3e-16, 4: 2.4e-16,
-    ...                  5: 4e-16, 6: 3.2e-16, 7: 3.8e-16},
-    ...     molecular_data=molecular_data,
-    ...     R=8.5,     # AU
-    ...     dist=71.5, # pc
-    ...     fit2T=True
-    ... )
-    >>> print(f"1T Temperature: {result['1T']['T']:.1f} K")
-    >>> print(f"2T Temperatures: {result['2T']['T1']:.1f} K, {result['2T']['T2']:.1f} K")
-    1T Temperature: 535.6 K
-    2T Temperatures: 273.4 K, 863.4 K
-
-Unit conversion (using astropy):
-    >>> import astropy.units as u
-    >>> wavelength = 2.293 * u.um
-    >>> frequency = wavelength.to(u.Hz, equivalencies=u.spectral_density(wavelength))
-    >>> print(f"Frequency: {frequency}")
+Worked examples of every function are in notebooks/api_tutorial.ipynb.
 """
 
 import os
@@ -152,12 +89,6 @@ def load_cube(filename):
 
     Raises:
         ValueError: If instrument cannot be detected or file is invalid
-
-    Example:
-        >>> cube = load_cube("Level3_ch1-long_s3d.fits")
-        >>> print(cube.instrument)  # "MIRI"
-        >>> print(cube.wavelength.shape)  # (1000,)
-        >>> print(cube.cube.shape)  # (1000, 512, 512)
     """
     cube = CubeData()
     cube.load_from_file(filename)
@@ -197,10 +128,6 @@ def load_spectrum(filename, x_column=None, y_column=None, error_column=None, wav
     Raises:
         ValueError: If a column or unit is not valid, wave_unit is missing, or fewer than 10 usable rows are left
         OSError: If the file cannot be opened
-
-    Example:
-        >>> spec = load_spectrum("my_spectrum.csv", wave_unit="um", flux_unit="Jy")
-        >>> result = fit_gaussian(spec.wavelength, spec.spectrum, x1=6.90, x2=6.92)
     """
     from .spectrum_file import column_flux_unit, default_settings, read_spectrum_file, suggest_error_column
 
@@ -286,10 +213,6 @@ def load_fit(filename, wavelength=None, spectrum=None):
             are not the wavelengths of the file (a Doppler shift gives this error), or the flux unit of
             the spectrum is not the flux unit of the file.
         OSError: If the file cannot be opened
-
-    Example:
-        >>> fit = load_fit("gaussian_fit.txt")
-        >>> print(fit['lines'][0]['result'].center)
     """
     from .fit_file import read_fit_file, rebuild_fit
 
@@ -324,10 +247,6 @@ def extract_pixel_spectrum(cube, x, y):
         astropy.units.Quantity: 1D spectrum at (x, y), same length as cube.wavelength. It is the flux
         of that pixel in Jy for a cube in MJy/sr (the cube value times the pixel solid angle), the same
         as the GUI shows, and the unit goes with the data.
-
-    Example:
-        >>> cube = load_cube("data.fits")
-        >>> spectrum = extract_pixel_spectrum(cube, x=20, y=25)
     """
     raw = cube.get_pixel_spectrum(x, y)
     return None if raw is None else cube.with_spectrum_unit(cube.to_spectrum_units(raw))
@@ -346,12 +265,6 @@ def extract_region_spectrum(cube, mask):
     Returns:
         astropy.units.Quantity: 1D summed spectrum of the masked pixels. It is a flux in Jy for a cube in MJy/sr
         (the sum times the pixel solid angle), the same as the GUI shows, and the unit goes with the data.
-
-    Example:
-        >>> cube = load_cube("data.fits")
-        >>> mask = np.zeros(cube.cube.shape[1:], dtype=bool)
-        >>> mask[15:35, 10:30] = True  # a rectangular region, [y, x] order
-        >>> spectrum = extract_region_spectrum(cube, mask)
     """
     raw = cube.compute_region_spectrum(mask)
     return None if raw is None else cube.with_spectrum_unit(cube.to_spectrum_units(raw))
@@ -392,12 +305,6 @@ def fit_auto_continuum(wavelength, flux, **kwargs):
 
     Raises:
         ValueError: if a masked range is not valid, or if fewer than 10 points are outside the masked ranges
-
-    Example:
-        >>> wavelength = cube.wavelength
-        >>> spectrum = cube.spectrum
-        >>> continuum = fit_auto_continuum(wavelength, spectrum, sigma_threshold=2.0)
-        >>> line_only = spectrum - continuum
     """
     continuum = _fit_auto_continuum(
         _as_float_array(wavelength), _as_float_array(flux), **kwargs
@@ -432,9 +339,6 @@ def save_continuum_masks(filename, mask_ranges, wave_unit=None, shift_factor=1.0
     Raises:
         ValueError: if a masked range is not valid
         OSError: if the file cannot be written
-
-    Example:
-        >>> save_continuum_masks("masks.txt", [(6.90, 6.93), (7.10, 7.15)], wave_unit="um")
     """
     lines = _mask_file_lines(mask_ranges, wave_unit, float(shift_factor))
     with open(filename, "w") as f:
@@ -460,10 +364,6 @@ def load_continuum_masks(filename, wave_unit=None, shift_factor=1.0):
         OSError: if the file cannot be opened
         ValueError: if the file has no range or a bad line, or if its unit is not the same kind of
             unit as wave_unit
-
-    Example:
-        >>> masks = load_continuum_masks("masks.txt", wave_unit="um")
-        >>> continuum = fit_auto_continuum(cube.wavelength, cube.spectrum, mask_ranges=masks)
     """
     ranges, file_unit, file_shift = _read_mask_file(filename)
     moved = _move_masks_to_axis(ranges, file_unit, file_shift,
@@ -498,10 +398,6 @@ def select_continuum_points(wavelength, flux, wavelengths):
 
     Raises:
         ValueError: if wavelength and flux have different shapes, or the nearest sample has no flux
-
-    Example:
-        >>> points = select_continuum_points(cube.wavelength, cube.spectrum, [6.80, 6.88, 6.97, 7.10])
-        >>> continuum = fit_custom_continuum(cube.wavelength, cube.spectrum, points)
     """
     return _snap_points(_as_float_array(wavelength), _as_float_array(flux), wavelengths)
 
@@ -531,11 +427,6 @@ def fit_custom_continuum(wavelength, flux, points):
     Raises:
         ValueError: if there are fewer than 3 points, a value is not finite, two points have the same
             wavelength, or flux and wavelength do not have the same length
-
-    Example:
-        >>> points = [(6.80, 0.0012), (6.88, 0.0013), (6.97, 0.0013), (7.10, 0.0015)]
-        >>> continuum = fit_custom_continuum(cube.wavelength, cube.spectrum, points)
-        >>> line_only = cube.spectrum - continuum
     """
     wl = _as_float_array(wavelength)
     if np.shape(flux) != wl.shape:
@@ -563,9 +454,6 @@ def save_continuum_points(filename, points, flux_unit=None):
     Raises:
         ValueError: if there is no point, or a value is not finite
         OSError: if the file cannot be written
-
-    Example:
-        >>> save_continuum_points("points.txt", points, flux_unit=cube.spectrum.unit)
     """
     unit_text = flux_unit if flux_unit is None or isinstance(flux_unit, str) else flux_unit.to_string()
     _write_points_file(filename, points, unit_text)
@@ -588,10 +476,6 @@ def load_continuum_points(filename, flux_unit=None):
     Raises:
         OSError: if the file cannot be opened
         ValueError: if the file has no valid point, or its flux unit is not the unit of the spectrum
-
-    Example:
-        >>> points = load_continuum_points("points.txt", flux_unit=cube.spectrum.unit)
-        >>> continuum = fit_custom_continuum(cube.wavelength, cube.spectrum, points)
     """
     points, file_unit, skipped = _read_points_file(filename)
     if skipped:
@@ -655,11 +539,6 @@ def save_spectrum(filename, cube, spectrum=None, wavelength=None, continuum=None
             is not a positive number, tab is not 'full', 'left' or 'right', or both continuum_params and
             continuum_points are given
         OSError: if the file cannot be written
-
-    Example:
-        >>> continuum = fit_auto_continuum(cube.wavelength, cube.spectrum)
-        >>> save_spectrum("spectrum.txt", cube, continuum=continuum, continuum_params={},
-        ...               subtract_continuum=True)
     """
     if tab not in ('full', 'left', 'right'):
         raise ValueError(f"tab must be 'full', 'left' or 'right', not {tab!r}.")
@@ -749,13 +628,6 @@ def save_continuum_cubes(cube_data, continuum_path, contsub_path, continuum_para
         int: Number of pixels that have data but got no continuum (automatic: too
             few valid points; anchors: fewer than 3 valid anchors). They are
             NaN in both cubes.
-
-    Example:
-        >>> cube = load_cube("data.fits")
-        >>> n_failed = save_continuum_cubes(cube, "cube_continuum.fits", "cube_contsub.fits")
-        >>> n_failed = save_continuum_cubes(
-        ...     cube, "cube_continuum.fits", "cube_contsub.fits",
-        ...     anchor_wavelengths=[6.55, 6.70, 6.95, 7.20, 7.35])
     """
     return _export_continuum_cubes_internal(
         cube_data, continuum_path, contsub_path,
@@ -853,18 +725,6 @@ def fit_gaussian(wavelength, spectrum, x1, x2, line_name=None, peak_x=None,
         ValueError: If no wavelength samples lie between ``x1`` and ``x2``, or
             if every flux value in that window is NaN, or if only one of ``noise_min`` and
             ``noise_max`` is given, or if the noise region has fewer than 4 finite points.
-
-    Example:
-        >>> result = fit_gaussian(
-        ...     wavelength=cube.wavelength,
-        ...     spectrum=cube.spectrum,
-        ...     x1=6.90,
-        ...     x2=6.95,
-        ...     line_name="H2 S(5)"
-        ... )
-        >>> if result.success:
-        ...     print(f"Line center: {result.center} um")
-        ...     print(f"FWHM: {result.fwhm:.6f} um")
     """
     wl = _as_float_array(wavelength)
     fl, header = _spectrum_and_header(spectrum, header)
@@ -1014,22 +874,6 @@ def fit_multi_gaussian(wavelength, spectrum, molecule, wavelength_min=None, wave
         RuntimeError: if the HITRAN fetch fails, or HITRAN does not know the molecule
         ValueError: if a wavelength of excluded_wavelengths has no line within 0.001 um, or the list leaves
             out every line
-
-    Example:
-        >>> # Fit CO v=1->0 lines only
-        >>> results = fit_multi_gaussian(
-        ...     wavelength=cube.wavelength,
-        ...     spectrum=spectrum,
-        ...     molecule='CO',
-        ...     wavelength_min=4.7,
-        ...     wavelength_max=4.8,
-        ...     v_upper=1,
-        ...     v_lower=0,
-        ...     header=cube.header,
-        ...     wave_unit=cube.wave_unit,
-        ... )
-        >>> detected = [r for r in results if r['success']]
-        >>> print(f"Detected {len(detected)} CO v=1->0 lines")
     """
     wl = _as_float_array(wavelength)
     sp, header = _spectrum_and_header(spectrum, header)
@@ -1157,10 +1001,6 @@ def fit_report(fit, cube=None, wave_unit=None, flux_unit=None):
     Raises:
         ValueError: if the fit failed, the units are not known (give cube, or wave_unit and flux_unit), or the fit
             does not say what its baseline was or what its catalog lines are
-
-    Example:
-        >>> fit = fit_gaussian(cube.wavelength, cube.spectrum, 6.89, 6.93, noise_min=6.95, noise_max=7.05)
-        >>> print(fit_report(fit, cube))
     """
     if isinstance(fit, dict) and 'fit_type' in fit:
         entries = fit['lines']
@@ -1222,10 +1062,6 @@ def diagram_report(result, dist_pc, r_au=None, pixel=None):
 
     Raises:
         ValueError: if the result is not one of these results, or a pixel fit has no pixel=(x, y)
-
-    Example:
-        >>> fit = run_fit(lines, dist_pc=140.0, r_au=17.5)
-        >>> print(diagram_report(fit, dist_pc=140.0, r_au=17.5))
     """
     if not isinstance(result, dict):
         raise ValueError("result must be the result of rotational_diagram, run_fit, fit_summed_spectrum or fit_map_pixel.")
@@ -1417,10 +1253,6 @@ def map_statistics(result, what=None, cube=None, window=None, species=None, rest
         ValueError: if the result is not one of these results, a parameter or a line is not known, or an argument
             that the map needs is missing (the cube of a Gaussian map, or the species of a flux map that does not
             keep it)
-
-    Example:
-        >>> maps = fit_gaussian_map(cube, fit)
-        >>> print(map_statistics(maps, 'area', cube=cube))
     """
     if not isinstance(result, dict):
         raise ValueError("result must be the result of fit_gaussian_map, create_flux_map, run_map or calculate_maps.")
@@ -1470,10 +1302,6 @@ def pixel_report(maps, cube, pixel, window=None, noise_window=None):
     Raises:
         ValueError: if the pixel is outside the map, or the map does not keep its fit window or its noise region and
             you did not give them
-
-    Example:
-        >>> maps = fit_gaussian_map(cube, fit)
-        >>> print(pixel_report(maps, cube, (16, 12)))
     """
     from matplotlib.figure import Figure
     from .gaussian_fitter import compute_line_free_noise_std, MIN_NOISE_POINTS
@@ -1545,12 +1373,6 @@ def fit_gaussian_map(cube_data, fit=None, lam_min=None, lam_max=None, noise_min=
         ValueError: if ``fit`` is given together with one of the four numbers, the window or the noise region
             is missing, the noise region has fewer than 4 wavelength samples, or the wavelengths of ``fit`` are not
             the wavelengths of the cube (the cube was shifted after the fit, or the fit is from another spectrum)
-
-    Example:
-        >>> cube = load_cube("data.fits")
-        >>> fit = fit_gaussian(cube.wavelength, cube.spectrum, 4.65, 4.70, noise_min=4.72, noise_max=4.78)
-        >>> maps = fit_gaussian_map(cube, fit)
-        >>> print(f"Detections: {maps['is_detection'].sum()}")
     """
     if fit is not None:
         if not hasattr(fit, 'fit_window'):
@@ -1682,12 +1504,6 @@ def export_residual_cube(cube_data, maps, out_path="residual_cube.fits"):
 
     Raises:
         ValueError: if maps has no 'residuals_cube', for example a map that was cancelled
-
-    Example:
-        >>> cube = load_cube("data.fits")
-        >>> fit = fit_gaussian(cube.wavelength, cube.spectrum, 4.65, 4.70, noise_min=4.72, noise_max=4.78)
-        >>> maps = fit_gaussian_map(cube, fit)
-        >>> export_residual_cube(cube, maps, out_path="residual.fits")
     """
     residuals = maps.get('residuals_cube') if maps is not None else None
     if residuals is None:
@@ -1750,17 +1566,6 @@ def extract_flux(wavelength, spectrum, target_catalog_path, contamination_catalo
             - 'detected_lines': DataFrame of individual detected line fits
             - 'residuals': DataFrame of fit residuals
             - 'continuum_curve': DataFrame of the fitted continuum vs wavelength
-
-    Example:
-        >>> result = extract_flux(
-        ...     wavelength=cube.wavelength,
-        ...     spectrum=cube.spectrum,
-        ...     target_catalog_path="CO/CO_comprehensive_linelist_with_g.ecsv",
-        ...     header=cube.header,
-        ...     wave_unit=cube.wave_unit,
-        ... )
-        >>> print(f"Total flux: {result['flux']:.4e} {result['flux_unit']}")
-        >>> print(f"Detected {len(result['detected_lines'])} lines")
     """
     # A spectrum with a unit (like cube.spectrum) gives its own unit to the conversion
     spectrum, header = _spectrum_and_header(spectrum, header)
@@ -1835,11 +1640,6 @@ def create_flux_map(cube_data, target_catalog_path=None, contamination_catalog_p
         RuntimeError: if the CO line list for the cube's wavelength range cannot be
             fetched from HITRAN
         ValueError: if cube_data has no cube loaded, or a value of excluded_wavelengths has no line within 0.001 um
-
-    Example:
-        >>> cube = load_cube("data.fits")
-        >>> flux_map_result = create_flux_map(cube)
-        >>> print(f"Map shape: {flux_map_result['flux_map'].shape}, unit: {flux_map_result['flux_unit']}")
     """
     # If no catalog provided, fetch CO from HITRAN automatically (the default target species --
     # pass target_catalog_path for any other species)
@@ -1964,9 +1764,6 @@ def load_contaminating_lines(path):
 
     Raises:
         ValueError: if the file has no species or wavelength column, or no valid row
-
-    Example:
-        >>> contam = load_contaminating_lines("H2_ContaminatingLines.csv")
     """
     return load_contaminating_lines_catalog(path)
 
@@ -1993,11 +1790,6 @@ def calculate_fluxes(cubes, lines, contam_lines=None, region_masks=None):
 
     Raises:
         ValueError: if no cube covers the wavelength of a line
-
-    Example:
-        >>> lines = fetch_hitran_lines(6.0, 7.0, "H2")
-        >>> lines = calculate_fluxes(cubes, lines)
-        >>> fit = run_fit(lines, dist_pc=140.0)
     """
     if isinstance(contam_lines, (str, os.PathLike)):
         contam_lines = load_contaminating_lines(contam_lines)
@@ -2078,11 +1870,6 @@ def run_fit(lines, molecule='H2', isotopologue=1, opr=None, fit_opr=False, opr_g
 
     Raises:
         ValueError: if a line has no flux, or no HITRAN constants, or two lines share a fit index, or dist_pc is missing
-
-    Example:
-        >>> lines = calculate_fluxes(cube, fetch_hitran_lines(6.0, 7.0, "H2"))
-        >>> fit = run_fit(lines, dist_pc=140.0, r_au=17.5)
-        >>> ax = plot(fit)
     """
     chosen = []
     for row, line in enumerate(lines, start=1):
@@ -2157,11 +1944,6 @@ def fit_summed_spectrum(cubes_and_lines, imported_lines=None, molecule='H2', iso
         dict: 'status' (int, one of STATUS_OK/STATUS_TOO_FEW_LINES/STATUS_FIT_FAILED),
             'n_lines', 'n_pixels' (total spaxels summed, across every cube), 'n_cubes',
             and on STATUS_OK also 'results'; otherwise 'reason'
-
-    Example:
-        >>> cubes_and_lines = [(load_cube("h2_s1.fits"), {"wavelength": 17.034846}),
-        ...                    (load_cube("h2_s2.fits"), {"wavelength": 12.278612})]
-        >>> result = fit_summed_spectrum(cubes_and_lines, dist_pc=140.0)
     """
     return _rdm_fit_summed_spectrum(cubes_and_lines, imported_lines, molecule=molecule,
                         isotopologue=isotopologue, opr=opr, fit_opr=fit_opr,
@@ -2224,13 +2006,6 @@ def create_rotational_diagram_map(cubes_and_lines, imported_lines=None, molecule
     Raises:
         ValueError: if no line is given, a map has no celestial WCS or pixel scale, or two inputs
             share no sky coverage
-
-    Example:
-        >>> cubes_and_lines = [(load_cube("h2_s1.fits"), {"wavelength": 17.034846}),
-        ...                    (load_cube("h2_s2.fits"), {"wavelength": 12.278612})]
-        >>> result = create_rotational_diagram_map(cubes_and_lines, dist_pc=140.0)
-        >>> print(f"Common grid: {result['T'].shape}, worst pixel scale: "
-        ...       f"{result['worst_pix_arcsec']:.4f} arcsec")
     """
     return _rdm_create_map(cubes_and_lines, imported_lines, molecule=molecule,
                            isotopologue=isotopologue, opr=opr, fit_opr=fit_opr,
@@ -2269,10 +2044,6 @@ def fit_map_pixel(result, x, y, molecule='H2', isotopologue=1, opr=None, fit_opr
     Raises:
         KeyError: if `result` has no cached per-line maps (predates this
             function, or came from a different map type)
-
-    Example:
-        >>> result = create_rotational_diagram_map(cubes_and_lines)
-        >>> refit = fit_map_pixel(result, 10, 15, fit_opr=True)
     """
     return _rdm_fit_map_pixel(result, x, y, molecule=molecule, isotopologue=isotopologue,
                                 opr=opr, fit_opr=fit_opr, opr_grid=opr_grid,
@@ -2291,10 +2062,6 @@ def save_rotational_diagram_map_fits(result, output_path):
 
     Returns:
         None
-
-    Example:
-        >>> result = create_rotational_diagram_map(cubes_and_lines, dist_pc=140.0)
-        >>> save_rotational_diagram_map_fits(result, "rot_diag_map.fits")
     """
     _rdm_save_fits(result, output_path)
 
@@ -2345,11 +2112,6 @@ def calculate_maps(cubes_and_lines, contam_lines=None, n_jobs=None, dedup_tol_um
     Raises:
         ValueError: if no pair is given, a cube has no celestial WCS or pixel scale, or two cubes
             share no sky coverage
-
-    Example:
-        >>> calculated = calculate_maps([(load_cube("s1.fits"), {"wavelength": 17.0348, ...}),
-        ...                                    (load_cube("s2.fits"), {"wavelength": 12.2786, ...})])
-        >>> save_line_maps(calculated, "original_maps")
     """
     return _rdm_calculate_maps(cubes_and_lines, contam_lines=contam_lines, n_jobs=n_jobs,
                                dedup_tol_um=dedup_tol_um, progress_callback=progress_callback,
@@ -2390,10 +2152,6 @@ def convolve_maps(original_result):
 
     Raises:
         ValueError: if a line is from an instrument that has no PSF formula (only MIRI and NIRSpec have one)
-
-    Example:
-        >>> convolved = convolve_maps(calculated)
-        >>> save_line_maps(convolved, "convolved_maps.zip")
     """
     return _convolve_reproject_maps(original_result)
 
@@ -2425,10 +2183,6 @@ def batch_convolution(paths, wavelengths_um=None):
         ValueError: if fewer than two maps are given, a file cannot be read, two maps share no sky
             coverage, a map is not from MIRI or NIRSpec, a unit is neither a flux per pixel nor a
             surface brightness, a wavelength is missing, or a convolution gives no valid pixel
-
-    Example:
-        >>> result = batch_convolution(["s7_area.fits", "s1_area.fits"])
-        >>> save_convolved_maps(result, "convolved_maps.zip")
     """
     return _batch_convolution(paths, wavelengths_um=wavelengths_um)
 
@@ -2445,9 +2199,6 @@ def save_convolved_maps(result, out_path):
 
     Returns:
         list: The files that were written. For a ZIP file, the names of the files inside it.
-
-    Example:
-        >>> save_convolved_maps(batch_convolution(["a.fits", "b.fits"]), "convolved_maps")
     """
     return _save_convolved_maps(result, out_path)
 
@@ -2509,10 +2260,6 @@ def load_line_map(fits_path, species=None, wavelength=None, error_pct=None):
     Raises:
         ValueError: if the species, the wavelength or the error percent is needed and not given,
             or the file has no 2D image with a celestial WCS
-
-    Example:
-        >>> line = load_line_map("s1_gaussian_area_map.fits", error_pct=20.0)
-        >>> result = create_rotational_diagram_map([(cube, other_line)], [line])
     """
     found = _peek_header(fits_path)
     if species is None and found.get("MOLECULE"):
@@ -2597,12 +2344,6 @@ def save_gaussian_map(cube_data, maps, parameter, out_path, lam_min, lam_max, pe
 
     Raises:
         ValueError: if the parameter is not known, or the Velocity map has no rest_wavelength
-
-    Example:
-        >>> fit = fit_gaussian(cube.wavelength, cube.spectrum, 17.02, 17.05, noise_min=17.06, noise_max=17.12)
-        >>> maps = fit_gaussian_map(cube, fit, lambda_0=17.0348)
-        >>> save_gaussian_map(cube, maps, 'area', 's1_area.fits', 17.02, 17.05,
-        ...                   peak_wavelength=17.0348, species='H2')
     """
     _save_gaussian_map(cube_data, maps, parameter, out_path, lam_min, lam_max, peak_wavelength=peak_wavelength,
                        rest_wavelength=rest_wavelength, rest_label=rest_label,
@@ -2646,10 +2387,6 @@ def save_flux_map(result, out_path, species=None, cube_data=None):
 
     Returns:
         None
-
-    Example:
-        >>> flux = create_flux_map(cube, target_catalog_path="co_lines.ecsv")
-        >>> save_flux_map(flux, "co_flux_map.fits", species="CO", cube_data=cube)
     """
     _save_flux_map(result, out_path, species=species, cube_data=cube_data)
 
@@ -2672,11 +2409,6 @@ def save_line_maps(result, output_path, molecule=None):
 
     Raises:
         ValueError: if the result has no line maps
-
-    Example:
-        >>> calculated = calculate_maps(cubes_and_lines)
-        >>> convolved = convolve_maps(calculated)
-        >>> save_line_maps(convolved, "convolved_maps.zip")
     """
     return _save_line_maps(result, output_path, molecule=molecule)
 
@@ -2711,10 +2443,6 @@ def make_region_mask(shape, coords, target_shape, verts=None):
 
     Raises:
         ValueError: if the shape is not known, or a polygon has no vertices
-
-    Example:
-        >>> mask = make_region_mask('CIRCLE', (20, 30, 15, 25), cube.cube.shape[1:])
-        >>> spectrum = extract_region_spectrum(cube, mask)
     """
     return _make_region_mask(shape, coords, target_shape, verts=verts)
 
@@ -2755,10 +2483,6 @@ def load_region(path, cube_data):
     Raises:
         ValueError: if the file is not a region file, the cube has no celestial WCS, or the region
             is outside the cube
-
-    Example:
-        >>> mask = load_region("my_region.txt", cube)
-        >>> spectrum = extract_region_spectrum(cube, mask)
     """
     return _load_region_file(path, cube_data)
 
@@ -2798,10 +2522,6 @@ def load_line_fluxes(path):
 
     Raises:
         ValueError: if the file is empty, has no species or wavelength column, or has no valid row
-
-    Example:
-        >>> lines = load_line_fluxes("H2_lines.csv")
-        >>> result = fit_summed_spectrum([(cube, line) for line in lines], dist_pc=140.0)
     """
     return _load_line_fluxes_csv(path)
 
@@ -2823,10 +2543,6 @@ def save_rotational_fit(path, results, header_text=None):
 
     Raises:
         ValueError: if results has no '_plot_data'
-
-    Example:
-        >>> fit = fit_summed_spectrum([(cube, line) for line in lines], dist_pc=140.0)
-        >>> save_rotational_fit("fit.csv", fit['results'])
     """
     _save_rotational_fit_csv(path, results, header_text=header_text)
 
@@ -2867,10 +2583,6 @@ def load_image(filename, hdu_index=None):
         ValueError: if the file has no image data, holds a data cube and no 2D image, or the chosen
             HDU is not a 2D image
         OSError: if the file cannot be read as FITS
-
-    Example:
-        >>> found = load_image("map.fits")
-        >>> found['image'].shape
     """
     return _read_2d_fits(filename, hdu_index=hdu_index)
 
@@ -2892,10 +2604,6 @@ def rotate_image(image, header, angle, clockwise=True):
 
     Raises:
         ValueError: if the header has no complete sky coordinates
-
-    Example:
-        >>> found = load_image("map.fits")
-        >>> image, header = rotate_image(found['image'], found['header'], 30.0, clockwise=False)
     """
     if angle == 0.0:
         return image, header
@@ -2919,10 +2627,6 @@ def save_image_fits(filename, image, header):
 
     Raises:
         ValueError: if image does not have two axes
-
-    Example:
-        >>> image, header = rotate_image(found['image'], found['header'], 30.0)
-        >>> save_image_fits("map_rotated.fits", image, header)
     """
     if np.ndim(image) != 2:
         raise ValueError(f"The image must have two axes. It has {np.ndim(image)}.")
@@ -2967,11 +2671,6 @@ def plot_contours(image, levels="3, 5, 10", sigma=None, ax=None, color="white", 
     Raises:
         ValueError: if a level or sigma is not a number, no level is given, a percent is not above 0,
             the image has no finite pixel, sigma is not above 0, or every level is outside the data range
-
-    Example:
-        >>> found = load_image("map.fits")
-        >>> contours = plot_contours(found['image'], "3, 5, 50%")
-        >>> print(contours['levels'])
     """
     pixel_levels = _contour_levels(image, _levels_text(levels), "" if sigma is None else str(sigma))
     inside, skipped = _levels_inside_data(image, pixel_levels)
@@ -3016,10 +2715,6 @@ def save_contours(filename, image, header, levels="3, 5, 10", sigma=None, image_
     Raises:
         ValueError: if the levels are wrong (see plot_contours), or every level is outside the data range
         OSError: if the file cannot be written
-
-    Example:
-        >>> found = load_image("map.fits")
-        >>> save_contours("map_contours.txt", found['image'], found['header'], "3, 5, 10", image_name="map.fits")
     """
     pixel_levels = _contour_levels(image, _levels_text(levels), "" if sigma is None else str(sigma))
     inside, skipped = _levels_inside_data(image, pixel_levels)
@@ -3063,10 +2758,6 @@ def load_contours(filename, header=None):
     Raises:
         OSError: if the file cannot be read
         ValueError: if the file has no contour rows
-
-    Example:
-        >>> found = load_image("other_map.fits")
-        >>> lines = load_contours("map_contours.txt", found['header'])
     """
     wcs = None if header is None else _viewer_wcs(header)[0]
     segments, used_sky = _read_contour_segments(filename, wcs)
@@ -3107,13 +2798,6 @@ def superimpose(rows, figsize=(7, 6)):
             not an Image row (unless it is the only row), a file has no 2D image or no sky
             coordinates, the levels are wrong, or an Image row has no sky area in common with the base
         OSError: if a file cannot be read as FITS
-
-    Example:
-        >>> figure = superimpose([
-        ...     {'source': "miri_map.fits", 'cmap': 'magma'},
-        ...     {'source': "nirspec_map.fits", 'mode': 'Contour', 'color': 'cyan', 'levels': '3, 50%'},
-        ... ])
-        >>> figure.savefig("superimposed.png", dpi=200)
     """
     from matplotlib.figure import Figure
     from .scale_dialog import ScaleSettings
@@ -3260,10 +2944,6 @@ def slice_stats(cube_data, index, region=None):
     Raises:
         ValueError: if the cube has no slices, the index is outside the cube, the region is not valid, or the region
             has no pixel in the slice
-
-    Example:
-        >>> stats = slice_stats(cube, 700, region=('CIRCLE', (10, 24, 8, 22)))
-        >>> print(stats['text'])
     """
     from .scale_dialog import (ScaleSettings, whole_image_stats_text, region_stats_lines, pixel_stats_lines,
                                stats_with_scaling)
@@ -3675,12 +3355,6 @@ def plot(data, what=None, *, continuum=None, fit=None, markers=None, xlim=None, 
     Raises:
         ValueError: if the data cannot be plotted, a parameter is not known, or an argument that the plot needs
             is missing
-
-    Example:
-        >>> fit = fit_gaussian(cube.wavelength, cube.spectrum, 6.89, 6.93, noise_min=6.95, noise_max=7.05)
-        >>> ax = plot(cube, continuum=fit_auto_continuum(cube.wavelength, cube.spectrum), fit=fit)
-        >>> maps = fit_gaussian_map(cube, fit)
-        >>> ax = plot(maps, 'area', cube=cube)
     """
     from types import SimpleNamespace
     from .visualization import (SpectrumPlotter, draw_marker, draw_continuum, draw_zero_level, draw_multi_gaussian_fits,
@@ -3818,17 +3492,13 @@ def plot(data, what=None, *, continuum=None, fit=None, markers=None, xlim=None, 
 def doppler_shift_factor(velocity):
     """Give the number that moves observed wavelengths to rest wavelengths for a systemic velocity.
     This is the multiplicative Doppler shift of the GUI: rest = observed / (1 + v/c).
+    The number alone does not change a cube. apply_doppler_shift does that, as Apply Shift does in the window.
 
     Args:
         velocity (float): Systemic velocity in km/s. Positive means moving away (redshift).
 
     Returns:
         float: The factor. Multiply the wavelengths by it.
-
-    Example:
-        >>> rest_wavelength = cube.wavelength * doppler_shift_factor(17.5)
-
-    The number alone does not change a cube. apply_doppler_shift does that, as Apply Shift does in the window.
     """
     return _doppler_factor(velocity)
 
@@ -3851,11 +3521,6 @@ def apply_doppler_shift(cube, velocity):
     Raises:
         ValueError: if the cube has no spectrum, the axis is a velocity, or the velocity is not a finite number
             greater than minus the speed of light
-
-    Example:
-        >>> apply_doppler_shift(cube, 17.7)
-        >>> fit = fit_gaussian(cube.wavelength, cube.spectrum, 6.89, 6.93)
-        >>> revert_doppler_shift(cube)
     """
     return cube.apply_doppler_shift(velocity)
 
@@ -3870,11 +3535,6 @@ def revert_doppler_shift(cube):
 
     Returns:
         None
-
-    Example:
-        >>> revert_doppler_shift(cube)
-        >>> print(cube.shift_factor)
-        1.0
     """
     cube.revert_doppler_shift()
 
@@ -3899,9 +3559,6 @@ def fetch_hitran_lines(lam_min, lam_max, molecule, isotopologue=1, refresh_cache
 
     Raises:
         RuntimeError: if the lines could not be fetched (for example, no network and no local copy)
-
-    Example:
-        >>> lines = fetch_hitran_lines(4.6, 5.3, 'CO', v_upper=1, v_lower=0)
     """
     rows, meta = fetch_hitran_data(lam_min, lam_max, molecule, isotopologue=isotopologue,
                                    refresh_cache=refresh_cache, v_upper=v_upper, v_lower=v_lower)

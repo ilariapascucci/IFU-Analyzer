@@ -286,8 +286,8 @@ Requirements
 
 - Both images are from **MIRI** or **NIRSpec**. Other instruments are not supported, because
   the PSF formulas exist only for these two.
-- Both images are in a flux-per-pixel unit. A surface-brightness unit such as MJy/sr is
-  rejected ("Unsupported BUNIT").
+- Both images are in a flux-per-pixel unit (for example erg/s/cm²) or a surface-brightness unit
+  (for example MJy/sr). Any other unit is rejected ("Unsupported BUNIT").
 - The images overlap on the sky.
 - Each image has a line wavelength. The tool reads it from the ``LINEWAVE`` header key
   (written by the rotational-diagram "Save Maps"), or from the middle of ``LAMMIN`` and
@@ -370,7 +370,7 @@ Procedure
 
 1. In the **Convolution** group, click **Batch** to open the batch dialog.
 2. Use **+ Add FITS Files** to add two or more 2D FITS files. The requirements are the same
-   as for **Pair**: MIRI or NIRSpec, a flux-per-pixel unit, and an overlap on the sky. The
+   as for **Pair**: MIRI or NIRSpec, a flux-per-pixel or surface-brightness unit, and an overlap on the sky. The
    tool reads or asks for the line wavelength of each file.
 3. Click **Process & Download ZIP**.
 4. Choose a save path for the output ``.zip`` file.
@@ -426,3 +426,64 @@ completely different pixel scale and orientation (unlike the main viewer's two s
 which always share one cube's grid), so copying a selection here reprojects its corners
 through both panels' WCS -- a rectangle can come out as a rotated polygon on the other
 side if the two images don't share an orientation, rather than a plain pixel-index copy.
+
+Using the API
+=============
+
+The tools of the 2D viewer have functions with the name of the button. The code on this page comes from the
+notebook ``notebooks/api_tutorial.ipynb``, which runs on the sample data in ``docs_data/``. The page
+:doc:`api_tutorial` explains the first lines that every example needs. The maps are the Gaussian Area maps of the
+seven H2 lines of HH30, and ``area_map("S5")`` gives the path of the map of the S(5) line. The examples of a
+section continue the examples above them.
+
+**Load 2D FITS**
+
+``load_image`` gives the image, its header, and the ``COVERAGE`` extension if the file has one.
+
+.. literalinclude:: ../_snippets/load_image.py
+   :language: python
+
+**Rotate and Save FITS**
+
+``rotate_image`` turns the image and its WCS together, so the sky position of every pixel stays the same.
+The array grows to hold the turned image, and the new pixels are NaN. ``save_image_fits`` is **Save FITS**.
+
+.. literalinclude:: ../_snippets/rotate_image.py
+   :language: python
+
+**Contours**
+
+``plot_contours`` is **Plot Contour**. A number in the levels is a multiple of sigma above the median of the
+image, and a number with a % sign is that percent of the largest pixel. ``save_contours`` saves the lines
+with their sky coordinates, and ``load_contours`` is **Load Contour**: it puts the lines on the pixel grid of
+any image of the same field.
+
+.. literalinclude:: ../_snippets/contours.py
+   :language: python
+
+``docs_data/maps/contour.txt`` is a contour file of the S(5) map. Its lines go on the S(6) map, which has a
+different grid:
+
+.. literalinclude:: ../_snippets/contour_file.py
+   :language: python
+
+**Batch convolution**
+
+``batch_convolution`` is **Batch** in the **Convolution** group. It convolves every map to the resolution of the
+map with the longest wavelength, and puts it on the grid of that map. ``save_convolved_maps`` writes the ZIP
+file. The printed ratios are the flux audit of the window: the output total divided by the input total.
+
+.. literalinclude:: ../_snippets/batch_convolution.py
+   :language: python
+
+.. literalinclude:: ../_snippets/batch_convolution.out.txt
+   :language: text
+   :caption: Output
+
+**Superimposition**
+
+``superimpose`` draws images and contours over a base image. It is **Produce** of Batch Superimposition. Row 1
+is the base image, and each next row goes on top. It gives the matplotlib figure.
+
+.. literalinclude:: ../_snippets/superimpose.py
+   :language: python

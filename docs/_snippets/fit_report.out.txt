@@ -1,0 +1,29 @@
+GAUSSIAN FIT RESULTS
+============================================================
+USER INPUT:
+  Fit Left:              6.890000 µm
+  Peak:                  6.909600 µm
+  Fit Right:             6.930000 µm
+  Noise region:          6.950000 µm - 7.050000 µm (50 points in fit window)
+
+FITTED PARAMETERS:
+  Center (Wavelength):  6.909916 µm
+  Amplitude:             2.9297e-02 Jy
+  Sigma (σ):             0.000855157 µm
+  FWHM:                  0.00201374 µm
+
+INTEGRATED QUANTITIES:
+  Gaussian Area:         3.9430e-15 erg s⁻¹ cm⁻²
+  Equivalent Width:      0.0000e+00 µm
+
+BASELINE:
+  Source:                fitted continuum
+  Slope:                 6.3584e-03 Jy/µm
+  Left endpoint:         -6.2558e-03 Jy
+
+FIT QUALITY:
+  R² (coefficient):      0.9707
+  Data points:           50
+
+STATUS: Success: Good fit (R² = 0.971)
+============================================================

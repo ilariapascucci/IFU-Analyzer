@@ -1,0 +1,34 @@
+370 pixels have a temperature, median 500 K
+==================================================
+ROTATIONAL DIAGRAM ANALYSIS RESULTS
+(whole-cube summed spectrum -- same as Run Fit)
+==================================================
+
+No region fit: not available
+==================================================
+
+PER-PIXEL SPREAD
+==================================================
+
+TEMPERATURE (K):
+  Median:  499.6
+  Min/Max: 93.1 / 876.7
+  Std:     164.6
+
+COLUMN DENSITY N_u (cm⁻²):
+  Median:  3.966e+18
+  Min/Max: 1.048e+18 / 1.424e+21
+  Std:     9.041e+19
+
+LINES USED PER FITTED PIXEL:
+  Median:  4.0
+  Min/Max: 3.0 / 7.0
+  Std:     1.6
+
+PIXEL STATUS:
+  Fitted:     370 (27.1%)
+    of which T at the highest value that the fit allows (≥ 10000 K): 0
+  Not fitted: 995
+    no data: 221
+    too few lines (< 3 detections): 774
+    fit failed: 0

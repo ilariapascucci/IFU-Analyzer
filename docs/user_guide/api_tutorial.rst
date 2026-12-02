@@ -9,13 +9,23 @@ For every function, see :doc:`../reference/api`.
 Quick Start
 -----------
 
-The easiest way is to open the notebook ``notebooks/api_tutorial.ipynb``. It calls the functions of the API on the sample data in ``docs_data/``, one workflow after the other: load a cube, fit the continuum, fit lines, make maps, fit rotational diagrams, and work with 2D images.
+The easiest way is to open the notebook ``notebooks/api_tutorial.ipynb``. It calls the functions of the API on the sample data in ``docs_data/``, one workflow after the other: load a cube, fit the continuum, fit lines, make maps, fit rotational diagrams, and work with 2D images. The names of the functions are the names of the buttons of the application.
 
-To check that every cell of the notebook still runs, use:
+All the code in this user guide comes from that notebook, and nothing in the guide is written separately. The notebook has a test, so an example in the guide cannot stop working without the test failing:
 
 .. code-block:: bash
 
     python test_api_notebook.py
+
+The notebook has lines that start with ``check(...)``. They stop the notebook if a result is wrong, and the guide leaves them out.
+
+Setup of the Examples
+~~~~~~~~~~~~~~~~~~~~~
+
+Every example in the guide uses the names that the first cell of the notebook defines. ``api`` is ``cube_explorer.api``. ``DATA`` is the folder ``docs_data/`` with the sample cubes, lines and maps. ``miri_cube("ch1-long")`` gives the path of a sample cube, ``area_map("S5")`` gives the path of a saved map, and ``out("name.txt")`` gives the path of a file in the folder where the examples write their files. Change ``OUT`` to any folder.
+
+.. literalinclude:: ../_snippets/setup.py
+   :language: python
 
 Basic Workflow
 --------------
@@ -23,111 +33,67 @@ Basic Workflow
 Load a FITS Cube
 ~~~~~~~~~~~~~~~~
 
-.. code-block:: python
+``load_cube`` finds the instrument, the wavelengths and the spectrum of the whole cube. ``cube.wavelength`` and ``cube.spectrum`` are astropy quantities, so they carry their units. The spectrum is a flux in Jy.
 
-    from cube_explorer.api import load_cube
+.. literalinclude:: ../_snippets/load_cube.py
+   :language: python
 
-    cube = load_cube("path/to/data.fits")
-
-    # Access data
-    wavelength = cube.wavelength
-    spectrum = cube.spectrum
-    full_cube = cube.cube  # Shape: (wavelength, y, x)
-
-    print(f"Wavelength range: {wavelength.min():.4f} - {wavelength.max():.4f}")
-    print(f"Cube shape: {full_cube.shape}")
-
-
-Fetch HITRAN Molecular Lines
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. code-block:: python
-
-    from cube_explorer.api import fetch_hitran_lines
-
-    # Get CO v=1→0 lines in 4.7-4.8 µm range
-    hitran_lines = fetch_hitran_lines(
-        4.7, 4.8,
-        molecule='CO',
-        isotopologue=1,        # Main isotope (12CO)
-        v_upper=1,             # Upper vibrational level
-        v_lower=0              # Lower vibrational level
-    )
-
-    print(f"Found {len(hitran_lines)} lines")
-    for line in hitran_lines:
-        print(f"  {line['wavelength']:.9f} um - {line['transition']}")
-
-
-Fit Spectral Lines
-~~~~~~~~~~~~~~~~~~~
-
-.. code-block:: python
-
-    from cube_explorer.api import fit_hitran_lines
-
-    # Fetches the same HITRAN lines internally and fits them all to the
-    # spectrum in one call -- the hitran_lines list from the step above is
-    # for inspection only and isn't needed here
-    fit_results = fit_hitran_lines(
-        wavelength, spectrum,
-        molecule='CO',
-        wavelength_min=4.7,
-        wavelength_max=4.8,
-        isotopologue=1,
-        v_upper=1,              # Upper vibrational level
-        v_lower=0,              # Lower vibrational level
-        header=cube.header,     # Required whenever a line is found -- line width
-                                 # comes from the real instrument resolution
-        wave_unit=cube.wave_unit,
-    )
-
-    # Check which lines were successfully detected
-    detected = [r for r in fit_results if r['success']]
-    print(f"Successfully fit {len(detected)} lines")
-
-
-Fit Continuum
-~~~~~~~~~~~~~
-
-``fit_continuum`` is the automatic continuum of the GUI. It gives the continuum with the unit of the spectrum, so the subtraction works.
-
-.. code-block:: python
-
-    from cube_explorer.api import fit_continuum
-
-    continuum = fit_continuum(wavelength, spectrum)
-    line_spectrum = spectrum - continuum
+.. literalinclude:: ../_snippets/load_cube.out.txt
+   :language: text
+   :caption: Output
 
 
 Create a Plot
 ~~~~~~~~~~~~~
 
-.. code-block:: python
+``plot`` draws the spectrum plot of the main window, with the same drawing code. It gives the matplotlib axes.
 
-    import matplotlib.pyplot as plt
+.. literalinclude:: ../_snippets/plot_spectrum.py
+   :language: python
 
-    fig, ax = plt.subplots(figsize=(14, 6))
+``plot`` has the display options of the main window. ``normalize`` is the **Normalize** check box, ``lines`` is **Show Lines**, and ``contam_lines`` draws contaminating lines in black.
 
-    # Plot spectrum
-    ax.plot(wavelength.value, spectrum.value, 'b-', label='Spectrum', alpha=0.7)
+.. literalinclude:: ../_snippets/plot_options.py
+   :language: python
 
-    # Plot continuum
-    ax.plot(wavelength.value, continuum.value, 'orange', linewidth=2.5, label='Continuum')
 
-    # Mark detected lines
-    for line in detected:
-        ax.axvline(line['wavelength'], color='red', alpha=0.3, linestyle=':')
+Fetch HITRAN Molecular Lines
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-    ax.set_xlabel('Wavelength (um)')
-    ax.set_ylabel('Flux (Jy)')
-    ax.set_title(f'Spectrum: {len(detected)} CO lines detected')
-    ax.legend()
-    ax.grid(True, alpha=0.3)
+``fetch_hitran_lines`` gives the lines of one molecule in a wavelength range, from HITRAN or from the local copy in ``hitran_local/``. ``find_rest_lines`` lists the lines that can set zero velocity. For specific vibrational levels, use ``v_upper`` and ``v_lower``, as the HITRAN dialog does.
 
-    plt.tight_layout()
-    plt.savefig('spectrum_analysis.png', dpi=150)
-    plt.show()
+.. literalinclude:: ../_snippets/fetch_hitran_lines.py
+   :language: python
+
+
+Fit Continuum
+~~~~~~~~~~~~~
+
+``fit_auto_continuum`` is the automatic continuum of the GUI. It gives the continuum with the unit of the spectrum, so the subtraction works.
+
+.. literalinclude:: ../_snippets/continuum_auto.py
+   :language: python
+
+
+Fit Lines, Maps and Diagrams
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The other workflows have their own pages, and each page ends with the code of its workflow:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 60
+
+   * - Workflow
+     - Page
+   * - One line, with Save Fit and Load Fit
+     - :doc:`gaussian_fitting_1d`
+   * - A Gaussian map and a velocity map
+     - :doc:`gaussian_fitting_cube`
+   * - The Multi-Gaussian fit and the flux map
+     - :doc:`flux_extraction`
+   * - The rotational diagram and its map
+     - :doc:`rotational_diagram`
 
 
 Complete Example
@@ -136,17 +102,17 @@ Complete Example
 ``notebooks/api_tutorial.ipynb`` is the full working example. It has these sections:
 
 1. Load a cube
-2. Spectra and regions
+2. Slices, spectra and regions
 3. Continuum (automatic, custom and masks)
-4. Fit one line, and save and load the fit
-5. HITRAN lines, the multi-Gaussian fit and the flux of a line list
-6. Gaussian map and velocity map
+4. Fit one line, save and load the fit, and the Doppler shift
+5. Gaussian map and velocity map
+6. Multi-Gaussian fit and flux map of the CO lines
 7. Rotational diagram from line fluxes
-8. Rotational diagram map (Run Map)
-9. 2D images (rotate, contours, convolution and superimposition)
-10. Full-cube steps that take longer (Flux Map and continuum cubes)
+8. Fluxes from the cubes: Calculate Fluxes, Run Fit and the summed spectrum
+9. Rotational diagram map (Run Map)
+10. 2D images (rotate, contours, convolution and superimposition)
 
-The whole notebook takes about 6 minutes.
+The whole notebook takes about 10 minutes.
 
 
 Common Issues
@@ -154,42 +120,17 @@ Common Issues
 
 **Issue: Wavelength values are Quantity objects**
 
-``cube.wavelength`` and ``cube.spectrum`` are astropy quantities. The functions of the API accept them. If another function needs plain numbers, extract the values:
-
-.. code-block:: python
-
-    wavelength = cube.wavelength.value
-    spectrum = cube.spectrum.value
+``cube.wavelength`` and ``cube.spectrum`` are astropy quantities. The functions of the API accept them. If another function needs plain numbers, use ``cube.wavelength.value`` and ``cube.spectrum.value``.
 
 
 **Issue: cube_explorer not found**
 
-Make sure you're in the IFU-Analyzer directory or add it to Python path:
-
-.. code-block:: python
-
-    import sys
-    sys.path.insert(0, '/path/to/IFU-Analyzer')
-    from cube_explorer.api import load_cube
+Run your script from the IFU-Analyzer folder, or add that folder to the Python path, as the setup cell above does with ``sys.path.insert(0, ...)``.
 
 
 **Issue: HITRAN fetch fails**
 
 The first fetch of a molecule that is not in ``hitran_local/`` downloads data (~100MB). Subsequent calls use local cache.
-
-For specific vibrational levels, use ``v_upper`` and ``v_lower`` parameters:
-
-.. code-block:: python
-
-    from cube_explorer.api import fetch_hitran_lines
-
-    # Get v=1→0 lines only (not all CO lines)
-    hitran_lines = fetch_hitran_lines(
-        4.7, 4.8, 'CO',
-        isotopologue=1,
-        v_upper=1,      # Must match
-        v_lower=0       # Must match
-    )
 
 
 **Issue: A script that fits many pixels starts itself again**
@@ -200,11 +141,4 @@ The map functions use several processes. On Windows and macOS, put the code of y
 For Detailed Documentation
 ---------------------------
 
-Every function of the API has a docstring with its arguments and an example:
-
-.. code-block:: python
-
-    from cube_explorer.api import fetch_hitran_lines
-    help(fetch_hitran_lines)
-
-The same text is on the :doc:`../reference/api` page.
+Every function of the API has a docstring with its arguments and an example. In Python, ``help(api.fetch_hitran_lines)`` shows the docstring of one function. The same text is on the :doc:`../reference/api` page.

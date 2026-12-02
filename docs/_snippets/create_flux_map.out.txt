@@ -1,0 +1,28 @@
+CO FLUX MAP STATISTICS
+==================================================
+
+CO FLUX (erg s⁻¹ cm⁻²):
+  Count: 885
+  Sum:   2.0087e-14
+  Mean:  2.2697e-17
+  Std:   7.1441e-17
+  Min/Max: 9.7424e-20 / 8.8506e-16
+
+DETECTION COUNT (lines/pixel):
+  Pixels with lines: 885
+  Sum:   9838
+  Mean:  11.12
+  Min/Max: 1 / 51
+
+CONTAM FLUX (erg s⁻¹ cm⁻²):
+  Count: 557
+  Sum:   1.8076e-15
+  Mean:  3.2453e-18
+  Std:   4.6949e-18
+  Min/Max: 1.1145e-19 / 2.8507e-17
+
+CONTAM DETECTION COUNT (lines/pixel):
+  Pixels with contam lines: 557
+  Sum:   1013
+  Mean:  1.82
+  Min/Max: 1 / 6

@@ -588,7 +588,6 @@ IFU-Analyzer/
 ├── notebooks/
 │   └── api_tutorial.ipynb                        # A tour of the functions of api.py on the sample data in docs_data/
 ├── test_api_notebook.py                      # Runs every cell of api_tutorial.ipynb and prints [OK] or [ERROR]
-├── test_docs_api.py                          # Runs the code examples of the user guide
 ├── warm_hitran_cache.py                      # Builds the offline HITRAN starter pack in hitran_local/
 ├── cube_explorer/
 │   ├── __init__.py
@@ -642,7 +641,7 @@ IFU-Analyzer/
 ├── lst_local/                                # LST line catalog (.lst) and its ReadMe, for the Velocity map rest-line table
 ├── nirspec_disp/                             # JWST NIRSpec resolving-power tables
 ├── docs_data/                                # Sample cubes, maps, spectra and line lists for the docs and the notebook
-├── docs/                                     # Sphinx documentation sources
+├── docs/                                     # Sphinx documentation sources. The code of the user guide comes from the notebook (docs/make_snippets.py)
 └── data/                                     # Local sample FITS files (not tracked)
 ```
 

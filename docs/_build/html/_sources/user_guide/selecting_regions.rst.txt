@@ -215,42 +215,60 @@ Region extraction is available without the GUI, using the same
 :func:`~cube_explorer.api.extract_pixel_spectrum` and
 :func:`~cube_explorer.api.extract_region_spectrum` calls the GUI itself uses
 for pixel clicks and region selections. Prefer these over indexing
-``cube.cube`` by hand: ``extract_region_spectrum`` excludes NaN pixels from
-each wavelength's mean rather than letting one bad pixel propagate NaN into
-the whole region's spectrum, and it accepts any boolean mask shape, so the
+``cube.cube`` by hand: ``extract_region_spectrum`` gives the sum of the pixels
+of the region, as the GUI does, and a NaN pixel adds 0 to the sum instead of
+making the whole spectrum NaN. It accepts any boolean mask, so the
 same call reproduces a Rectangle, Circle, Ellipse, or Freehand selection --
 not just a rectangular slice.
 
+The code on this page comes from the notebook ``notebooks/api_tutorial.ipynb``, which runs on the sample
+data in ``docs_data/``. The page :doc:`api_tutorial` explains the first lines that every example needs.
+
 **Extract Spectra from Specific Regions**
 
-.. code-block:: python
+``extract_pixel_spectrum`` is the Point tool. A region is a shape and its pixel coordinates, and
+``make_region_mask`` gives the mask of the pixels that the region touches. The shape is ``'POINT'``,
+``'RECTANGLE'``, ``'CIRCLE'``, ``'ELLIPSE'`` or ``'POLYGON'``. The coordinates of a rectangle, a circle
+and an ellipse are the box ``(xmin, xmax, ymin, ymax)`` in pixels, and the circle and the ellipse fill that
+box. A polygon takes its vertices in ``verts``. Both spectra are sums, in Jy, like the spectrum of the
+whole cube.
 
-    import numpy as np
-    from cube_explorer.api import load_cube, extract_pixel_spectrum, extract_region_spectrum
+.. literalinclude:: ../_snippets/extract_spectra.py
+   :language: python
 
-    cube = load_cube("data.fits")
+.. literalinclude:: ../_snippets/extract_spectra.out.txt
+   :language: text
+   :caption: Output
 
-    # Extract spectrum from a single pixel (equivalent to the Point tool)
-    x, y = 20, 25
-    pixel_spectrum = extract_pixel_spectrum(cube, x, y)
+**Statistics of a Slice or a Region**
 
-    # Extract spectrum from a spatial region (equivalent to the Rectangle tool)
-    x_start, x_end = 10, 30
-    y_start, y_end = 15, 35
-    mask = np.zeros(cube.cube.shape[1:], dtype=bool)
-    mask[y_start:y_end, x_start:x_end] = True
-    averaged_spectrum = extract_region_spectrum(cube, mask)
+``plot`` draws a slice with the region on it, and ``slice_stats`` gives the numbers of the stats panel for
+the pixels of the region:
 
-    # Plot the spectrum
-    import matplotlib.pyplot as plt
+.. literalinclude:: ../_snippets/region_slice.py
+   :language: python
 
-    plt.figure(figsize=(12, 6))
-    plt.plot(cube.wavelength, averaged_spectrum, 'b-', linewidth=1)
-    plt.xlabel('Wavelength (µm)')
-    plt.ylabel('Flux')
-    plt.title(f'Spectrum: pixels [{x_start}:{x_end}, {y_start}:{y_end}]')
-    plt.grid(True, alpha=0.3)
-    plt.show()
+.. literalinclude:: ../_snippets/region_slice.out.txt
+   :language: text
+   :caption: Output
+
+**Save Region and Import Region**
+
+``save_region`` writes the region as RA and Dec sky coordinates, and ``load_region`` reads a region file and
+gives the mask on the pixels of a cube. Because the file holds sky coordinates, it also works on another
+cube of the same field.
+
+.. literalinclude:: ../_snippets/save_region.py
+   :language: python
+
+The sample file ``docs_data/spectra/region.txt`` is a polygon that was drawn around the jet:
+
+.. literalinclude:: ../_snippets/load_region.py
+   :language: python
+
+.. literalinclude:: ../_snippets/load_region.out.txt
+   :language: text
+   :caption: Output
 
 Next Steps
 ==========

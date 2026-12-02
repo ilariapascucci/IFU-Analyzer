@@ -28,6 +28,10 @@
 !/docs_data/**/*.fits
 !/docs_data/**/*.csv
 !/docs_data/**/*.txt
+# docs/_snippets/*.py come from the notebook at every docs build (docs/conf.py), so they are not committed.
+# The .out.txt files hold the printed lines of a notebook run (docs/make_snippets.py --outputs) and are committed.
+/docs/_snippets/*.py
+!/docs/_snippets/*.out.txt
 /CO/
 /cube_explorer/__pycache__/
 

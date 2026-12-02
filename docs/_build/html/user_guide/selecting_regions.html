@@ -79,7 +79,7 @@
 <li class="toctree-l2"><a class="reference internal" href="rotational_diagram.html">Rotational Diagram</a></li>
 <li class="toctree-l2"><a class="reference internal" href="exporting_data.html">Exporting Data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="2d_viewer.html">2D FITS Dual Image Viewer</a></li>
-<li class="toctree-l2"><a class="reference internal" href="api_examples.html">Using IFU Analyzer Without the GUI</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api_tutorial.html">Using IFU Analyzer Without the GUI</a></li>
 </ul>
 </li>
 </ul>
@@ -368,39 +368,91 @@ action stops and explains why, rather than placing something in the wrong spot.<
 <a class="reference internal" href="../reference/api.html#cube_explorer.api.extract_pixel_spectrum" title="cube_explorer.api.extract_pixel_spectrum"><code class="xref py py-func docutils literal notranslate"><span class="pre">extract_pixel_spectrum()</span></code></a> and
 <a class="reference internal" href="../reference/api.html#cube_explorer.api.extract_region_spectrum" title="cube_explorer.api.extract_region_spectrum"><code class="xref py py-func docutils literal notranslate"><span class="pre">extract_region_spectrum()</span></code></a> calls the GUI itself uses
 for pixel clicks and region selections. Prefer these over indexing
-<code class="docutils literal notranslate"><span class="pre">cube.cube</span></code> by hand: <code class="docutils literal notranslate"><span class="pre">extract_region_spectrum</span></code> excludes NaN pixels from
-each wavelength’s mean rather than letting one bad pixel propagate NaN into
-the whole region’s spectrum, and it accepts any boolean mask shape, so the
+<code class="docutils literal notranslate"><span class="pre">cube.cube</span></code> by hand: <code class="docutils literal notranslate"><span class="pre">extract_region_spectrum</span></code> gives the sum of the pixels
+of the region, as the GUI does, and a NaN pixel adds 0 to the sum instead of
+making the whole spectrum NaN. It accepts any boolean mask, so the
 same call reproduces a Rectangle, Circle, Ellipse, or Freehand selection –
 not just a rectangular slice.</p>
+<p>The code on this page comes from the notebook <code class="docutils literal notranslate"><span class="pre">notebooks/api_tutorial.ipynb</span></code>, which runs on the sample
+data in <code class="docutils literal notranslate"><span class="pre">docs_data/</span></code>. The page <a class="reference internal" href="api_tutorial.html"><span class="doc">Using IFU Analyzer Without the GUI</span></a> explains the first lines that every example needs.</p>
 <p><strong>Extract Spectra from Specific Regions</strong></p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">cube_explorer.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_cube</span><span class="p">,</span> <span class="n">extract_pixel_spectrum</span><span class="p">,</span> <span class="n">extract_region_spectrum</span>
+<p><code class="docutils literal notranslate"><span class="pre">extract_pixel_spectrum</span></code> is the Point tool. A region is a shape and its pixel coordinates, and
+<code class="docutils literal notranslate"><span class="pre">make_region_mask</span></code> gives the mask of the pixels that the region touches. The shape is <code class="docutils literal notranslate"><span class="pre">'POINT'</span></code>,
+<code class="docutils literal notranslate"><span class="pre">'RECTANGLE'</span></code>, <code class="docutils literal notranslate"><span class="pre">'CIRCLE'</span></code>, <code class="docutils literal notranslate"><span class="pre">'ELLIPSE'</span></code> or <code class="docutils literal notranslate"><span class="pre">'POLYGON'</span></code>. The coordinates of a rectangle, a circle
+and an ellipse are the box <code class="docutils literal notranslate"><span class="pre">(xmin,</span> <span class="pre">xmax,</span> <span class="pre">ymin,</span> <span class="pre">ymax)</span></code> in pixels, and the circle and the ellipse fill that
+box. A polygon takes its vertices in <code class="docutils literal notranslate"><span class="pre">verts</span></code>. Both spectra are sums, in Jy, like the spectrum of the
+whole cube.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">cube</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_cube</span><span class="p">(</span><span class="n">miri_cube</span><span class="p">(</span><span class="s2">&quot;ch1-long&quot;</span><span class="p">))</span>
+<span class="n">wavelength</span><span class="p">,</span> <span class="n">flux</span> <span class="o">=</span> <span class="n">cube</span><span class="o">.</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">cube</span><span class="o">.</span><span class="n">spectrum</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">cube</span><span class="o">.</span><span class="n">instrument</span><span class="p">,</span> <span class="n">cube</span><span class="o">.</span><span class="n">cube</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">cube</span><span class="o">.</span><span class="n">wave_unit</span><span class="p">,</span> <span class="n">flux</span><span class="o">.</span><span class="n">unit</span><span class="p">)</span>
 
-<span class="n">cube</span> <span class="o">=</span> <span class="n">load_cube</span><span class="p">(</span><span class="s2">"data.fits"</span><span class="p">)</span>
+<span class="n">pixel_spectrum</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">extract_pixel_spectrum</span><span class="p">(</span><span class="n">cube</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="mi">12</span><span class="p">)</span>
 
-<span class="c1"># Extract spectrum from a single pixel (equivalent to the Point tool)</span>
-<span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">25</span>
-<span class="n">pixel_spectrum</span> <span class="o">=</span> <span class="n">extract_pixel_spectrum</span><span class="p">(</span><span class="n">cube</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>
+<span class="n">region</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;CIRCLE&quot;</span><span class="p">,</span> <span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">24</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">22</span><span class="p">))</span>
+<span class="n">mask</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">make_region_mask</span><span class="p">(</span><span class="o">*</span><span class="n">region</span><span class="p">,</span> <span class="n">cube</span><span class="o">.</span><span class="n">cube</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span>
+<span class="n">region_spectrum</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">extract_region_spectrum</span><span class="p">(</span><span class="n">cube</span><span class="p">,</span> <span class="n">mask</span><span class="p">)</span>
+</pre></div>
+</div>
+<div class="literal-block-wrapper docutils container" id="id3">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id3" title="Link to this code"></a></div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>MIRI (1400, 33, 39) um Jy
+</pre></div>
+</div>
+</div>
+<p><strong>Statistics of a Slice or a Region</strong></p>
+<p><code class="docutils literal notranslate"><span class="pre">plot</span></code> draws a slice with the region on it, and <code class="docutils literal notranslate"><span class="pre">slice_stats</span></code> gives the numbers of the stats panel for
+the pixels of the region:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ax</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">cube</span><span class="p">,</span> <span class="nb">slice</span><span class="o">=</span><span class="mi">700</span><span class="p">,</span> <span class="n">region</span><span class="o">=</span><span class="n">region</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 
-<span class="c1"># Extract spectrum from a spatial region (equivalent to the Rectangle tool)</span>
-<span class="n">x_start</span><span class="p">,</span> <span class="n">x_end</span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">30</span>
-<span class="n">y_start</span><span class="p">,</span> <span class="n">y_end</span> <span class="o">=</span> <span class="mi">15</span><span class="p">,</span> <span class="mi">35</span>
-<span class="n">mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">cube</span><span class="o">.</span><span class="n">cube</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
-<span class="n">mask</span><span class="p">[</span><span class="n">y_start</span><span class="p">:</span><span class="n">y_end</span><span class="p">,</span> <span class="n">x_start</span><span class="p">:</span><span class="n">x_end</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
-<span class="n">averaged_spectrum</span> <span class="o">=</span> <span class="n">extract_region_spectrum</span><span class="p">(</span><span class="n">cube</span><span class="p">,</span> <span class="n">mask</span><span class="p">)</span>
+<span class="n">stats</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">slice_stats</span><span class="p">(</span><span class="n">cube</span><span class="p">,</span> <span class="mi">700</span><span class="p">,</span> <span class="n">region</span><span class="o">=</span><span class="n">region</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">stats</span><span class="p">[</span><span class="s2">&quot;text&quot;</span><span class="p">])</span>
+</pre></div>
+</div>
+<div class="literal-block-wrapper docutils container" id="id4">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id4" title="Link to this code"></a></div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Intensity (Area Selected)
+[MJy sr⁻¹]:
+min=-5.098e+01
+max=1.219e+02
+mean=1.140e+01
+sum[Jy]=8.374e-04
+std=2.659e+01
 
-<span class="c1"># Plot the spectrum</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+Scaling: Linear
+vmin=-9.786e+01
+vmax=1.219e+02
+</pre></div>
+</div>
+</div>
+<p><strong>Save Region and Import Region</strong></p>
+<p><code class="docutils literal notranslate"><span class="pre">save_region</span></code> writes the region as RA and Dec sky coordinates, and <code class="docutils literal notranslate"><span class="pre">load_region</span></code> reads a region file and
+gives the mask on the pixels of a cube. Because the file holds sky coordinates, it also works on another
+cube of the same field.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">api</span><span class="o">.</span><span class="n">save_region</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;region.txt&quot;</span><span class="p">),</span> <span class="o">*</span><span class="n">region</span><span class="p">,</span> <span class="n">cube</span><span class="p">)</span>
+<span class="n">mask_back</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_region</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;region.txt&quot;</span><span class="p">),</span> <span class="n">cube</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The sample file <code class="docutils literal notranslate"><span class="pre">docs_data/spectra/region.txt</span></code> is a polygon that was drawn around the jet:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">jet_mask</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_region</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;spectra&quot;</span> <span class="o">/</span> <span class="s2">&quot;region.txt&quot;</span><span class="p">),</span> <span class="n">cube</span><span class="p">)</span>
+<span class="n">jet_spectrum</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">extract_region_spectrum</span><span class="p">(</span><span class="n">cube</span><span class="p">,</span> <span class="n">jet_mask</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;The region file covers </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">jet_mask</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span><span class="si">}</span><span class="s2"> pixels.&quot;</span><span class="p">)</span>
 
-<span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">cube</span><span class="o">.</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">averaged_spectrum</span><span class="p">,</span> <span class="s1">'b-'</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">xlabel</span><span class="p">(</span><span class="s1">'Wavelength (µm)'</span><span class="p">)</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">ylabel</span><span class="p">(</span><span class="s1">'Flux'</span><span class="p">)</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">title</span><span class="p">(</span><span class="sa">f</span><span class="s1">'Spectrum: pixels [</span><span class="si">{</span><span class="n">x_start</span><span class="si">}</span><span class="s1">:</span><span class="si">{</span><span class="n">x_end</span><span class="si">}</span><span class="s1">, </span><span class="si">{</span><span class="n">y_start</span><span class="si">}</span><span class="s1">:</span><span class="si">{</span><span class="n">y_end</span><span class="si">}</span><span class="s1">]'</span><span class="p">)</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span>
+<span class="n">fig</span><span class="p">,</span> <span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="n">right</span><span class="p">)</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mf">3.5</span><span class="p">))</span>
+<span class="n">left</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">jet_mask</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="s2">&quot;lower&quot;</span><span class="p">,</span> <span class="n">cmap</span><span class="o">=</span><span class="s2">&quot;gray&quot;</span><span class="p">)</span>
+<span class="n">left</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">&quot;Pixels of the region file&quot;</span><span class="p">)</span>
+<span class="n">right</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">wavelength</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">jet_spectrum</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>
+<span class="n">right</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">&quot;Wavelength [um]&quot;</span><span class="p">)</span>
+<span class="n">right</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">&quot;Flux [Jy]&quot;</span><span class="p">)</span>
+<span class="n">right</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">&quot;Spectrum of the region&quot;</span><span class="p">)</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
+</div>
+<div class="literal-block-wrapper docutils container" id="id5">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id5" title="Link to this code"></a></div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>The region file covers 106 pixels.
+</pre></div>
+</div>
 </div>
 </section>
 <section id="next-steps">

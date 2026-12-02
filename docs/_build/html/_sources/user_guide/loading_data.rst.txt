@@ -69,65 +69,39 @@ After loading your data:
 Using the API
 =============
 
-Load and access FITS data programmatically in Python scripts or Jupyter notebooks.
+Load and access FITS data programmatically in Python scripts or Jupyter notebooks. The code on this
+page comes from the notebook ``notebooks/api_tutorial.ipynb``, which runs on the sample data in
+``docs_data/``. The page :doc:`api_tutorial` explains the first lines that every example needs.
 
 **Basic Data Loading**
 
-.. code-block:: python
+``load_cube`` is **Open FITS**. It finds the instrument from the header, and reads the wavelengths and the
+spectrum of the whole cube.
 
-    from cube_explorer.api import load_cube
-    
-    # Load a FITS file (instrument auto-detected)
-    cube = load_cube("Level3_ch1-long_s3d.fits")
-    
-    print(f"Instrument: {cube.instrument}")
-    print(f"Wavelength range: {cube.wavelength.min():.4f} - {cube.wavelength.max():.4f}")
-    print(f"Cube shape (wavelength, x, y): {cube.cube.shape}")
-    print(f"Spectrum shape: {cube.spectrum.shape}")
+.. literalinclude:: ../_snippets/load_cube.py
+   :language: python
 
-**Access Cube Components**
+.. literalinclude:: ../_snippets/load_cube.out.txt
+   :language: text
+   :caption: Output
 
-.. code-block:: python
+**Cube Properties**
 
-    cube = load_cube("data.fits")
-    
-    # Wavelength array
-    wavelength = cube.wavelength        # Array of wavelength values
-    print(f"Wavelengths: {len(wavelength)} points")
-    print(f"Range: {wavelength.min():.4f} - {wavelength.max():.4f}")
-    
-    # 3D spectral cube
-    full_cube = cube.cube              # Shape: (wavelength, x_pixels, y_pixels)
-    print(f"Cube dimensions: {full_cube.shape}")
-    
-    # 1D spectrum (summed over all spatial pixels)
-    spectrum_1d = cube.spectrum         # Array of flux values
-    
-    # Metadata
-    header_info = cube.header           # FITS header dictionary
-    wcs_info = cube.wcs                 # World Coordinate System
-    instrument = cube.instrument        # Instrument name (MUSE, MIRI, etc.)
+The object that ``load_cube`` gives has the data and the metadata of the file:
 
-**Available Cube Properties**
+- ``cube.wavelength``: the wavelengths, with their unit
+- ``cube.spectrum``: the spectrum of the whole cube, the sum of all spatial pixels, as a flux in Jy
+- ``cube.cube``: the 3D cube, with the shape (wavelength, y, x)
+- ``cube.header``, ``cube.wcs``, ``cube.instrument`` and ``cube.filename``: the metadata
 
-.. code-block:: python
+.. literalinclude:: ../_snippets/cube_properties.py
+   :language: python
 
-    cube = load_cube("data.fits")
+.. literalinclude:: ../_snippets/cube_properties.out.txt
+   :language: text
+   :caption: Output
 
-    # Data access
-    print(f"Wavelength points: {len(cube.wavelength)}")
-    print(f"Spectrum points:   {len(cube.spectrum)}")
-    print(f"Cube shape:        {cube.cube.shape}")
+**Loading a Spectrum File**
 
-    # Metadata
-    print(f"Instrument:        {cube.instrument}")
-    print(f"Header cards:      {len(cube.header)}")
-    print(f"WCS:               {type(cube.wcs).__name__}")
-
-    # File information
-    print(f"Filename:          {cube.filename}")
-
-    # Remaining metadata comes from the FITS header. Keyword names are
-    # instrument-specific, so use .get() rather than indexing.
-    print(f"Target:            {cube.header.get('TARGNAME')}")
-    print(f"Observation date:  {cube.header.get('DATE-OBS')}")
+``load_spectrum`` reads a spectrum from a text or CSV file, or from a 1D FITS table, such as a JWST x1d
+file. It is **Load Spectrum**. The page :doc:`exporting_data` shows how to write and read a spectrum file.

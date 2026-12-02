@@ -1,0 +1,9 @@
+Wavelength points: 1400
+Spectrum points:   1400
+Cube shape:        (1400, 33, 39)
+Instrument:        MIRI
+Header cards:      314
+WCS:               WCS
+Filename:          jw01282-c1024_t029_miri_ch1-long_s3d.fits
+Target:            HH30
+Observation date:  2023-02-20

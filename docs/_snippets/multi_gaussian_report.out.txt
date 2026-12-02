@@ -1,0 +1,35 @@
+MULTI-GAUSSIAN FIT RESULTS
+======================================================================
+Successfully fitted 74 lines
+
+FITTED LINES (target and contaminant, by wavelength):
+======================================================================
+Line 1: CO
+  Line λ (catalog):      4.402678 µm
+  Transition:            v=1->0, J=42->41
+  A coeff:               2.1360e+01 s⁻¹
+  E_upper:               8005.09 K
+  Center (λ):            4.402906 µm
+  Amplitude:             7.5908e-04 Jy
+  Sigma (σ):             0.000663707 µm
+  FWHM:                  0.00156291 µm
+  Integrated Area:       1.9530e-16 ± 6.2367e-17 erg s⁻¹ cm⁻²
+  R²:                    0.9671
+  ────────────────────────────────────────────────────────────
+Line 2: CO
+  Line λ (catalog):      4.407041 µm
+  Transition:            v=1->0, J=41->40
+  A coeff:               2.1280e+01 s⁻¹
+...
+Contam 10: H2 (not one of the 74 target lines; shown in grey on the plot)
+  Center (λ):            5.059141 µm
+  Amplitude:             3.3962e-04 Jy
+  Integrated Area:       4.7222e-17 ± 5.6098e-17 erg s⁻¹ cm⁻²  [FLAG: error exceeds area]
+  ────────────────────────────────────────────────────────────
+
+OVERALL:
+  Total lines fitted:    74
+  Total Integrated Flux: 3.4304e-14 ± 5.5811e-16 erg s⁻¹ cm⁻²
+  Mean R²:               0.9775
+  Lines with R² >= 0.5:  74/74
+  Total Contaminant Flux: 3.4276e-15 erg s⁻¹ cm⁻²

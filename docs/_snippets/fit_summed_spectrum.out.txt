@@ -1,0 +1,2 @@
+CO, whole cube: 869 K from 69 lines
+The region sums 57498 of 117734 pixels.

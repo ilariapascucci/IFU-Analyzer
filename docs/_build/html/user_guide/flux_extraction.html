@@ -75,7 +75,7 @@
 <li class="toctree-l2"><a class="reference internal" href="rotational_diagram.html">Rotational Diagram</a></li>
 <li class="toctree-l2"><a class="reference internal" href="exporting_data.html">Exporting Data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="2d_viewer.html">2D FITS Dual Image Viewer</a></li>
-<li class="toctree-l2"><a class="reference internal" href="api_examples.html">Using IFU Analyzer Without the GUI</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api_tutorial.html">Using IFU Analyzer Without the GUI</a></li>
 </ul>
 </li>
 </ul>
@@ -280,39 +280,90 @@ No line’s flux comes from a fit that ignored what sits next to it.</p>
 </section>
 <section id="using-the-api">
 <h3>Using the API<a class="headerlink" href="#using-the-api" title="Link to this heading"></a></h3>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">cube_explorer.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_cube</span><span class="p">,</span> <span class="n">fit_hitran_lines</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">cube_explorer.line_catalog</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_contaminating_lines_catalog</span>
+<p><code class="docutils literal notranslate"><span class="pre">fit_multi_gaussian</span></code> is the <strong>Multi-Gauss</strong> button. It fetches the lines of one molecule from
+HITRAN, fits all of them together in chunks as described above, and gives each contaminating line its
+own component. The code on this page comes from the notebook <code class="docutils literal notranslate"><span class="pre">notebooks/api_tutorial.ipynb</span></code>, and
+the page <a class="reference internal" href="api_tutorial.html"><span class="doc">Using IFU Analyzer Without the GUI</span></a> explains the first lines that every example needs. This example fits the
+CO v=1→0 lines of the NIRSpec cube of HH30, with the H2 lines of <code class="docutils literal notranslate"><span class="pre">H2_ContaminatingLines.csv</span></code> as
+contaminating lines:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">nirspec</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_cube</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;cubes&quot;</span> <span class="o">/</span> <span class="s2">&quot;NIRSpec&quot;</span> <span class="o">/</span> <span class="s2">&quot;HH30&quot;</span> <span class="o">/</span> <span class="s2">&quot;Level3_g395h-f290lp_s3d.fits&quot;</span><span class="p">))</span>
 
-<span class="n">cube</span> <span class="o">=</span> <span class="n">load_cube</span><span class="p">(</span><span class="s2">"data.fits"</span><span class="p">)</span>
-<span class="n">contam</span> <span class="o">=</span> <span class="n">load_contaminating_lines_catalog</span><span class="p">(</span><span class="s2">"path/to/ContaminatingLines.csv"</span><span class="p">)</span>  <span class="c1"># optional</span>
+<span class="n">contam</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_contaminating_lines</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;lines&quot;</span> <span class="o">/</span> <span class="s2">&quot;H2_ContaminatingLines.csv&quot;</span><span class="p">))</span>
 
-<span class="n">results</span> <span class="o">=</span> <span class="n">fit_hitran_lines</span><span class="p">(</span>
-    <span class="n">wavelength</span><span class="o">=</span><span class="n">cube</span><span class="o">.</span><span class="n">wavelength</span><span class="p">,</span>
-    <span class="n">spectrum</span><span class="o">=</span><span class="n">cube</span><span class="o">.</span><span class="n">spectrum</span><span class="p">,</span>
-    <span class="n">molecule</span><span class="o">=</span><span class="s1">'CO'</span><span class="p">,</span>
-    <span class="n">wavelength_min</span><span class="o">=</span><span class="mf">4.40</span><span class="p">,</span>
-    <span class="n">wavelength_max</span><span class="o">=</span><span class="mf">4.80</span><span class="p">,</span>
-    <span class="n">v_upper</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>              <span class="c1"># v=1-&gt;0, same filter as the HITRAN dialog</span>
-    <span class="n">v_lower</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
-    <span class="n">header</span><span class="o">=</span><span class="n">cube</span><span class="o">.</span><span class="n">header</span><span class="p">,</span>     <span class="c1"># Required for the erg/s/cm2 conversion</span>
-    <span class="n">wave_unit</span><span class="o">=</span><span class="n">cube</span><span class="o">.</span><span class="n">wave_unit</span><span class="p">,</span>
-    <span class="n">contam_catalog</span><span class="o">=</span><span class="n">contam</span><span class="p">,</span>  <span class="c1"># omit (or None) to skip contaminant handling entirely</span>
-<span class="p">)</span>
-
-<span class="n">detected</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s1">'success'</span><span class="p">]]</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Fitted </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">detected</span><span class="p">)</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">results</span><span class="p">)</span><span class="si">}</span><span class="s2"> lines"</span><span class="p">)</span>
-<span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">detected</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="s1">'wavelength'</span><span class="p">]):</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'wavelength'</span><span class="p">]</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2"> um  area=</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'area'</span><span class="p">]</span><span class="si">:</span><span class="s2">.4e</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'area_unit'</span><span class="p">]</span><span class="si">}</span><span class="s2">  R2=</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'r_squared'</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">fits_co</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_multi_gaussian</span><span class="p">(</span><span class="n">nirspec</span><span class="o">.</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">nirspec</span><span class="o">.</span><span class="n">spectrum</span><span class="p">,</span> <span class="s2">&quot;CO&quot;</span><span class="p">,</span> <span class="n">wavelength_min</span><span class="o">=</span><span class="mf">4.40</span><span class="p">,</span> <span class="n">wavelength_max</span><span class="o">=</span><span class="mf">5.00</span><span class="p">,</span>
+                               <span class="n">v_upper</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">v_lower</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">header</span><span class="o">=</span><span class="n">nirspec</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="n">wave_unit</span><span class="o">=</span><span class="n">nirspec</span><span class="o">.</span><span class="n">wave_unit</span><span class="p">,</span>
+                               <span class="n">contam_catalog</span><span class="o">=</span><span class="n">contam</span><span class="p">,</span> <span class="n">save_path</span><span class="o">=</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;CO_multi_gaussian_fit.txt&quot;</span><span class="p">),</span>
+                               <span class="n">parameters_path</span><span class="o">=</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;CO_multi_gaussian_parameters.txt&quot;</span><span class="p">))</span>
+<span class="n">detected</span> <span class="o">=</span> <span class="p">[</span><span class="n">result</span> <span class="k">for</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">fits_co</span> <span class="k">if</span> <span class="n">result</span><span class="p">[</span><span class="s2">&quot;success&quot;</span><span class="p">]]</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">detected</span><span class="p">)</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">fits_co</span><span class="p">)</span><span class="si">}</span><span class="s2"> CO lines were fitted, with </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">fits_co</span><span class="o">.</span><span class="n">contaminants</span><span class="p">)</span><span class="si">}</span><span class="s2"> contaminating lines&quot;</span><span class="p">)</span>
 </pre></div>
 </div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Fitted 56/56 lines
-  4.402940 um  area=1.7523e-16 erg/s/cm²  R2=0.9522
-  4.407340 um  area=2.0514e-16 erg/s/cm²  R2=0.9760
-  4.411409 um  area=3.2444e-16 erg/s/cm²  R2=0.9919
-  ...
-  4.773897 um  area=5.4440e-16 erg/s/cm²  R2=0.9945
-  4.783681 um  area=5.0950e-16 erg/s/cm²  R2=0.9889
-  4.793562 um  area=5.5141e-16 erg/s/cm²  R2=0.9156
+<div class="literal-block-wrapper docutils container" id="id2">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id2" title="Link to this code"></a></div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>74 of 74 CO lines were fitted, with 10 contaminating lines
+</pre></div>
+</div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">v_upper</span></code> and <code class="docutils literal notranslate"><span class="pre">v_lower</span></code> are the filter of the HITRAN dialog, and <code class="docutils literal notranslate"><span class="pre">contam_catalog</span></code> can be left out
+to skip the contaminating lines. <code class="docutils literal notranslate"><span class="pre">save_path</span></code> and <code class="docutils literal notranslate"><span class="pre">parameters_path</span></code> write the same files as
+<strong>Save Fit</strong> and <strong>Save Parameters</strong>. To leave a line out, as when you click a plotted line to deselect it
+before <strong>Multi-Gauss</strong>, give its wavelength in µm in <code class="docutils literal notranslate"><span class="pre">excluded_wavelengths</span></code>. The line is then not in
+the fit, so the other lines are fitted without it.</p>
+<p><code class="docutils literal notranslate"><span class="pre">plot</span></code> draws the fit on the spectrum, <code class="docutils literal notranslate"><span class="pre">fit_report</span></code> gives the text of the Multi-Gaussian Fit
+Results window, and <code class="docutils literal notranslate"><span class="pre">load_fit</span></code> gives a saved fit back:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">for</span> <span class="n">window</span> <span class="ow">in</span> <span class="p">((</span><span class="mf">4.40</span><span class="p">,</span> <span class="mf">4.50</span><span class="p">),</span> <span class="p">(</span><span class="mf">4.70</span><span class="p">,</span> <span class="mf">4.80</span><span class="p">)):</span>
+    <span class="n">ax</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">nirspec</span><span class="p">,</span> <span class="n">fit</span><span class="o">=</span><span class="n">fits_co</span><span class="p">,</span> <span class="n">xlim</span><span class="o">=</span><span class="n">window</span><span class="p">)</span>
+    <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">report</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_report</span><span class="p">(</span><span class="n">fits_co</span><span class="p">,</span> <span class="n">nirspec</span><span class="p">)</span>
+<span class="n">lines_of_report</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines_of_report</span><span class="p">[:</span><span class="mi">22</span><span class="p">]))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;...&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines_of_report</span><span class="p">[</span><span class="o">-</span><span class="mi">12</span><span class="p">:]))</span>
+</pre></div>
+</div>
+<div class="literal-block-wrapper docutils container" id="id3">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id3" title="Link to this code"></a></div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>MULTI-GAUSSIAN FIT RESULTS
+======================================================================
+Successfully fitted 74 lines
+
+FITTED LINES (target and contaminant, by wavelength):
+======================================================================
+Line 1: CO
+  Line λ (catalog):      4.402678 µm
+  Transition:            v=1-&gt;0, J=42-&gt;41
+  A coeff:               2.1360e+01 s⁻¹
+  E_upper:               8005.09 K
+  Center (λ):            4.402906 µm
+  Amplitude:             7.5908e-04 Jy
+  Sigma (σ):             0.000663707 µm
+  FWHM:                  0.00156291 µm
+  Integrated Area:       1.9530e-16 ± 6.2367e-17 erg s⁻¹ cm⁻²
+  R²:                    0.9671
+  ────────────────────────────────────────────────────────────
+Line 2: CO
+  Line λ (catalog):      4.407041 µm
+  Transition:            v=1-&gt;0, J=41-&gt;40
+  A coeff:               2.1280e+01 s⁻¹
+...
+Contam 10: H2 (not one of the 74 target lines; shown in grey on the plot)
+  Center (λ):            5.059141 µm
+  Amplitude:             3.3962e-04 Jy
+  Integrated Area:       4.7222e-17 ± 5.6098e-17 erg s⁻¹ cm⁻²  [FLAG: error exceeds area]
+  ────────────────────────────────────────────────────────────
+
+OVERALL:
+  Total lines fitted:    74
+  Total Integrated Flux: 3.4304e-14 ± 5.5811e-16 erg s⁻¹ cm⁻²
+  Mean R²:               0.9775
+  Lines with R² &gt;= 0.5:  74/74
+  Total Contaminant Flux: 3.4276e-15 erg s⁻¹ cm⁻²
+</pre></div>
+</div>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">loaded_co</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_fit</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;CO_multi_gaussian_fit.txt&quot;</span><span class="p">))</span>
 </pre></div>
 </div>
 <p><strong>Run the Full-Cube Flux Map</strong></p>
@@ -340,47 +391,47 @@ continuum choice, you’ll be offered the cached results instead of re-running.<
 <p>The <strong>Display</strong> dropdown in the results window switches between four maps, all from the
 same run. The flux/detection labels reflect whichever species was targeted (e.g. “CO Flux”
 for a CO run, “H2 Flux” for H2) – the example below used CO:</p>
-<figure class="align-default" id="id2">
+<figure class="align-default" id="id4">
 <a class="reference internal image-reference" href="../_images/flux_map.png"><img alt="CO rovibrational flux map, showing a bright compact source" src="../_images/flux_map.png" style="width: 100%;" />
 </a>
 <figcaption>
-<p><span class="caption-text"><strong>CO Flux</strong>: integrated flux per pixel, for a run targeting CO.</span><a class="headerlink" href="#id2" title="Link to this image"></a></p>
+<p><span class="caption-text"><strong>CO Flux</strong>: integrated flux per pixel, for a run targeting CO.</span><a class="headerlink" href="#id4" title="Link to this image"></a></p>
 </figcaption>
 </figure>
-<figure class="align-default" id="id3">
+<figure class="align-default" id="id5">
 <a class="reference internal image-reference" href="../_images/detection_map.png"><img alt="Map of the number of CO lines detected per pixel, diamond-shaped field of view" src="../_images/detection_map.png" style="width: 100%;" />
 </a>
 <figcaption>
-<p><span class="caption-text"><strong>Detection Count</strong>: number of target lines detected per pixel, for the same cube.</span><a class="headerlink" href="#id3" title="Link to this image"></a></p>
+<p><span class="caption-text"><strong>Detection Count</strong>: number of target lines detected per pixel, for the same cube.</span><a class="headerlink" href="#id5" title="Link to this image"></a></p>
 </figcaption>
 </figure>
-<figure class="align-default" id="id4">
+<figure class="align-default" id="id6">
 <a class="reference internal image-reference" href="../_images/contam_map.png"><img alt="Contaminating-line flux map, peaking at the same location as the CO flux map but roughly an order of magnitude fainter" src="../_images/contam_map.png" style="width: 100%;" />
 </a>
 <figcaption>
 <p><span class="caption-text"><strong>Contam Flux</strong>: integrated contaminating-line flux per pixel, computed as part of the
 same per-pixel fit and summed separately from the target flux (never mixed into the
-target total).</span><a class="headerlink" href="#id4" title="Link to this image"></a></p>
+target total).</span><a class="headerlink" href="#id6" title="Link to this image"></a></p>
 </figcaption>
 </figure>
-<figure class="align-default" id="id5">
+<figure class="align-default" id="id7">
 <a class="reference internal image-reference" href="../_images/contam_detection_map.png"><img alt="Map of the number of contaminating lines detected per pixel" src="../_images/contam_detection_map.png" style="width: 100%;" />
 </a>
 <figcaption>
-<p><span class="caption-text"><strong>Contam Detection Count</strong>: number of contaminating lines detected per pixel.</span><a class="headerlink" href="#id5" title="Link to this image"></a></p>
+<p><span class="caption-text"><strong>Contam Detection Count</strong>: number of contaminating lines detected per pixel.</span><a class="headerlink" href="#id7" title="Link to this image"></a></p>
 </figcaption>
 </figure>
 <p><strong>Export as FITS</strong> / <strong>Show Statistics</strong> buttons in the results window apply to whichever
 map is currently selected.</p>
 <p><strong>Inspecting Individual Pixels</strong></p>
 <p>With <strong>Pixel Select: ON</strong> (the default), clicking a pixel on any of the four maps opens that pixel’s fit:</p>
-<figure class="align-default" id="id6">
+<figure class="align-default" id="id8">
 <a class="reference internal image-reference" href="../_images/pixel_spectrum.png"><img alt="Pixel spectrum zoomed to the fitted wavelength range, with the fitted continuum and every CO line marked in red" src="../_images/pixel_spectrum.png" style="width: 100%;" />
 </a>
 <figcaption>
 <p><span class="caption-text">Spectrum for an individual pixel, zoomed to the run’s fitted wavelength range (here the
 full 4.40–4.80 µm, 56-line CO band), with the real per-chunk fitted continuum trend and
-every detected target line marked in red.</span><a class="headerlink" href="#id6" title="Link to this image"></a></p>
+every detected target line marked in red.</span><a class="headerlink" href="#id8" title="Link to this image"></a></p>
 </figcaption>
 </figure>
 <p>Turn <strong>Pixel Select</strong> to OFF to zoom/pan the map freely instead of reopening this dialog on every
@@ -398,47 +449,79 @@ click.</p>
 identical totals for the same spectrum. Both now fit lines simultaneously via the same
 function, so the real remaining difference isn’t the fitting method itself, it’s <em>which</em>
 lines get fit: <code class="docutils literal notranslate"><span class="pre">extract_flux</span></code>/<code class="docutils literal notranslate"><span class="pre">create_flux_map</span></code> auto-detect lines per pixel and
-only count one that clears the 3σ detection threshold first. <code class="docutils literal notranslate"><span class="pre">fit_hitran_lines</span></code> has no
+only count one that clears the 3σ detection threshold first. <code class="docutils literal notranslate"><span class="pre">fit_multi_gaussian</span></code> has no
 SNR gate at all: it fits whatever you selected, weak lines included. Summed over many
 pixels this adds up to Flux Map running systematically lower.</p>
 </div>
 <p><strong>Extract Flux from a Single Spectrum</strong></p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">cube_explorer.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_cube</span><span class="p">,</span> <span class="n">extract_flux</span>
+<p><code class="docutils literal notranslate"><span class="pre">extract_flux</span></code> runs the algorithm of <strong>Flux Map</strong> on one spectrum, here the spectrum of the whole
+cube. The target lines and the contaminating lines are CSV files. These are the files that
+<strong>Import from CSV</strong> reads in the GUI. <code class="docutils literal notranslate"><span class="pre">excluded_wavelengths</span></code> (in µm) leaves target lines out, as a click on
+a plotted line does in the GUI.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">nirspec</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_cube</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;cubes&quot;</span> <span class="o">/</span> <span class="s2">&quot;NIRSpec&quot;</span> <span class="o">/</span> <span class="s2">&quot;HH30&quot;</span> <span class="o">/</span> <span class="s2">&quot;Level3_g395h-f290lp_s3d.fits&quot;</span><span class="p">))</span>
 
-<span class="n">cube</span> <span class="o">=</span> <span class="n">load_cube</span><span class="p">(</span><span class="s2">"data.fits"</span><span class="p">)</span>
-
-<span class="n">flux_result</span> <span class="o">=</span> <span class="n">extract_flux</span><span class="p">(</span>
-    <span class="n">wavelength</span><span class="o">=</span><span class="n">cube</span><span class="o">.</span><span class="n">wavelength</span><span class="p">,</span>
-    <span class="n">spectrum</span><span class="o">=</span><span class="n">cube</span><span class="o">.</span><span class="n">spectrum</span><span class="p">,</span>
-    <span class="n">target_catalog_path</span><span class="o">=</span><span class="s2">"path/to/CO_catalog.ecsv"</span><span class="p">,</span>
-    <span class="n">header</span><span class="o">=</span><span class="n">cube</span><span class="o">.</span><span class="n">header</span><span class="p">,</span>      <span class="c1"># Required for the erg/s/cm2 conversion</span>
-    <span class="n">wave_unit</span><span class="o">=</span><span class="n">cube</span><span class="o">.</span><span class="n">wave_unit</span><span class="p">,</span>
-<span class="p">)</span>
-
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Total flux: </span><span class="si">{</span><span class="n">flux_result</span><span class="p">[</span><span class="s1">'flux'</span><span class="p">]</span><span class="si">:</span><span class="s2">.4e</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">flux_result</span><span class="p">[</span><span class="s1">'flux_unit'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Number of lines detected: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">flux_result</span><span class="p">[</span><span class="s1">'detected_lines'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Mean continuum level: </span><span class="si">{</span><span class="n">flux_result</span><span class="p">[</span><span class="s1">'mean_continuum'</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">total</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">extract_flux</span><span class="p">(</span><span class="n">nirspec</span><span class="o">.</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">nirspec</span><span class="o">.</span><span class="n">spectrum</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;lines&quot;</span> <span class="o">/</span> <span class="s2">&quot;CO_lines.csv&quot;</span><span class="p">),</span>
+                         <span class="n">contamination_catalog_path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;lines&quot;</span> <span class="o">/</span> <span class="s2">&quot;H2_ContaminatingLines.csv&quot;</span><span class="p">),</span>
+                         <span class="n">header</span><span class="o">=</span><span class="n">nirspec</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="n">wave_unit</span><span class="o">=</span><span class="n">nirspec</span><span class="o">.</span><span class="n">wave_unit</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;CO flux </span><span class="si">{</span><span class="n">total</span><span class="p">[</span><span class="s1">&#39;flux&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.3e</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">total</span><span class="p">[</span><span class="s1">&#39;flux_unit&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><strong>Create Flux Maps</strong></p>
-<p>Generate flux maps for the entire data cube:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">cube_explorer.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_cube</span><span class="p">,</span> <span class="n">create_flux_map</span>
-
-<span class="n">cube</span> <span class="o">=</span> <span class="n">load_cube</span><span class="p">(</span><span class="s2">"data.fits"</span><span class="p">)</span>
-
-<span class="c1"># Uses HITRAN (CO by default) automatically, or pass target_catalog_path for a custom catalog</span>
-<span class="n">flux_map_result</span> <span class="o">=</span> <span class="n">create_flux_map</span><span class="p">(</span>
-    <span class="n">cube</span><span class="p">,</span>
-    <span class="n">wavelength_min</span><span class="o">=</span><span class="mf">4.70</span><span class="p">,</span> <span class="n">wavelength_max</span><span class="o">=</span><span class="mf">4.80</span><span class="p">,</span>
-    <span class="n">n_jobs</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
-<span class="p">)</span>
-
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Flux map shape: </span><span class="si">{</span><span class="n">flux_map_result</span><span class="p">[</span><span class="s1">'flux_map'</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, unit: </span><span class="si">{</span><span class="n">flux_map_result</span><span class="p">[</span><span class="s1">'flux_unit'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Mean flux: </span><span class="si">{</span><span class="n">flux_map_result</span><span class="p">[</span><span class="s1">'flux_map'</span><span class="p">][</span><span class="n">flux_map_result</span><span class="p">[</span><span class="s1">'flux_map'</span><span class="p">]</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.4e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Pixels with a detection: </span><span class="si">{</span><span class="p">(</span><span class="n">flux_map_result</span><span class="p">[</span><span class="s1">'detection_map'</span><span class="p">]</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Pixels with a contam detection: </span><span class="si">{</span><span class="p">(</span><span class="n">flux_map_result</span><span class="p">[</span><span class="s1">'contam_detection_map'</span><span class="p">]</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Mean contam flux: </span><span class="si">{</span><span class="n">flux_map_result</span><span class="p">[</span><span class="s1">'contam_flux_map'</span><span class="p">][</span><span class="n">flux_map_result</span><span class="p">[</span><span class="s1">'contam_flux_map'</span><span class="p">]</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.4e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<div class="literal-block-wrapper docutils container" id="id9">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id9" title="Link to this code"></a></div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CO flux 2.183e-14 erg/s/cm2
 </pre></div>
+</div>
+</div>
+<p><strong>Create Flux Maps</strong></p>
+<p><code class="docutils literal notranslate"><span class="pre">create_flux_map</span></code> runs the same fit at every pixel of the cube. A pixel with no detected line is NaN.
+Without <code class="docutils literal notranslate"><span class="pre">target_catalog_path</span></code> it fetches CO from HITRAN. <code class="docutils literal notranslate"><span class="pre">save_flux_map</span></code> writes the Export file of
+the Flux Map window.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">nirspec</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_cube</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;cubes&quot;</span> <span class="o">/</span> <span class="s2">&quot;NIRSpec&quot;</span> <span class="o">/</span> <span class="s2">&quot;HH30&quot;</span> <span class="o">/</span> <span class="s2">&quot;Level3_g395h-f290lp_s3d.fits&quot;</span><span class="p">))</span>
+
+<span class="n">fm</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">create_flux_map</span><span class="p">(</span><span class="n">nirspec</span><span class="p">,</span> <span class="n">target_catalog_path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;lines&quot;</span> <span class="o">/</span> <span class="s2">&quot;CO_lines.csv&quot;</span><span class="p">),</span>
+                         <span class="n">contamination_catalog_path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;lines&quot;</span> <span class="o">/</span> <span class="s2">&quot;H2_ContaminatingLines.csv&quot;</span><span class="p">),</span>
+                         <span class="n">wavelength_min</span><span class="o">=</span><span class="mf">4.40</span><span class="p">,</span> <span class="n">wavelength_max</span><span class="o">=</span><span class="mf">5.00</span><span class="p">)</span>
+<span class="n">api</span><span class="o">.</span><span class="n">save_flux_map</span><span class="p">(</span><span class="n">fm</span><span class="p">,</span> <span class="n">out</span><span class="p">(</span><span class="s2">&quot;CO_flux_map.fits&quot;</span><span class="p">),</span> <span class="n">species</span><span class="o">=</span><span class="s2">&quot;CO&quot;</span><span class="p">,</span> <span class="n">cube_data</span><span class="o">=</span><span class="n">nirspec</span><span class="p">)</span>
+
+<span class="k">for</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;flux&quot;</span><span class="p">,</span> <span class="s2">&quot;detection&quot;</span><span class="p">):</span>
+    <span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">fm</span><span class="p">,</span> <span class="n">kind</span><span class="p">)</span>
+    <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="n">api</span><span class="o">.</span><span class="n">map_statistics</span><span class="p">(</span><span class="n">fm</span><span class="p">))</span>
+</pre></div>
+</div>
+<div class="literal-block-wrapper docutils container" id="id10">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id10" title="Link to this code"></a></div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CO FLUX MAP STATISTICS
+==================================================
+
+CO FLUX (erg s⁻¹ cm⁻²):
+  Count: 885
+  Sum:   2.0087e-14
+  Mean:  2.2697e-17
+  Std:   7.1441e-17
+  Min/Max: 9.7424e-20 / 8.8506e-16
+
+DETECTION COUNT (lines/pixel):
+  Pixels with lines: 885
+  Sum:   9838
+  Mean:  11.12
+  Min/Max: 1 / 51
+
+CONTAM FLUX (erg s⁻¹ cm⁻²):
+  Count: 557
+  Sum:   1.8076e-15
+  Mean:  3.2453e-18
+  Std:   4.6949e-18
+  Min/Max: 1.1145e-19 / 2.8507e-17
+
+CONTAM DETECTION COUNT (lines/pixel):
+  Pixels with contam lines: 557
+  Sum:   1013
+  Mean:  1.82
+  Min/Max: 1 / 6
+</pre></div>
+</div>
 </div>
 <p>Continuum subtraction works the same way as <code class="docutils literal notranslate"><span class="pre">extract_flux</span></code> above (automatic per
 pixel, with the default parameters unless you pass your own via <code class="docutils literal notranslate"><span class="pre">continuum_params</span></code>).</p>
@@ -462,7 +545,7 @@ the function with a message that names the missing column.</p>
 <ul class="simple">
 <li><p>Ensure your wavelength calibration is accurate (errors affect line identification)</p></li>
 <li><p>The algorithm automatically measures line widths and integrates flux</p></li>
-<li><p>For more control over individual line fits, use <code class="docutils literal notranslate"><span class="pre">fit_hitran_lines()</span></code> instead</p></li>
+<li><p>For more control over individual line fits, use <code class="docutils literal notranslate"><span class="pre">fit_multi_gaussian()</span></code> instead</p></li>
 </ul>
 </section>
 <section id="next-steps">

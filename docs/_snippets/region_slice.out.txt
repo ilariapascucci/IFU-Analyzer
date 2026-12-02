@@ -1,0 +1,11 @@
+Intensity (Area Selected)
+[MJy sr⁻¹]:
+min=-5.098e+01
+max=1.219e+02
+mean=1.140e+01
+sum[Jy]=8.374e-04
+std=2.659e+01
+
+Scaling: Linear
+vmin=-9.786e+01
+vmax=1.219e+02
