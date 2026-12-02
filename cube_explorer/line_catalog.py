@@ -5,12 +5,13 @@ Extracts molecular spectroscopy data from HITRAN database or local line lists
 
 import contextlib
 import io
+import math
 import re
 import os
+import tempfile
 import warnings
 import numpy as np
 import pandas as pd
-import time
 import astropy.units as u
 from astropy import constants as const
 from astropy.io import ascii
@@ -113,7 +114,10 @@ USER_HITRAN_DIR = os.path.join(_REPO_DIR, 'hitran_cache')
 HITRAN_DIRS = (BUNDLED_HITRAN_DIR, USER_HITRAN_DIR)
 
 _hitran_initialised = False
-_hitran_write_dir = None  # directory HAPI writes a fresh fetch() into
+
+# The range of the bundled tables. A table of this range has no "_r" at the end of its name.
+HITRAN_FULL_MIN_UM = 1.0
+HITRAN_FULL_MAX_UM = 30.0
 
 
 def _hitran_init():
@@ -127,15 +131,30 @@ def _hitran_init():
     Returns:
         None
     """
-    global _hitran_initialised, _hitran_write_dir
+    global _hitran_initialised
     if _hitran_initialised:
         return
     import hapi
     for d in HITRAN_DIRS:
         os.makedirs(d, exist_ok=True)
     hapi.VARIABLES['BACKEND_DATABASE_NAME'] = USER_HITRAN_DIR
-    _hitran_write_dir = USER_HITRAN_DIR
     _hitran_initialised = True
+
+
+def _saved_table_dir(table_name):
+    """Find the folder that holds a complete saved table.
+    HAPI writes the header last, so a table with no header is a broken download.
+
+    Args:
+        table_name (str): HITRAN table name, without extension.
+
+    Returns:
+        folder (str): The first folder with both files, or None.
+    """
+    for folder in HITRAN_DIRS:
+        if all(os.path.exists(os.path.join(folder, f'{table_name}.{ext}')) for ext in ('data', 'header')):
+            return folder
+    return None
 
 
 def _load_one_hitran_table(table_name):
@@ -152,39 +171,55 @@ def _load_one_hitran_table(table_name):
     import hapi
     if table_name in hapi.LOCAL_TABLE_CACHE:
         return True
+    folder = _saved_table_dir(table_name)
+    if folder is None:
+        return False
     saved = hapi.VARIABLES.get('BACKEND_DATABASE_NAME')
     try:
-        for d in HITRAN_DIRS:
-            if os.path.exists(os.path.join(d, f'{table_name}.data')):
-                hapi.VARIABLES['BACKEND_DATABASE_NAME'] = d
-                # HAPI prints "Lines parsed" for every table it loads
-                with contextlib.redirect_stdout(io.StringIO()):
-                    hapi.storage2cache(table_name)
-                return table_name in hapi.LOCAL_TABLE_CACHE
-        return False
+        hapi.VARIABLES['BACKEND_DATABASE_NAME'] = folder
+        # HAPI prints "Lines parsed" for every table it loads
+        with contextlib.redirect_stdout(io.StringIO()):
+            hapi.storage2cache(table_name)
+        return table_name in hapi.LOCAL_TABLE_CACHE
     except Exception:
         return False
     finally:
         hapi.VARIABLES['BACKEND_DATABASE_NAME'] = saved
 
 
-def _point_hitran_writes(dest):
-    """
-    Point HAPI's write target at `dest` so the next fetch() caches there.
+def _download_hitran_table(table_name, molecule_id, isotopologue, wavenum_min, wavenum_max, dest):
+    """Download one table, through a temporary folder.
+    The files move to dest only after a complete download, so a failure changes nothing there.
 
     Args:
-        dest (str): Cache directory for new downloads.
+        table_name (str): HITRAN table name, without extension.
+        molecule_id (int): HITRAN molecule number.
+        isotopologue (int): HITRAN isotopologue number.
+        wavenum_min (float): Lower limit in cm-1.
+        wavenum_max (float): Upper limit in cm-1.
+        dest (str): Folder that keeps the files.
 
     Returns:
         None
+
+    Raises:
+        Exception: if HAPI cannot get the lines.
     """
-    global _hitran_write_dir
-    if dest == _hitran_write_dir:
-        return
     import hapi
     os.makedirs(dest, exist_ok=True)
-    hapi.VARIABLES['BACKEND_DATABASE_NAME'] = dest
-    _hitran_write_dir = dest
+    saved = hapi.VARIABLES.get('BACKEND_DATABASE_NAME')
+    hapi.LOCAL_TABLE_CACHE.pop(table_name, None)
+    try:
+        with tempfile.TemporaryDirectory(prefix='download_', dir=dest, ignore_cleanup_errors=True) as folder:
+            hapi.VARIABLES['BACKEND_DATABASE_NAME'] = folder
+            hapi.fetch(table_name, molecule_id, isotopologue, wavenum_min, wavenum_max)
+            for ext in ('data', 'header'):
+                os.replace(os.path.join(folder, f'{table_name}.{ext}'), os.path.join(dest, f'{table_name}.{ext}'))
+    except Exception:
+        hapi.LOCAL_TABLE_CACHE.pop(table_name, None)
+        raise
+    finally:
+        hapi.VARIABLES['BACKEND_DATABASE_NAME'] = saved
 
 
 def get_available_molecules():
@@ -233,59 +268,39 @@ def convert_to_numpy(data):
             return np.array(data)
     return np.array([data], dtype=float)
 
-def delete_cache_properly(table_name):
-    """
-    Delete a cached table's files from the on-demand cache directory. This never
-    touches the committed bundle (hitran_local/). Rebuild the bundle with
-    warm_hitran_cache.py.
+def _hitran_download_limits(wavelength_min, wavelength_max):
+    """Give the wavenumber limits that a download of this wavelength range uses.
+    They are rounded outward to whole cm-1, so the table name tells exactly what it holds.
 
     Args:
-        table_name (str): HITRAN table name, without extension.
+        wavelength_min (float): Lower limit in um.
+        wavelength_max (float): Upper limit in um.
 
     Returns:
-        None
-
-    Raises:
-        RuntimeError: if a cache file exists but cannot be deleted
+        limits (tuple): Lower and upper limit in cm-1.
     """
-    # hapi >= 1.3.0.0 replaced purgeCache with dropTable. dropTable only clears
-    # the in-memory cache (on-disk delete is a TODO), so this also removes files.
-    try:
-        from hapi import dropTable
-        dropTable(table_name)
-    except Exception:
-        pass
-    try:
-        removed = False
-        for ext in ('data', 'header'):
-            path = os.path.join(USER_HITRAN_DIR, f'{table_name}.{ext}')
-            if os.path.exists(path):
-                os.remove(path)
-                removed = True
-                print(f"Removed {path}")
-        if not removed:
-            print(f"No cache files found for {table_name} in {USER_HITRAN_DIR}/")
-    except OSError as e:
-        raise RuntimeError(f"Could not delete cache files for {table_name}: {e}") from e
+    low, high = um_to_wavenumber(wavelength_max), um_to_wavenumber(wavelength_min)
+    # The 1-30 um range keeps its exact limits, which the bundled tables have.
+    if (wavelength_min, wavelength_max) == (HITRAN_FULL_MIN_UM, HITRAN_FULL_MAX_UM):
+        return float(low), float(high)
+    return math.floor(low), math.ceil(high)
 
-def get_cache_age(table_name):
-    """
-    Return the age in days of an on-demand cache table's .data file, or None.
-    Bundled tables ship with the repository, so their mtime is not a real cache
-    age. This function checks only USER_HITRAN_DIR.
+def _hitran_table_limits(name_end):
+    """Give the wavenumber limits of a saved table, from the end of its file name.
+    Names of earlier versions cut off decimals and can claim too much, so they give None.
 
     Args:
-        table_name (str): HITRAN table name, without extension.
+        name_end (str): The part of the table name after molecule, number and isotopologue.
 
     Returns:
-        age_days (float): File age in days, or None when the file is absent.
+        limits (tuple): Lower and upper limit in cm-1, or None.
     """
-    try:
-        data_file = os.path.join(USER_HITRAN_DIR, f'{table_name}.data')
-        if os.path.exists(data_file):
-            return (time.time() - os.path.getmtime(data_file)) / (24 * 3600)
-    except Exception:
-        return None
+    full = _hitran_download_limits(HITRAN_FULL_MIN_UM, HITRAN_FULL_MAX_UM)
+    if name_end == f'{int(full[0])}_{int(full[1])}':
+        return full
+    parts = name_end.split('_')
+    if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit() and parts[2] == 'r':
+        return int(parts[0]), int(parts[1])
     return None
 
 def compute_hitran_table_name(wavelength_min, wavelength_max, molecule, isotopologue=1):
@@ -306,9 +321,9 @@ def compute_hitran_table_name(wavelength_min, wavelength_max, molecule, isotopol
         return None
     wavelength_min_val = extract_value_from_quantity(wavelength_min)
     wavelength_max_val = extract_value_from_quantity(wavelength_max)
-    wavenum_min = um_to_wavenumber(wavelength_max_val)
-    wavenum_max = um_to_wavenumber(wavelength_min_val)
-    return f'{molecule}_{M}_{isotopologue}_{int(wavenum_min)}_{int(wavenum_max)}'
+    wavenum_min, wavenum_max = _hitran_download_limits(wavelength_min_val, wavelength_max_val)
+    full = (wavelength_min_val, wavelength_max_val) == (HITRAN_FULL_MIN_UM, HITRAN_FULL_MAX_UM)
+    return f"{molecule}_{M}_{isotopologue}_{int(wavenum_min)}_{int(wavenum_max)}{'' if full else '_r'}"
 
 
 def find_containing_cached_table(wavelength_min, wavelength_max, molecule, isotopologue=1):
@@ -341,11 +356,10 @@ def find_containing_cached_table(wavelength_min, wavelength_max, molecule, isoto
         for fname in os.listdir(cache_dir):
             if not (fname.startswith(prefix) and fname.endswith('.data')):
                 continue
-            try:
-                lo_str, hi_str = fname[len(prefix):-len('.data')].split('_')
-                lo, hi = int(lo_str), int(hi_str)
-            except ValueError:
+            limits = _hitran_table_limits(fname[len(prefix):-len('.data')])
+            if limits is None or _saved_table_dir(fname[:-len('.data')]) is None:
                 continue
+            lo, hi = limits
             if lo <= wavenum_min and hi >= wavenum_max:
                 span = hi - lo
                 if best_span is None or span < best_span:
@@ -395,7 +409,7 @@ def get_available_isotopologues(molecule):
     return sorted(i for (m, i) in ISO.keys() if m == M)
 
 
-def fetch_hitran_data(wavelength_min, wavelength_max, molecule, isotopologue=1, refresh_cache=False, cache_days=30, v_upper=None, v_lower=None, write_dir=None):
+def fetch_hitran_data(wavelength_min, wavelength_max, molecule, isotopologue=1, refresh_cache=False, v_upper=None, v_lower=None, write_dir=None):
     """Retrieve molecular spectroscopic line data from HITRAN via HAPI, with
     smart caching, wavelength-to-wavenumber conversion, quantum-number
     transition labeling, and upper energy level calculation.
@@ -408,8 +422,7 @@ def fetch_hitran_data(wavelength_min, wavelength_max, molecule, isotopologue=1, 
             who doesn't know/care which isotopologue a line belongs to) -- each
             result row is still individually tagged with its own 'isotopologue'
             / 'isotopologue_name', so they stay distinguishable afterward.
-        refresh_cache: Force cache refresh
-        cache_days: Cache age threshold
+        refresh_cache: Download again, and replace the saved table if that works
         v_upper: Filter by upper vibrational level (optional, e.g., 1 for v=1)
         v_lower: Filter by lower vibrational level (optional, e.g., 0 for v=0)
         write_dir: Directory for a fresh download. Defaults to the on-demand
@@ -429,7 +442,7 @@ def fetch_hitran_data(wavelength_min, wavelength_max, molecule, isotopologue=1, 
         for iso_num in iso_list:
             rows, meta = _fetch_hitran_data_single_iso(
                 wavelength_min, wavelength_max, molecule, iso_num,
-                refresh_cache, cache_days, v_upper, v_lower, write_dir,
+                refresh_cache, v_upper, v_lower, write_dir,
             )
             combined_rows.extend(rows)
             if meta.get('error'):
@@ -443,11 +456,11 @@ def fetch_hitran_data(wavelength_min, wavelength_max, molecule, isotopologue=1, 
 
     return _fetch_hitran_data_single_iso(
         wavelength_min, wavelength_max, molecule, isotopologue,
-        refresh_cache, cache_days, v_upper, v_lower, write_dir,
+        refresh_cache, v_upper, v_lower, write_dir,
     )
 
 
-def _fetch_hitran_data_single_iso(wavelength_min, wavelength_max, molecule, isotopologue, refresh_cache=False, cache_days=30, v_upper=None, v_lower=None, write_dir=None):
+def _fetch_hitran_data_single_iso(wavelength_min, wavelength_max, molecule, isotopologue, refresh_cache=False, v_upper=None, v_lower=None, write_dir=None):
     """Fetch (or reuse cached) HITRAN line data for one specific isotopologue.
 
     Args:
@@ -455,7 +468,6 @@ def _fetch_hitran_data_single_iso(wavelength_min, wavelength_max, molecule, isot
         molecule (str): Molecule name (e.g., 'CO').
         isotopologue (int): HITRAN isotopologue number.
         refresh_cache (bool): Force a fresh download instead of using the cache.
-        cache_days (int): Cache age threshold in days.
         v_upper (int): Filter by upper vibrational level, or None.
         v_lower (int): Filter by lower vibrational level, or None.
         write_dir (str): Directory for a fresh download, or None for the
@@ -467,7 +479,7 @@ def _fetch_hitran_data_single_iso(wavelength_min, wavelength_max, molecule, isot
             only 'message' when HITRAN does not know the molecule.
     """
     try:
-        from hapi import fetch, getColumns, ISO
+        from hapi import getColumns, ISO
     except ImportError:
         return [], {'error': True, 'message': 'HAPI (hitran-api) is not installed. Install it with: pip install hitran-api'}
 
@@ -483,8 +495,7 @@ def _fetch_hitran_data_single_iso(wavelength_min, wavelength_max, molecule, isot
     # Convert wavelength (micron) to wavenumber (1/cm)
     wavelength_min_val = extract_value_from_quantity(wavelength_min)
     wavelength_max_val = extract_value_from_quantity(wavelength_max)
-    wavenum_min = um_to_wavenumber(wavelength_max_val)
-    wavenum_max = um_to_wavenumber(wavelength_min_val)
+    wavenum_min, wavenum_max = _hitran_download_limits(wavelength_min_val, wavelength_max_val)
     table_name = compute_hitran_table_name(wavelength_min, wavelength_max, molecule, I)
 
     # A wider already-cached table covering this range serves just as well as
@@ -498,22 +509,7 @@ def _fetch_hitran_data_single_iso(wavelength_min, wavelength_max, molecule, isot
         _hitran_init()
 
         # Cheap filename check -- no table parsed yet.
-        data_cached = any(
-            os.path.exists(os.path.join(d, f'{table_name}.data')) for d in HITRAN_DIRS
-        )
-
-        # Non-interactive cache policy: if cached and older than threshold, only refresh when requested
-        if data_cached and not refresh_cache:
-            cache_age = get_cache_age(table_name)
-            if cache_age is not None:
-                print(f"[CACHE] Age: {cache_age:.1f} days")
-                if cache_age > cache_days:
-                    print(f"[INFO] Cache is older than {cache_days} days (using cached unless refresh_cache=True)")
-
-        if refresh_cache and data_cached:
-            print(f"[INFO] Deleting old cache...")
-            delete_cache_properly(table_name)
-            data_cached = False
+        data_cached = _saved_table_dir(table_name) is not None
 
         if data_cached and not refresh_cache:
             if not _load_one_hitran_table(table_name):
@@ -522,9 +518,8 @@ def _fetch_hitran_data_single_iso(wavelength_min, wavelength_max, molecule, isot
             print(f"[OK] Using cached {molecule} data")
         else:
             dest = write_dir or USER_HITRAN_DIR
-            _point_hitran_writes(dest)
             print(f"[INFO] Downloading {molecule} from HITRAN...")
-            fetch(table_name, M, I, wavenum_min, wavenum_max)
+            _download_hitran_table(table_name, M, I, wavenum_min, wavenum_max, dest)
             print(f"[OK] Download complete - cached in {dest}/")
 
         print(f"[INFO] Processing data...\n")
