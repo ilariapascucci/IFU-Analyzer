@@ -8,6 +8,7 @@ authors:
     given-names: "Jose Santiago"
     affiliation: "University of Arizona"
 repository-code: "https://github.com/ilariapascucci/IFU-Analyzer"
+license: MIT
 keywords:
   - astronomy
   - IFU

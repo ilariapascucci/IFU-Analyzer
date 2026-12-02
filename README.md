@@ -734,3 +734,5 @@ The file `CITATION.cff` has the same information. GitHub uses it for the "Cite t
 The button icons in `cube_explorer/icons/` are from the Calcite Sharp Line Icons collection by Esri, used under the MIT License. See `cube_explorer/icons/LICENSE`.
 
 IFU Analyzer is released under the MIT License. See `LICENSE`.
+
+The license covers the software. The JWST data, the HITRAN line lists and the LST line catalog keep their own terms and citation requests.
