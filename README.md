@@ -306,7 +306,7 @@ print(f"Line centre: {result.center:.4f} um, FWHM: {result.fwhm:.4f} um")
 
 ### Prerequisites
 
-- Python 3.13. The pinned versions in `requirements.txt` are tested on 3.13 only. Python 3.12 also works, but it is not tested. Python 3.11 fails at the install step. If you do not have 3.13, use conda (see Setup). For an exact copy of the tested environment, install `requirements-lock.txt` instead of `requirements.txt`.
+- Python 3.13. The pinned versions in `requirements.txt` are tested on 3.13 only. Python 3.11 fails at the install step. If you do not have 3.13, use conda (see Setup). For an exact copy of the tested environment, install `requirements-lock.txt` instead of `requirements.txt`.
 - pip (the Python package installer)
 - A 64-bit computer with Windows, Linux (Intel or AMD processor), or macOS (Intel or Apple Silicon). Linux on an ARM processor is not supported, because PyQt5 has no files for it.
 
@@ -361,7 +361,7 @@ The application reads FITS data cubes and 2D FITS images. Supported data:
 - NIRSpec: near-infrared spectral cubes (`.fits`)
 - 2D FITS images: intensity maps, moment maps, and Gaussian parameter maps
 
-The repository does not include FITS files. Provide your own data from observations or an archive.
+The repository includes sample JWST cubes of HH 30 (MIRI and NIRSpec) in `docs_data/cubes/`. See `docs_data/README.md`. For other targets, provide your own data from observations or an archive.
 
 ## Usage
 

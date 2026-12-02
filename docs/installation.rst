@@ -7,9 +7,9 @@ Prerequisites
 
 Before installing IFU Analyzer, you need:
 
-- **Python**: 3.12 only. The pinned versions in ``requirements.txt`` are tested on 3.12.
-  Python 3.11 and 3.13 fail at the install step. If you do not have 3.12, use Conda (Step 0 below).
-- **Conda** (recommended): Installs Python 3.12 for you, in a separate environment
+- **Python**: 3.13. The pinned versions in ``requirements.txt`` are tested on 3.13.
+  Python 3.11 fails at the install step. If you do not have 3.13, use Conda (Step 0 below).
+- **Conda** (recommended): Installs Python 3.13 for you, in a separate environment
 - **Git** (recommended): To clone the repository and to get updates
 - **Operating System**: Windows, macOS, or Linux
 
@@ -27,14 +27,14 @@ dependencies separate from your system Python. Pick one:
 
 **Option A: Conda** (recommended)
 
-Conda installs Python 3.12 for you. You do not need to change the Python on your computer.
+Conda installs Python 3.13 for you. You do not need to change the Python on your computer.
 
 .. code-block:: bash
 
-   conda create -n ifu-analyzer python=3.12
+   conda create -n ifu-analyzer python=3.13
    conda activate ifu-analyzer
 
-**Option B: venv** (Python 3.12 must already be installed; activation differs by platform)
+**Option B: venv** (Python 3.13 must already be installed; activation differs by platform)
 
 *Windows:*
 
@@ -150,7 +150,7 @@ Check the FAQ or user guide for help.
 **Quick fixes:**
 
 - **Module not found**: Make sure you're in the correct folder and ran ``pip install -r requirements.txt``
-- **Import error**: Verify that Python 3.12 is installed: ``python --version``
+- **Import error**: Verify that Python 3.13 is installed: ``python --version``
 - **Window won't open**: Check that all packages installed successfully
 - **App not reading the file**: Make sure the FITS file is from one of the three supported instruments (MUSE, MIRI, or NIRSpec) and that its header includes the ``INSTRUME`` or ``TELESCOP`` keyword IFU Analyzer uses to auto-detect the instrument. Files without a recognized keyword, or from other instruments, won't load.
 
