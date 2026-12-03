@@ -16,7 +16,7 @@ from scipy.ndimage import rotate
 from .unit_converter import convert_wavelength, sky_wcs_problem
 
 # Resolving-power tables from the JWST docs (Jakobsen et al. 2022), one file per disperser.
-NIRSPEC_DISP_DIR = Path(__file__).resolve().parent.parent / 'nirspec_disp'
+NIRSPEC_DISP_DIR = Path(__file__).resolve().parent / 'data' / 'nirspec_disp'
 NIRSPEC_GRATINGS = ('G140H', 'G140M', 'G235H', 'G235M', 'G395H', 'G395M', 'PRISM')
 
 # MUSE line spread function FWHM in Angstrom, a polynomial in wavelength in Angstrom, from sky
@@ -283,7 +283,7 @@ def get_spectral_resolution(wavelength, instrument, header=None):
 
     Formulas:
         MIRI: R(lambda) = 4603 - 128 * lambda
-        NIRSpec: R from the table of the GRATING header value (nirspec_disp/ folder)
+        NIRSpec: R from the table of the GRATING header value (data/nirspec_disp/ folder)
         MUSE: R(lambda) = lambda / FWHM(lambda), with FWHM = 5.866e-8 * lambda^2 - 9.187e-4 * lambda
             + 6.040, lambda and FWHM in Angstrom (Bacon et al. 2017, Eq. 8, udf-10 datacube).
             The paper measured this on two wide-field datacubes, and it does not name the observing

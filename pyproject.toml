@@ -1,0 +1,66 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ifu-analyzer"
+dynamic = ["version"]
+description = "View and analyze integral field unit (IFU) data cubes, with a desktop application and a Python API."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "cube_explorer/icons/LICENSE"]
+authors = [{ name = "Jose Santiago Campa Morales" }]
+requires-python = ">=3.13,<3.14"
+# The same pins as requirements.txt, which says what each library is for. Change both together.
+dependencies = [
+    "PyQt5==5.15.11",
+    "PyQt5-sip==12.17.1",
+    "matplotlib==3.9.2",
+    "pyparsing==3.2.5",
+    "numpy==2.2.6",
+    "scipy==1.18.1",
+    "pandas==2.3.2",
+    "psutil==7.1.0",
+    "scikit-learn==1.6.0",
+    "astropy==7.1.0",
+    "astropy-iers-data==0.2025.10.6.0.35.25",
+    "reproject==0.21.0",
+    "pymc==5.28.4",
+    "nutpie==0.16.11",
+    "arviz==0.23.4",
+    "hitran-api==1.3.0.0",
+    # From requirements-lock.txt. Intel Macs get older versions, because the newest have no prebuilt files for them.
+    "llvmlite==0.47.0; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "llvmlite==0.45.1; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "numba==0.65.1; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "numba==0.62.1; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+]
+
+[project.optional-dependencies]
+# To open notebooks/api_tutorial.ipynb in an editor.
+notebook = ["ipykernel==6.30.1", "matplotlib-inline==0.1.7"]
+
+[project.urls]
+Repository = "https://github.com/ilariapascucci/IFU-Analyzer"
+
+[project.scripts]
+ifu-analyzer = "cube_explorer.app:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "cube_explorer.__version__" }
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+include = ["cube_explorer*"]
+
+[tool.setuptools.package-data]
+cube_explorer = [
+    "icons/*.svg",
+    "icons/LICENSE",
+    "data/hitran/*.data",
+    "data/hitran/*.header",
+    "data/lst/*",
+    "data/nirspec_disp/*.fits",
+]

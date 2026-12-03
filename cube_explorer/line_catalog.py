@@ -105,12 +105,10 @@ def format_isotopologue_name(iso_name):
 
 # -------------------- HITRAN Utilities --------------------
 
-# Two HITRAN cache directories, both inside the repository folder. hitran_local/ is the
-# committed offline starter pack (see _ALL_ISOTOPOLOGUES_BY_MOLECULE). hitran_cache/ holds
-# on-demand fetches. The paths do not depend on the folder the program runs from.
-_REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BUNDLED_HITRAN_DIR = os.path.join(_REPO_DIR, 'hitran_local')
-USER_HITRAN_DIR = os.path.join(_REPO_DIR, 'hitran_cache')
+# data/hitran/ is the offline starter pack of the package (see _ALL_ISOTOPOLOGUES_BY_MOLECULE).
+# Downloads go to the home folder of the user, because an installed package is no place to write.
+BUNDLED_HITRAN_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'hitran')
+USER_HITRAN_DIR = os.path.join(os.path.expanduser('~'), '.ifu-analyzer', 'hitran_cache')
 HITRAN_DIRS = (BUNDLED_HITRAN_DIR, USER_HITRAN_DIR)
 
 _hitran_initialised = False
@@ -135,8 +133,7 @@ def _hitran_init():
     if _hitran_initialised:
         return
     import hapi
-    for d in HITRAN_DIRS:
-        os.makedirs(d, exist_ok=True)
+    # No folder is made here. A download makes it, so a user of bundled lines gets none.
     hapi.VARIABLES['BACKEND_DATABASE_NAME'] = USER_HITRAN_DIR
     _hitran_initialised = True
 
@@ -305,7 +302,7 @@ def _hitran_table_limits(name_end):
 
 def compute_hitran_table_name(wavelength_min, wavelength_max, molecule, isotopologue=1):
     """
-    Compute the hitran_local/ cache key fetch_hitran_data() would use for this
+    Compute the data/hitran/ table name fetch_hitran_data() would use for this
     query, without importing hapi or touching the network.
 
     Args:
@@ -367,7 +364,7 @@ def find_containing_cached_table(wavelength_min, wavelength_max, molecule, isoto
     return best_name
 
 
-# The offline starter pack: molecules and isotopologues bundled in hitran_local/
+# The offline starter pack: molecules and isotopologues bundled in data/hitran/
 # so core disk analysis works with no internet. warm_hitran_cache.py builds it.
 _ALL_ISOTOPOLOGUES_BY_MOLECULE = {
     "H2O": [1, 2],      # H2(16O); H2(18O) -- water-isotope work in bright disks
@@ -425,8 +422,8 @@ def fetch_hitran_data(wavelength_min, wavelength_max, molecule, isotopologue=1, 
         refresh_cache: Download again, and replace the saved table if that works
         v_upper: Filter by upper vibrational level (optional, e.g., 1 for v=1)
         v_lower: Filter by lower vibrational level (optional, e.g., 0 for v=0)
-        write_dir: Directory for a fresh download. Defaults to the on-demand
-            cache (hitran_cache/); warm_hitran_cache.py passes hitran_local/.
+        write_dir: Directory for a fresh download. Defaults to the download
+            folder USER_HITRAN_DIR; warm_hitran_cache.py passes data/hitran/.
 
     Returns:
         result (tuple): (rows, meta) -- list of line-data dicts, and a meta
@@ -1001,7 +998,7 @@ def load_target_lines_catalog(filepath):
 
 # -------------------- Rest-Line Candidates (velocity map) --------------------
 LST_CATALOG_PATH = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'lst_local', 'publis20240406.lst')
+    os.path.dirname(os.path.abspath(__file__)), 'data', 'lst', 'publis20240406.lst')
 
 # HITRAN writes isotopologue numbers 10, 11 and 12 as one character.
 _PAR_ISOTOPOLOGUE_CODES = {'0': 10, 'A': 11, 'B': 12}

@@ -7,8 +7,13 @@
 *.txt
 !requirements.txt
 !requirements-lock.txt
-# nirspec_disp/ is committed: the JWST NIRSpec resolving-power tables get_spectral_resolution reads.
-!/nirspec_disp/*.fits
+# cube_explorer/data/ is committed: the data files that the package reads.
+# nirspec_disp/ holds the JWST NIRSpec resolving-power tables get_spectral_resolution reads.
+!/cube_explorer/data/nirspec_disp/*.fits
+# Files that a package build makes.
+/build/
+/dist/
+*.egg-info/
 
 # notebooks/ is committed: the API tutorial notebook, run by test_api_notebook.py.
 !/notebooks/*.ipynb
@@ -19,11 +24,11 @@
 /data/
 # scratch/ holds local outputs and personal notebooks.
 /scratch/
-# hitran_local/ is committed: the offline HITRAN starter pack, built by
-# warm_hitran_cache.py. Only on-demand fetches (in hitran_cache/) are ignored.
+# cube_explorer/data/hitran/ is committed: the offline HITRAN starter pack, built by
+# warm_hitran_cache.py. hitran_cache/ is where earlier versions saved downloads.
 /hitran_cache/
-# lst_local/ is committed: the LST line catalog the rest-line picker reads, with its ReadMe.
-!/lst_local/*.txt
+# cube_explorer/data/lst/ is committed: the LST line catalog the rest-line picker reads, with its ReadMe.
+!/cube_explorer/data/lst/*.txt
 # docs_data/ is committed: the sample cubes, maps and line lists that let users reproduce the docs.
 !/docs_data/**/*.fits
 !/docs_data/**/*.csv

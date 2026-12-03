@@ -2,15 +2,15 @@
 """
 HITRAN Cache Warm-Up
 
-Build hitran_local/, the committed offline starter pack, from
+Build cube_explorer/data/hitran/, the committed offline starter pack, from
 cube_explorer.line_catalog.COMMON_HITRAN_QUERIES (one table per molecule and
 isotopologue in _ALL_ISOTOPOLOGUES_BY_MOLECULE, over 1-30um). This needs internet.
 
-    python warm_hitran_cache.py              # wipe hitran_local/, then refetch all
+    python warm_hitran_cache.py              # wipe data/hitran/, then refetch all
     python warm_hitran_cache.py --additive   # keep it, fetch only what is missing
 
-Run this script again after you change _ALL_ISOTOPOLOGUES_BY_MOLECULE. On-demand
-runtime fetches go to hitran_cache/. This script does not change them.
+Run this script again after you change _ALL_ISOTOPOLOGUES_BY_MOLECULE. Downloads of
+the app go to .ifu-analyzer/ in the home folder. This script does not change them.
 """
 
 import os

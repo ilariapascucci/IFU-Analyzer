@@ -17,7 +17,7 @@ IFU Analyzer is a Python application for the analysis of Integral Field Unit (IF
 
 Some tools have a narrower scope:
 
-- **Fetch HITRAN, Flux Map, and the rotational diagram** read wavelengths in µm, so use them on MIRI and NIRSpec cubes. The offline HITRAN data in `hitran_local/` covers 1 to 30 µm. For another range, the app fetches the lines from HITRAN online, so it needs an internet connection.
+- **Fetch HITRAN, Flux Map, and the rotational diagram** read wavelengths in µm, so use them on MIRI and NIRSpec cubes. The HITRAN data that comes with the program covers 1 to 30 µm for seven molecules (H2O, CO2, CO, OH, HCN, C2H2 and H2). For another molecule or range, the app downloads the lines from HITRAN, so it needs an internet connection. It saves each download in the folder `.ifu-analyzer` in your home folder and uses it again. You can delete this folder: the app then downloads the lines again when it needs them.
 - **Pair Convolution and Batch Convolution** (resolution matching) work on MIRI and NIRSpec images only.
 - **A MIRI or NIRSpec cube needs `CUNIT3` in its header.** Without it, the cube does not load, because the wavelength unit is not known. A cube with no `BUNIT` loads, and a message says that the flux unit is not known. The spectra and maps then show the values with no unit, and fluxes in CGS units are not computed. A cube does not load if its values are all NaN, or if its `NAXIS3` does not match the data, because the spectral axis is then not known.
 
@@ -310,7 +310,36 @@ print(f"Line centre: {result.center:.4f} um, FWHM: {result.fwhm:.4f} um")
 - pip (the Python package installer)
 - A 64-bit computer with Windows, Linux (Intel or AMD processor), or macOS (Intel or Apple Silicon). Linux on an ARM processor is not supported, because PyQt5 has no files for it.
 
-### Setup
+There are two ways to install. Use **pip** to run the program and to use the API from your own scripts and notebooks. Use a **copy of the repository** if you also want the sample cubes and the documentation, or if you want to change the code.
+
+### Install with pip
+
+Git must be on your computer (see step 1 of Setup). Create a new conda environment, so that the pinned libraries do not change your other projects:
+
+```bash
+conda create -n ifu-analyzer python=3.13
+conda activate ifu-analyzer
+pip install git+https://github.com/ilariapascucci/IFU-Analyzer
+```
+
+Then start the application with this command, from any folder:
+
+```bash
+ifu-analyzer
+```
+
+In a script or a notebook that uses this environment, `from cube_explorer import api` works in any folder. A pip installation does not include the sample cubes or the documentation.
+
+To update, run these two commands in the environment. The first gets the newest code, and the second gets any library whose version changed. `pip install --upgrade` alone can keep the old code without a message, when the version number of the program did not change.
+
+```bash
+pip install --upgrade --force-reinstall --no-deps git+https://github.com/ilariapascucci/IFU-Analyzer
+pip install git+https://github.com/ilariapascucci/IFU-Analyzer
+```
+
+To remove the program, delete the environment. Downloaded HITRAN lines stay in the folder `.ifu-analyzer` in your home folder until you delete it.
+
+### Setup from a copy of the repository
 
 1. Get the code. Using Git is recommended, because it lets you update later. If Git is not on your computer yet: on macOS run `brew install git`, on Windows use the installer from https://git-scm.com, and on Linux use your package manager (for example `sudo apt install git`). Then clone the repository:
 
@@ -345,6 +374,8 @@ source venv/bin/activate
 ```bash
 pip install -r requirements.txt
 ```
+
+   Optional: `pip install -e .` also installs this copy as a package. Then the `ifu-analyzer` command and `from cube_explorer import api` work in any folder, and they use the files of your copy, so `git pull` updates them.
 
 Core dependencies: `PyQt5`, `matplotlib`, `numpy`, `scipy`, `pandas`, `scikit-learn`, and `astropy`. `pymc` and `nutpie` are necessary for the Bayesian censored-regression fits (the rotational-diagram upper limits). `hitran-api` is necessary for live HITRAN database queries. Refer to `requirements.txt` for the full list with versions.
 
@@ -584,13 +615,16 @@ python main.py
 
 ```
 IFU-Analyzer/
-├── main.py                                   # Application entry point (GUI)
+├── main.py                                   # Starts the application from a copy of the repository
+├── pyproject.toml                            # Package settings for pip. The version pins match requirements.txt
 ├── notebooks/
 │   └── api_tutorial.ipynb                        # A tour of the functions of api.py on the sample data in docs_data/
 ├── test_api_notebook.py                      # Runs every cell of api_tutorial.ipynb and prints [OK] or [ERROR]
-├── warm_hitran_cache.py                      # Builds the offline HITRAN starter pack in hitran_local/
+├── warm_hitran_cache.py                      # Builds the offline HITRAN starter pack in cube_explorer/data/hitran/
 ├── cube_explorer/
-│   ├── __init__.py
+│   ├── __init__.py                           # Package version
+│   ├── app.py                                # Application start code, used by the ifu-analyzer command and main.py
+│   ├── __main__.py                           # python -m cube_explorer
 │   ├── api.py                                # Programmatic (non-GUI) interface for scripts and notebooks
 │   ├── table_export.py                       # Region files and rotational-diagram CSV files with no GUI, used by api.py
 │   ├── map_export.py                         # FITS writers for the maps (Gaussian map, Flux Map, line maps), used by api.py
@@ -630,16 +664,17 @@ IFU-Analyzer/
 │   ├── gaussian_dialogs.py                   # Gaussian-map worker and results dialog
 │   ├── species_dialog.py                     # Line-selection dialog ("Show Lines")
 │   ├── table_drag_select.py                  # Sortable tables with drag-to-check boxes
-│   ├── line_catalog.py                       # Line identification and HITRAN integration (cached in hitran_local/)
+│   ├── line_catalog.py                       # Line identification and HITRAN integration
 │   ├── transition_patterns.py                # Per-molecule transition patterns for HITRAN lines
 │   ├── molecule_transition_filters.py        # Transition filter prompts for HITRAN lines
 │   ├── unit_converter.py                     # Wavelength, frequency, velocity, and CGS unit conversion
 │   ├── utils.py                              # Instrument detection and helper functions
 │   ├── icon_loader.py                        # Loads the SVG button icons
-│   └── icons/                                # SVG button icons (Calcite Sharp Line Icons, MIT License)
-├── hitran_local/                             # Offline HITRAN starter pack
-├── lst_local/                                # LST line catalog (.lst) and its ReadMe, for the Velocity map rest-line table
-├── nirspec_disp/                             # JWST NIRSpec resolving-power tables
+│   ├── icons/                                # SVG button icons (Calcite Sharp Line Icons, MIT License)
+│   └── data/                                 # Data files that the package reads
+│       ├── hitran/                           # Offline HITRAN starter pack
+│       ├── lst/                              # LST line catalog (.lst) and its ReadMe, for the Velocity map rest-line table
+│       └── nirspec_disp/                     # JWST NIRSpec resolving-power tables
 ├── docs_data/                                # Sample cubes, maps, spectra and line lists for the docs and the notebook
 ├── docs/                                     # Sphinx documentation sources. The code of the user guide comes from the notebook (docs/make_snippets.py)
 └── data/                                     # Local sample FITS files (not tracked)

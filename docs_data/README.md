@@ -116,9 +116,9 @@ The header of each file shows the continuum and its settings. Open a spectrum wi
 
 These folders are part of the repository. They are not repeated here.
 
-- `hitran_local/`: HITRAN line lists for C2H2, CO, CO2, H2, H2O, HCN and OH (1 to 30 µm).
-- `lst_local/`: the LST line catalog for the velocity map.
-- `nirspec_disp/`: the NIRSpec resolving-power tables.
+- `cube_explorer/data/hitran/`: HITRAN line lists for C2H2, CO, CO2, H2, H2O, HCN and OH (1 to 30 µm).
+- `cube_explorer/data/lst/`: the LST line catalog for the velocity map.
+- `cube_explorer/data/nirspec_disp/`: the NIRSpec resolving-power tables.
 
 ## Source
 
