@@ -8,9 +8,6 @@ project = 'IFU Analyzer'
 copyright = '2026, Ilaria Pascucci'
 author = 'Ilaria Pascucci'
 
-version = '1.0'
-release = '1.0'
-
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
 
@@ -19,7 +16,12 @@ import sys
 
 # autodoc imports the package to read its docstrings, so the repository root
 # needs to be importable from here.
-sys.path.insert(0, os.path.abspath('..'))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# The version of the documentation is the version of the package.
+from cube_explorer import __version__
+
+version = release = __version__
 
 # The code of the user guide comes from notebooks/api_tutorial.ipynb. make_snippets.py writes it into
 # docs/_snippets/ at every build, so the guide always shows the code of the notebook. The build stops

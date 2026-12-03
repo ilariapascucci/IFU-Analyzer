@@ -129,7 +129,7 @@ The "Superimposition" group in the bottom row has three buttons: "Pair Superimpo
 
 Match two images of one field to the same spatial resolution. This is the standard step before a flux comparison between two lines or two instruments.
 
-- **Input:** two MIRI or NIRSpec images in a flux-per-pixel unit, one in each panel. The images must overlap on the sky. A surface-brightness unit such as MJy/sr is rejected.
+- **Input:** two MIRI or NIRSpec images, one in each panel, in a flux-per-pixel unit or a surface-brightness unit such as MJy/sr. Other units are rejected. The images must overlap on the sky. The result keeps the unit of the image that was convolved.
 - Each image needs its line wavelength. The tool reads it from the `LINEWAVE` header key (written by the rotational-diagram "Save Maps"), or from the middle of `LAMMIN` and `LAMMAX` (written by the Gaussian-map export). If the header has neither, the tool asks for the wavelength.
 - Open the **Convolution** group and click **Pair Convolution** to open the confirmation table. It has one row for each image: the line wavelength, the file, the pixel scale, the original PSF, and the kernel width. The reference image is marked. The line above the table gives the output grid. It is the same table that Run Map and Convolve Maps show in the rotational diagram window.
 - The image with the **longer wavelength** is the reference, because its PSF is wider. The tool convolves the other image with a Gaussian kernel up to the reference PSF.
@@ -144,7 +144,7 @@ Match two images of one field to the same spatial resolution. This is the standa
 Bring several images to one resolution in a single step.
 
 - Open the **Convolution** group and click **Batch Convolution** to open the batch dialog.
-- Click **+ Add FITS Files** to add two or more 2D FITS files. The requirements are the same as for Pair: MIRI or NIRSpec, a flux-per-pixel unit, and an overlap on the sky.
+- Click **+ Add FITS Files** to add two or more 2D FITS files. The requirements are the same as for Pair: MIRI or NIRSpec, a flux-per-pixel or surface-brightness unit, and an overlap on the sky.
 - The tool reads or asks for the line wavelength of each file, as in Pair.
 - The file with the **longest wavelength** is the reference. The tool convolves every other file to the PSF of the reference and reprojects it onto the original grid of the reference. The reference file is not smoothed.
 - Click **Process & Download ZIP**, choose a save path, and check the confirmation table (the same table as for Pair, with one row for each file). Click **Convolve** to start. The `.zip` file has one `matched_<name>.fits` file for each input. All files are on the same grid, ready for a pixel-by-pixel comparison.
@@ -193,13 +193,13 @@ Bring several images to one resolution in a single step.
     - The fitted continuum is shown in orange over the original spectrum before any subtraction.
     - One click subtracts the continuum from the whole spectrum.
   - **Custom interactive mode:**
-    - Click on the spectrum to place a continuum anchor point.
+    - Click "Select Points", then click on the spectrum to place continuum anchor points.
     - Each point snaps to the nearest data value.
     - A cubic spline interpolates a smooth baseline through all points.
     - Remove a single point with "Delete Point" mode.
-    - **Preview before the subtraction:** when you click "OK", the fitted continuum is shown in orange over the original spectrum, and a confirmation dialog asks before it applies the subtraction.
+    - **Preview before the subtraction:** "Fit Continuum" shows the fitted continuum in orange over the original spectrum. "Subtract Continuum" applies the subtraction.
     - The full spectrum is shown after the subtraction, with a correct y-axis scale (no clipping).
-    - Save the fitted continuum as ASCII, or save the continuum-subtracted spectrum.
+    - Save the anchor points with "Save Points", or save the spectrum with "Save Spectrum".
 
 - **Rotational-diagram analysis:**
   - A separate analyzer window for rotational-temperature diagrams (1T and 2T fits), for H2 and CO
@@ -322,20 +322,29 @@ conda activate ifu-analyzer
 pip install git+https://github.com/ilariapascucci/IFU-Analyzer
 ```
 
-Then start the application with this command, from any folder:
+Then start the application:
 
 ```bash
 ifu-analyzer
 ```
 
+The command works in any folder, but only in the environment where you installed the program. In each new terminal, activate that environment first. If you do not, the terminal does not find the command:
+
+```bash
+conda activate ifu-analyzer
+ifu-analyzer
+```
+
 In a script or a notebook that uses this environment, `from cube_explorer import api` works in any folder. A pip installation does not include the sample cubes or the documentation.
 
-To update, run these two commands in the environment. The first gets the newest code, and the second gets any library whose version changed. `pip install --upgrade` alone can keep the old code without a message, when the version number of the program did not change.
+The program does not tell you when there is a new version, and it does not update itself. To update, activate the environment and run these two commands. The first gets the newest code, and the second gets any library whose version changed. `pip install --upgrade` alone can keep the old code without a message, when the version number of the program did not change.
 
 ```bash
 pip install --upgrade --force-reinstall --no-deps git+https://github.com/ilariapascucci/IFU-Analyzer
 pip install git+https://github.com/ilariapascucci/IFU-Analyzer
 ```
+
+To see which version you have, for example when you report a problem, run `pip show ifu-analyzer` in the environment.
 
 To remove the program, delete the environment. Downloaded HITRAN lines stay in the folder `.ifu-analyzer` in your home folder until you delete it.
 
@@ -381,6 +390,8 @@ Core dependencies: `PyQt5`, `matplotlib`, `numpy`, `scipy`, `pandas`, `scikit-le
 
 ### Updating
 
+For a pip installation, see [Install with pip](#install-with-pip).
+
 If you cloned the repository with Git, run `git pull` in the `IFU-Analyzer` folder each time before you run the program. If `requirements.txt` changed, run `pip install -r requirements.txt` again. A ZIP download cannot update itself: download the ZIP file again.
 
 ### Data Files
@@ -398,11 +409,13 @@ The repository includes sample JWST cubes of HH 30 (MIRI and NIRSpec) in `docs_d
 
 ### Basic Operation
 
-1. Start the application:
+1. Start the application. After a pip installation, activate its environment and run this in any folder:
 
 ```bash
-python main.py
+ifu-analyzer
 ```
+
+From a copy of the repository, run `python main.py` in the repository folder.
 
 2. Load and view the data:
    - Click "Open FITS" and select a data cube. The file loads directly.
@@ -499,26 +512,26 @@ python main.py
    - The RA and Dec grid shows when an image loads, if the FITS header has a celestial WCS. Click the "Grid" button in the side column of a panel to hide or show it.
 
    **Rotation:**
-   - Select "Counter-Clockwise" or "Clockwise", and set the angle.
-   - Click "Rotate (Left)" or "Rotate (Right)".
+   - Click the "Rotate" button (the circular arrow) in the side column of a panel.
+   - Set the angle, select "Counter-Clockwise" or "Clockwise", and click "Rotate".
+   - "Revert to 0°" puts the image back in the orientation it had when you loaded it.
    - The WCS labels stay correct at any angle.
 
-   **Contours.** Open the "Contour" group.
-   - Click "Plot" and set:
-     - The panel to draw on ("Plot contour ON")
-     - The source image ("Generate contour FROM": the same panel, or the other panel for a WCS-matched cross-image contour)
+   **Contours.** Click the "Contour" button in the side column of a panel. Each item of its menu acts on that panel.
+   - Click "Plot Contour..." and set:
+     - The source image ("Generate contour FROM": "Same Image (Self)", or "Other Image (Match WCS)" for a WCS-matched cross-image contour)
      - The sigma (blank for the Astropy automatic value, or enter a value)
      - The levels as a comma-separated list, for example `3, 5, 10` (multiples of sigma) or `50%, 30%` (percent of the peak)
      - The contour colour (choose one from the list)
    - A contour line is drawn at the median plus N × sigma for each number N, and at that percent of the peak for each number with a % sign.
-   - "Clear" removes all contour overlays from a panel.
+   - "Clear Contours" removes all contour overlays from the panel.
 
    **Save contour:**
-   - Click "Save". If both panels have contours, choose one. The tool saves a `.txt` file with the columns `level, x_pixel, y_pixel, RA_deg, Dec_deg`.
+   - Click "Save Contour...". The tool saves the contour of that panel to a `.txt` file with the columns `level, x_pixel, y_pixel, RA_deg, Dec_deg`.
 
    **Load a saved contour:**
-   - Click "Load", choose a panel, and select a saved contour `.txt` or `.csv` file. Then choose the line colour.
-   - The contour is drawn on the chosen panel through the WCS mapping.
+   - Click "Load Contour..." and select a saved contour `.txt` or `.csv` file. Then choose the line colour.
+   - The contour is drawn on that panel through the WCS mapping.
 
    **Pair Superimposition:**
    - Load a different image into the left panel and the right panel.
@@ -529,8 +542,8 @@ python main.py
    - Click "Clear Superimposition" in the same group to remove the layers.
 
    **Pair Convolution (resolution matching, two images).** Open the "Convolution" group.
-   - Load two MIRI or NIRSpec flux-per-pixel images of the same field into the left panel and the right panel.
-   - Click "Pair Convolution". If a header has no `LINEWAVE` key
+   - Load two MIRI or NIRSpec images of the same field into the left panel and the right panel. Each must be in a flux-per-pixel or surface-brightness unit.
+   - Click "Pair Convolution". If a header gives no line wavelength (no `LINEWAVE` key, and no `LAMMIN` with `LAMMAX`), the tool asks for it.
    - The confirmation table shows each image with its line wavelength, pixel scale, original PSF, and kernel width, and the output grid size above it. The image with the longer wavelength is the reference.
    - Click "Convolve" to run, then choose a save path. The output FITS file has a 2-HDU layout (image and `COVERAGE`).
    - The success dialog shows the flux audit: the input total, the output total, and `Ratio out/in`.
@@ -538,7 +551,7 @@ python main.py
 
    **Batch Convolution (resolution matching, several files):**
    - Open the "Convolution" group and click "Batch Convolution".
-   - Click "+ Add FITS Files" and select two or more 2D FITS files (MIRI or NIRSpec, flux-per-pixel units, the same field).
+   - Click "+ Add FITS Files" and select two or more 2D FITS files (MIRI or NIRSpec, flux-per-pixel or surface-brightness units, the same field).
    - Click "Process & Download ZIP", choose a save path for the output `.zip` file, and check the confirmation table.
    - The file with the longest wavelength is the reference. All outputs are on its pixel grid, ready for a comparison.
 
@@ -714,8 +727,8 @@ The `CubeExplorer` class in `gui.py` is composed from the `gui_*` mixins listed 
 
 6. **"Pair Convolution" or "Batch Convolution" problems:**
    - An "Unsupported Instrument" message means that a file is not from MIRI or NIRSpec. The PSF formulas exist for those two instruments only.
-   - An "Unsupported BUNIT" message means that a file is not in a flux-per-pixel unit. A surface-brightness unit such as MJy/sr is rejected.
-   - The tool asks for a line wavelength when the header has no `LINEWAVE` key. Enter the wavelength in µm.
+   - An "Unsupported BUNIT" message means that a file is not in a flux-per-pixel unit and not in a surface-brightness unit such as MJy/sr.
+   - The tool asks for a line wavelength when the header has no `LINEWAVE` key and no `LAMMIN` with `LAMMAX`. Enter the wavelength in µm.
    - A "same wavelength" message is expected when both panels have the same wavelength. No action is necessary.
    - A "No Sky Overlap" warning means that the two images cover disjoint sky regions. Load images of the same field. In "Batch" mode, the warning lists the file pairs that do not share sky, so you can remove the off-field file and try again.
    - A "Missing Pixel Scale" message means that a header has no valid `CDELT` or CD matrix. The pixel scale is necessary to compute the kernel size.
@@ -723,7 +736,7 @@ The `CubeExplorer` class in `gui.py` is composed from the `gui_*` mixins listed 
 
 7. **Continuum-subtraction problems:**
    - Every fit, in either mode, is applied to the original spectrum. You can refit and re-subtract repeatedly without a compounding error.
-   - A "No Continuum" message means that you clicked "Subtract Continuum" before the fit. Click "Fit Continuum" first, or place at least 3 custom points and click "OK".
+   - A "No Continuum" message means that you clicked "Subtract Continuum" before the fit. Click "Fit Continuum" first. For a custom continuum, click "Select Points" and place at least 3 points before "Fit Continuum".
    - A "Too Few Points" message in custom mode means that you tried to fit with fewer than 3 anchor points. A cubic spline needs at least 3.
    - For a very noisy spectrum, increase the median-filter window size to 101 and the sigma threshold to 3.0.
 

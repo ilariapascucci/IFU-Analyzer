@@ -60,7 +60,7 @@ Create a Plot
 Fetch HITRAN Molecular Lines
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``fetch_hitran_lines`` gives the lines of one molecule in a wavelength range, from HITRAN or from the local copy in ``hitran_local/``. ``find_rest_lines`` lists the lines that can set zero velocity. For specific vibrational levels, use ``v_upper`` and ``v_lower``, as the HITRAN dialog does.
+``fetch_hitran_lines`` gives the lines of one molecule in a wavelength range, from the lines that come with the program or from HITRAN. ``find_rest_lines`` lists the lines that can set zero velocity. For specific vibrational levels, use ``v_upper`` and ``v_lower``, as the HITRAN dialog does.
 
 .. literalinclude:: ../_snippets/fetch_hitran_lines.py
    :language: python
@@ -125,12 +125,17 @@ Common Issues
 
 **Issue: cube_explorer not found**
 
-Run your script from the IFU-Analyzer folder, or add that folder to the Python path, as the setup cell above does with ``sys.path.insert(0, ...)``.
+With a pip installation (:doc:`../installation`), ``from cube_explorer import api`` works in any folder of
+that environment. With only a copy of the repository, run your script from the IFU-Analyzer folder, or add that
+folder to the Python path, as the setup cell above does with ``sys.path.insert(0, ...)``. A pip installation does
+not include ``docs_data/``, so the examples need a copy of the repository.
 
 
 **Issue: HITRAN fetch fails**
 
-The first fetch of a molecule that is not in ``hitran_local/`` downloads data (~100MB). Subsequent calls use local cache.
+The program comes with the lines of H2O, CO2, CO, OH, HCN, C2H2 and H2 from 1 to 30 µm. Another molecule or
+range is downloaded from HITRAN the first time, which needs an internet connection. The download is saved in the
+folder ``.ifu-analyzer`` in your home folder and used again.
 
 
 **Issue: A script that fits many pixels starts itself again**

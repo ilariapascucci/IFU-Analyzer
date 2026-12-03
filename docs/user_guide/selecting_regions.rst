@@ -7,29 +7,36 @@ Learn how to select areas of interest in your data cube for analysis.
 Region Selection Tools
 ======================
 
-IFU Analyzer provides five selection tools for different use cases:
+IFU Analyzer provides four selection tools for different use cases:
 
 ======================== ==================================================================
 Tool                     Best For
 ======================== ==================================================================
 **Point**                Single pixels or precise locations
 **Rectangle**            Rectangular areas, embedded sources
-**Circle**               Circular features
-**Ellipse**              Elongated structures, galaxies
+**Ellipse**              Round and elongated structures
 **Freehand**             Precise manual outlines
 ======================== ==================================================================
 
-Three more buttons sit alongside them in each slice's toolbar:
+There is no separate circle tool. To make a circle, draw an ellipse, then turn on **Edit shape** and
+drag a corner until the width and the height are the same.
+
+The other buttons in the side column of each slice are:
 
 ======================== ==================================================================
 Button                   Purpose
 ======================== ==================================================================
+**Colormap**             Choose the colormap of the slice (:doc:`visualization`)
+**Scale**                Choose the scale and the color range (:doc:`visualization`)
+**Copy** (menu)          Copy the selection, the colormap, or the scale and range from the other slice
 **Edit shape**           Toggle drag/resize of the placed region
 **Clear**                Remove the region and start over
-**Copy** (menu)          Copy the selection, the colormap, or the scale and range from the other slice
+**Save**                 Save the slice as a FITS file, only the region if one is drawn
+**Region** (menu)        Save the region as sky coordinates, or import a saved region
+**Grid**                 Show or hide the RA and Dec grid
 ======================== ==================================================================
 
-Saving a slice or a region is a separate step, covered below.
+Hover over an icon to read its tooltip.
 
 How Region Selection Works
 ==========================
@@ -37,7 +44,7 @@ How Region Selection Works
 Selection follows a strict order of operations, and each slice tracks its own
 state independently. Only **one region per slice** can exist at a time.
 
-1. **Choose a shape.** All five shape buttons are available. Click one to arm it.
+1. **Choose a shape.** All four shape buttons are available. Click one to arm it.
 2. **Draw the region.** Only the armed shape stays clickable; click it again to
    cancel. The region is placed when you release the mouse.
 
@@ -90,10 +97,10 @@ Point Select
 1. Click **Point** in the slice toolbar
 2. Click a pixel location
 
-Rectangle, Circle and Ellipse Select
-------------------------------------
+Rectangle and Ellipse Select
+----------------------------
 
-1. Click **Rectangle**, **Circle**, or **Ellipse** in the slice toolbar
+1. Click **Rectangle** or **Ellipse** in the slice toolbar
 2. Press and hold at one corner
 3. Drag to the opposite corner
 4. Release to place the region
@@ -108,9 +115,10 @@ To adjust it afterwards, toggle **Edit shape** and drag the handles:
    :alt: A circular region placed on a diamond-shaped NIRSpec field of view
    :width: 60%
 
-   Circle select. Any pixel the shape touches at all is included, not just pixels whose
-   center falls inside it -- edges look pixelated rather than smooth, but that pixelation
-   shows exactly what's being summed into the region's stats and spectrum.
+   A circular region, made with the Ellipse tool and **Edit shape**. Any pixel the shape touches
+   at all is included, not just pixels whose center falls inside it -- edges look pixelated rather
+   than smooth, but that pixelation shows exactly what's being summed into the region's stats and
+   spectrum.
 
 Freehand Select
 ---------------
@@ -149,9 +157,9 @@ it also populates that side's own tab in the Spectrum Panel below.
 
 .. note::
 
-   A region's spectrum is scaled by its pixel count to stay on the same
-   absolute scale as Full's summed spectrum, so it's a like-for-like
-   comparison, not a per-pixel average.
+   A region's spectrum is the **sum** of its pixels, as the Full spectrum is the sum of all
+   pixels. It is not a per-pixel average. For a cube in MJy/sr, both are fluxes in Jy: the sum of
+   the pixel values times the solid angle of one pixel.
 
 For normalizing or Doppler-shifting these spectra once you have them, see
 :doc:`spectrum_display`.
@@ -159,54 +167,24 @@ For normalizing or Doppler-shifting these spectra once you have them, see
 Saving Slices and Regions
 ==========================
 
-The **Region** and **Export** groups, in the collapsible toolbar above the spectrum (next to
-**Gaussian Fit** and **Lines & Fit**), hold five buttons for saving and loading.
-**Region** has Save Region and Import Region. **Export** has Save Slice, Save Slice (Masked),
-and Save Cube (Masked):
+Each slice has its own buttons for saving and loading in its side column, so you always save or
+load the region of the slice that you mean. The two slices keep independent regions.
 
-======================== ==================================================================
-Button                   Purpose
-======================== ==================================================================
-Save Slice               Save the current slice as a standalone 2D FITS file
-Save Slice (Masked)      Same, with everything outside the region set to NaN
-Save Cube (Masked)       Save the whole cube, with everything outside the region set to NaN
-Save Region              Save the region's shape as RA/Dec sky coordinates
-Import Region            Load a region saved as text onto the current slice
-======================== ==================================================================
+**Save** (the disk icon) writes the slice as a standalone 2D FITS file. If a region or a pixel is
+selected on that slice, only the pixels inside it are saved and all other pixels are ``NaN``.
+Without a selection, the whole slice is saved. The file reopens in the standalone 2D Viewer.
 
-Every button first asks which slice, Left or Right, to use -- the two slices keep
-independent regions, so this makes sure you save or load the one you mean.
-
-**Save Cube (Masked)** is the original export: a copy of the loaded cube with every
-spaxel outside the region (or, for a **Point**, outside that one spaxel) set to NaN.
-Shape and WCS stay unchanged, so the file reloads normally and a plain sum over it
-reproduces the region's own spectrum exactly.
-
-.. figure:: ../_static/region_cube.png
-   :alt: A cube reloaded from an exported region file, instrument label reading region-Level3_ch1-long_s3d.fits
-   :width: 100%
-
-   Reopening an exported region cube: the instrument label reads
-   ``region-Level3_ch1-long_s3d.fits`` -- everything outside the original region is NaN,
-   everything inside is untouched.
-
-This is useful for handing just one region's data to another tool (Flux Map, Rotational
-Diagram Map) without it seeing the rest of the cube, or for sharing one source's data
-without the surrounding field. **Save Slice** and **Save Slice (Masked)** are the same
-idea for a single 2D image instead of the whole cube -- the file reopens in the
-standalone 2D Viewer.
-
-**Save Region** and **Import Region** carry a region between cubes with a
-different pixel scale or orientation, at the same point on the sky, instead of you
-re-measuring it by eye each time. Saving writes the region's RA/Dec coordinates to a
+The **Region** button opens a menu with **Save Region...** and **Import Region...**. They carry a
+region between cubes with a different pixel scale or orientation, at the same point on the sky,
+instead of you re-measuring it by eye each time. Saving writes the region's RA/Dec coordinates to a
 plain text file; importing reads that file and rebuilds the shape using the *currently
-open* cube's own WCS. A Rectangle, Circle, or Ellipse that would come out rotated on the
+open* cube's own WCS. A Rectangle or Ellipse that would come out rotated on the
 new cube is rebuilt as a Freehand shape instead, since a rotated box can't be described
 by an axis-aligned selection tool. Both actions need a cube with usable sky coordinates:
 without one, or if the saved region falls entirely off the target cube's frame, the
 action stops and explains why, rather than placing something in the wrong spot.
 
-All five buttons stay disabled until a cube is loaded.
+These buttons stay disabled until a cube is loaded.
 
 Using the API
 =============
@@ -218,7 +196,7 @@ for pixel clicks and region selections. Prefer these over indexing
 ``cube.cube`` by hand: ``extract_region_spectrum`` gives the sum of the pixels
 of the region, as the GUI does, and a NaN pixel adds 0 to the sum instead of
 making the whole spectrum NaN. It accepts any boolean mask, so the
-same call reproduces a Rectangle, Circle, Ellipse, or Freehand selection --
+same call reproduces a Rectangle, Ellipse, or Freehand selection --
 not just a rectangular slice.
 
 The code on this page comes from the notebook ``notebooks/api_tutorial.ipynb``, which runs on the sample

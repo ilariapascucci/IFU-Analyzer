@@ -12,22 +12,23 @@ Main Window Layout
 .. image:: /_static/gui_overview.png
    :alt: The main Cube Explorer window, showing the Left/Right slice panels, tool group toolbar, and spectrum panel with display controls
 
-The window loaded above (a MIRI cube): Left and Right intensity maps at top, each with its
-own running stats (min/max/mean/sum/std) and cursor readout; the Region / Export / Gaussian
-Fit / Continuum Tools / Lines & Fit tool groups in the bar below them; and the spectrum
-panel with its Set Slice / tab / Normalize / Shift controls and plot at the bottom.
+The main window has the Left and Right intensity maps at the top, each with its
+own running stats (min/max/mean/sum/std) and cursor readout; the Gaussian Fit / Continuum Fit /
+Lines & Fit tool groups in the bar below them; and the spectrum panel with its Set Slice / tab /
+Normalize / Shift controls and plot at the bottom.
 
 **1. Top Bar** (Top)
 
 The top bar has three sets of buttons. Thin lines separate the sets.
 
-- **Open FITS**: browse for and load a FITS cube or 2D image; the instrument is
-  auto-detected from the header
+- **Open FITS**: browse for and load a FITS data cube; the instrument is
+  auto-detected from the header. 2D images open in the 2D viewer, not here
 - **Header**: view the FITS header of the loaded file(s)
 - **Refresh** (arrow icon): asks "Reset the view?" first. If you confirm, it clears every
   plot, region selection, normalization, and Gaussian fit, then reloads the spectrum from
   the original data
 - **New window** (icon): open a second, independent Cube Explorer window
+- **Load Spectrum**: work on one spectrum from a file, with no cube (:doc:`loading_data`)
 - **Rotational Diagram**: open the :doc:`rotational diagram analyzer <rotational_diagram>`
 - **2D**: open the :doc:`2D FITS Dual Viewer <2d_viewer>`
 
@@ -39,19 +40,22 @@ Displays the currently selected wavelength left and right slices:
 
 - **Intensity Map**: Color-coded flux data with statistics
 - **Region Selection**: Select a region of a slice for analysis. Each slice has its own
-  row of icon buttons:
+  column of icon buttons:
 
-  - **Point**, **Rectangle**, **Circle**, **Ellipse**, **Freehand**: the five shape tools
-  - **Edit shape**: drag or resize the placed region
-  - **Clear**: remove the region
-  - **Copy** (menu): copy the selection, the colormap, or the scale and range from the
-    other slice
+  - **Point**, **Rectangle**, **Ellipse**, **Freehand**: the four shape tools
   - **Colormap**: choose a colormap
   - **Scale**: choose the scale (Linear, Log, or Power) and the color range
+  - **Copy** (menu): copy the selection, the colormap, or the scale and range from the
+    other slice
+  - **Edit shape**: drag or resize the placed region
+  - **Clear**: remove the region
+  - **Save**: save the slice as a FITS file
+  - **Region** (menu): save or import a region as sky coordinates
+  - **Grid**: show or hide the RA and Dec grid
 
-Hover over an icon to read its tooltip. Saving a slice or a region is done from the
-**Region** and **Export** tool groups below, not from a button here
-(:doc:`selecting_regions`).
+Hover over an icon to read its tooltip (:doc:`selecting_regions`). Drag the divider between the
+slices and the tool groups to change the height of the spectrum. Double-click the divider to put it
+back.
 
 **3. Spectrum Panel** (Bottom Center)
 
@@ -67,21 +71,17 @@ a row of display/navigation controls that are always visible.
 
    * - Group
      - What it does
-   * - **Region**
-     - Save a region as sky coordinates, or import a region saved on another cube
-       (:doc:`selecting_regions`)
-   * - **Export**
-     - Save a slice, a masked slice, or a masked cube as FITS
-       (:doc:`selecting_regions`)
    * - **Gaussian Fit**
-     - Fit lines, mark noise regions, and build full-cube parameter maps
-   * - **Continuum Tools**
-     - Fit and subtract the continuum, automatically or from custom anchor
-       points
+     - Fit lines, mark noise regions, build full-cube parameter maps, and load a saved fit
+       (**Load Fit**)
+   * - **Continuum Fit**
+     - Fit and subtract the continuum of the spectrum, automatically or from custom anchor
+       points (**Integrated Spectrum**), or fit every pixel and save the continuum cubes
+       (**Pixel-by-Pixel**)
    * - **Lines & Fit**
      - Set the wavelength range (λ min and λ max, in µm). Fetch HITRAN lines or
        import your own, show them on the spectrum, mark contaminating lines, then
-       run Multi-Gauss or Flux Map
+       run Multi-Gauss or Flux Map. **Load Fits** loads a saved Multi-Gaussian fit
 
 *Display Controls (bottom row)*
 
@@ -106,12 +106,15 @@ a row of display/navigation controls that are always visible.
      - While Normalize is on, normalize that side to its own peak instead
        of Full's, useful for studying a region's line shape independent
        of its contribution to the total
-   * - **Shift / Apply Shift / Cancel Preview / Revert Shift**
-     - Preview a Doppler shift on the active tab's spectrum, then apply,
-       cancel, or revert it
-
-The **Save Spectrum** button sits alone under the spectrum plot. It saves the
-displayed spectrum as a text file (:doc:`exporting_data`).
+   * - **Preview Shift / Apply Shift**
+     - Preview a Doppler shift on the active tab's spectrum, then apply it. Click the button
+       again to cancel the preview or to revert the shift (:doc:`spectrum_display`)
+   * - **Error bars**
+     - Draw the flux error of a spectrum that you loaded with an error column
+   * - **Save Spectrum**
+     - Save the spectrum of the active tab as a text file (:doc:`exporting_data`)
+   * - **Legend**
+     - Choose which groups of entries the spectrum legend shows
 
 Getting Help
 ============
@@ -124,7 +127,7 @@ Next Steps
 Each tool group above has its own dedicated page with the full workflow:
 
 1. :doc:`gaussian_fitting_1d` and :doc:`gaussian_fitting_cube` for the Gaussian Fit group
-2. :doc:`continuum_subtraction` for the Continuum Tools group
+2. :doc:`continuum_subtraction` for the Continuum Fit group
 3. :doc:`rotational_diagram` for the Rotational Diagram button in the top bar
 4. :doc:`flux_extraction` for the Lines & Fit group's fetch/plot workflow
 5. :doc:`selecting_regions` and :doc:`spectrum_display` for the display

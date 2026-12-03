@@ -13,9 +13,11 @@ IFU Analyzer provides several export capabilities:
 What to Export                 Format               Purpose
 ============================== ==================== ================================================
 **Spectrum**                   Text (.txt, .csv)    Further analysis
-**Slice, masked slice, cube**  FITS                 One slice, or the cube outside a region set to NaN
+**Slice**                      FITS                 One slice, only the region if one is drawn
 **Region**                     Text                 The sky coordinates of a region, for reuse on
                                                     another cube (:doc:`selecting_regions`)
+**Fits**                       Text                 A Gaussian or Multi-Gaussian fit, to read or
+                                                    load again
 **Continuum cubes**            FITS                 The continuum and the continuum-subtracted cube
 **Gaussian Fit Maps**          FITS                 Imaging analysis tools
 **Flux Map**                   FITS                 The flux map and the detection map
@@ -32,44 +34,58 @@ Exporting Spectra
 Export the displayed spectrum as tab-delimited text:
 
 1. Select the tab (Full, Left Region, or Right Region) that you want to save
-2. Click **Save Spectrum**, under the spectrum plot
+2. Click **Save Spectrum**, in the control row above the spectrum plot
 3. Specify a filename with a .txt or .csv extension
-4. The file starts with header lines that give the instrument, the tab, and the units. Then
-   the columns follow:
+4. The file starts with header lines that give the source file, the instrument, the tab, the
+   spaxels of the sum, the units, the wavelength shift and the continuum. Then the
+   tab-separated columns follow:
 
 .. code-block:: text
 
-   # Results Export from Cube Explorer
+   # IFU Analyzer spectrum file, format 1
+   # Source file: jw01282-c1024_t029_miri_ch1-long_s3d.fits
    # Instrument: MIRI
    # Spectrum tab: full
-   # Type: full_results
+   # Spaxels: sum over all 33 x 39 spaxels
    # Wavelength unit: um
-   # Flux unit: MJy/sr
-   #
-   # Wavelength (um)    Original    Continuum    Subtracted
-   4.500000e+00    1.234000e+01    nan    nan
-   4.501200e+00    1.241000e+01    nan    nan
+   # Wavelength medium: vacuum
+   # Wavelength shift: 0 km/s
+   # Wavelength shift factor: 1
+   # Flux unit: Jy
+   # Continuum: none
+   # Plotted: same as Original (no subtraction, no normalization)
+   # Columns: wavelength, original, continuum, subtracted, plotted
+   6.5304002098e+00    -4.228760e-03    nan    nan    -4.228760e-03
+   6.5312002098e+00    -1.396657e-03    nan    nan    -1.396657e-03
    ...
 
-The **Continuum** and **Subtracted** columns hold values only after you fit a continuum for
-that tab (:doc:`continuum_subtraction`). Without a continuum, they are NaN.
+The **continuum** and **subtracted** columns hold values only after you fit a continuum for
+that tab (:doc:`continuum_subtraction`). Without a continuum, they are NaN. The **plotted** column
+is the spectrum as the plot shows it, with the subtraction and the normalization that are on.
+A spectrum that was loaded with flux errors also has an error column. **Load Spectrum** reads the
+file back (:doc:`loading_data`).
 
-Exporting Slices, Regions, and Cubes
-====================================
+Exporting Slices and Regions
+============================
 
-The **Export** and **Region** groups in the toolbar hold the buttons for slices, cubes, and
-regions. Each button first asks which slice, Left or Right, to use.
+Each slice has its own buttons in its side column.
 
-- **Save Slice**: the current slice as a standalone 2D FITS file
-- **Save Slice (Masked)**: the same, with everything outside the region set to NaN
-- **Save Cube (Masked)**: the whole cube, with everything outside the region set to NaN
-- **Save Region** and **Import Region**: a region as RA/Dec sky coordinates in a text file, and
-  the way back (:doc:`selecting_regions`)
+- **Save** (the disk icon): the current slice as a standalone 2D FITS file. If a region or pixel
+  is selected on that slice, everything outside it is set to NaN
+- **Region** menu, **Save Region...** and **Import Region...**: a region as RA/Dec sky coordinates
+  in a text file, and the way back (:doc:`selecting_regions`)
+
+Exporting Fits
+==============
+
+**Save Fit...** and **Save Parameters...** in the fit results windows write a Gaussian or
+Multi-Gaussian fit to text files. **Load Fit** and **Load Fits** show a saved fit again
+(:doc:`gaussian_fitting_1d`, :doc:`flux_extraction`).
 
 Exporting Continuum Cubes
 =========================
 
-**Save Continuum Cubes** (in the **Continuum Tools** group) writes two FITS cubes:
+The **Pixel-by-Pixel** window of the **Continuum Fit** group writes two FITS cubes:
 ``<name>_continuum.fits`` and ``<name>_contsub.fits``
 (:doc:`continuum_subtraction`).
 
@@ -100,9 +116,9 @@ Exporting from the 2D Viewer
 ============================
 
 - **Save FITS** (on each panel): the image, with its updated WCS header, for example after a rotation
-- **Save** in the **Contour** group: the contours as a text or CSV file
-- **Pair** and **Batch**: the matched images as FITS files, or as one ZIP file for **Batch**
-  (:doc:`2d_viewer`)
+- **Save Contour...** in the contour menu of a panel: the contours as a text or CSV file
+- **Pair Convolution** and **Batch Convolution**: the matched images as a FITS file, or as one ZIP
+  file for a batch (:doc:`2d_viewer`)
 
 **Image Export Formats**
 
@@ -150,7 +166,7 @@ Each of these has its example on the page of its tool:
    * - Button
      - Function
      - Example
-   * - **Save Continuum Cubes**
+   * - **Save Cubes** (Pixel-by-Pixel)
      - ``save_continuum_cubes``
      - :doc:`continuum_subtraction`
    * - **Save as FITS File** (Gaussian maps)
@@ -162,6 +178,6 @@ Each of these has its example on the page of its tool:
    * - **Save Fluxes**, **Save Fit**, **Save Maps**
      - ``save_line_fluxes``, ``save_rotational_fit``, ``save_rotational_diagram_map_fits``, ``save_line_maps``
      - :doc:`rotational_diagram`
-   * - **Save FITS**, **Save** (contours), **Batch**
+   * - **Save FITS**, **Save Contour...**, **Batch Convolution**
      - ``save_image_fits``, ``save_contours``, ``save_convolved_maps``
      - :doc:`2d_viewer`

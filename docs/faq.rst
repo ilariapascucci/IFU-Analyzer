@@ -12,31 +12,28 @@ Getting Started
 A: Follow these steps:
 
 1. See :doc:`installation` for setup
-2. Install sample data (or find your own FITS cube)
-3. Launch the application: ``python main.py``
+2. Use the sample cubes in ``docs_data/cubes/`` (or your own FITS cube)
+3. Launch the application: ``ifu-analyzer`` after a pip installation, or ``python main.py`` from a copy of
+   the repository
 4. Click **Open FITS** to load your first data cube
 5. Explore the interface and refer to :doc:`user_guide/index` for tutorials
 
 **Q: What FITS data can I use?**
 
-A: Any standard FITS cube with:
+A: MUSE, MIRI, and NIRSpec data:
 
-- 2D or 3D data (images or cubes)
-- Wavelength calibration (FITS header keywords)
-- Valid coordinate system (optional but useful)
-
-Confirmed supported instruments: MUSE, MIRI, NIRSpec.
+- 3D cubes in the main window, with wavelength keywords in the header
+- 2D images in the 2D viewer
+- A valid sky coordinate system for the RA and Dec tools
 
 Data & Files
 ============
 
 **Q: Where do I find example data?**
 
-A: IFU Analyzer doesn't include sample data. You'll need to:
-
-- Use your own observational data
-- Download public data
-- Ensure it's in FITS format
+A: The repository includes JWST cubes of HH 30 (MIRI and NIRSpec) in ``docs_data/cubes/``, with line lists
+and saved results. ``docs_data/README.md`` describes them. A pip installation does not include them: clone
+the repository or download it to get them. For other targets, use your own data or public archive data.
 
 **Q: How large can cubes be?**
 
@@ -55,7 +52,8 @@ A: Large cubes are slow because:
 
 - Many pixels to process
 - Complex fitting at each pixel
-- Solution: Use fewer cores, smaller wavelength range, or subset region
+- Solution: Use a narrower fit window, or fewer lines for a flux map. The program already uses several
+  cores
 
 Still Cannot Find Answer?
 ===========================

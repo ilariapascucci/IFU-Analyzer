@@ -24,7 +24,7 @@ Interactive Visualization
 - **Real-time Updates**: Spectra update instantly as you select regions or pixels
 - **Advanced Color Controls**: Apply linear, logarithmic, and power-law scaling (with an adjustable gamma), an absolute or percentile color range, and customizable colormaps
 - **2D Imaging**: Support for 2D images
-- **Multiple Selection Tools**: Point, rectangular, circular, elliptical, and free-form selection
+- **Multiple Selection Tools**: Point, rectangular, elliptical, and free-form selection
 
 Spectral Analysis
 -----------------
@@ -54,7 +54,7 @@ Spectral Analysis
 - **Rovibrational Flux Mapping** (any target species):
 
   - Simultaneous multi-line Gaussian fitting per pixel, with shared local continuum
-  - Contaminating-line exclusion and SNR-based detection thresholding
+  - Contaminating-line exclusion and a fixed 3σ detection threshold
   - Full-cube flux and detection maps in CGS units
 
 - **H2 Rotational Diagram Fitting**:
@@ -80,7 +80,7 @@ Export & Output
 Project Status
 ==============
 
-IFU Analyzer is actively developed. The current version (1.0) includes all core functionality for:
+IFU Analyzer is actively developed. The current version (0.1.0) includes all core functionality for:
 
 - Interactive data visualization
 - Gaussian line fitting

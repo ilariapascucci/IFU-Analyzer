@@ -19,8 +19,13 @@ The main intensity map shows a 2D projection of your 3D data cube:
 
 The spectrum panel shows 1D data:
 
-- X-axis: Wavelength or frequency
-- Y-axis: Intensity (flux)
+- X-axis: Wavelength, in the unit of the cube
+- Y-axis: Flux. For a cube in MJy/sr, it is in Jy. The slices stay in MJy/sr
+
+**RA and Dec Grid**
+
+The grid is on when a cube loads. The **Grid** button in the side column of a slice hides or shows
+it. It needs complete sky coordinates in the FITS header.
 
 Color Scales
 ============

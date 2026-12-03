@@ -17,15 +17,19 @@ IFU Analyzer includes an automatic continuum fitting algorithm that:
 
 **Via the GUI:**
 
-1. Click **Continuum Tools** in the toolbar
-2. Click **Automatic Continuum**. Two buttons appear in a row under the toolbar:
-   **Fit Continuum** and **Subtract Continuum**
-3. Click **Fit Continuum**. The "Continuum Fitting Parameters" window opens. It has seven
+The **Continuum Fit** group has two buttons. **Integrated Spectrum** opens a window that fits the
+spectrum of the active tab. **Pixel-by-Pixel** opens a window that fits every pixel
+(see `Save Continuum Cubes`_). The windows stay open while you click on the spectrum.
+
+1. Click **Continuum Fit**, then **Integrated Spectrum**
+2. Click **Automatic Continuum**
+3. Optional: mask parts of the spectrum (see `Masks`_ below)
+4. Click **Fit Continuum**. The "Continuum Fitting Parameters" window opens. It has seven
    settings: Window Size (pixels), Sigma Threshold (σ), Minimum Peak Width, Minimum Peak
    Separation, Peak Exclusion Zone, Number of Iterations, and Smoothing Factor. Accept the
    defaults or change them, then click OK. The fitted continuum shows on the spectrum
-4. Click **Subtract Continuum**. The spectrum updates to show the continuum-subtracted result
-5. Click **Subtract Continuum** again to undo the subtraction. Click **Fit Continuum** again
+5. Click **Subtract Continuum**. The spectrum updates to show the continuum-subtracted result
+6. Click **Subtract Continuum** again to undo the subtraction. Click **Fit Continuum** again
    to remove the continuum line
 
 The continuum is fitted and subtracted for the tab that is active (Full, Left Region, or
@@ -48,6 +52,23 @@ asks you to confirm, because it clears the progress of the other mode.
    The same spectrum after subtraction -- lines now sit on a flat, near-zero baseline
    instead of the sloped/varying continuum above.
 
+Masks
+-----
+
+A mask is a range of wavelengths that the automatic fit does not use, for example a dip or a group
+of lines. The continuum crosses the range as a smooth curve between the two sides, so inside a
+masked range it is not measured data.
+
+- **Mask Spectrum**: click it, then click two wavelengths on the spectrum. The range between them
+  turns gray. Mask more ranges in the same way. Make a mask a little wider than a dip, because the
+  sides of the dip also lower the continuum. To remove one range, click inside it
+- **Clear Masks**: remove all ranges of the spectrum that you see
+- **Save Masks** and **Load Masks**: write the ranges to a text file and read them again
+
+A change of the masks removes the fitted continuum, so click **Fit Continuum** again. Each tab has
+its own masks. The Flux Map, the **Pixel-by-Pixel** automatic fit, and a Multi-Gaussian fit with no
+fitted continuum use the masks of the Full spectrum.
+
 Custom Continuum Subtraction
 ============================
 
@@ -56,19 +77,15 @@ points, and the application fits a cubic spline through them.
 
 **Via the GUI:**
 
-1. Click **Continuum Tools**, then **Custom Continuum**. A row of buttons appears:
-   **Custom Subtract**, **Delete Point**, **Save Points**, **Load Points**, and **OK**
-2. Click **Custom Subtract**. A window with instructions opens
+1. Click **Continuum Fit**, then **Integrated Spectrum**, then **Custom Continuum**
+2. Click **Select Points**
 3. Click on the spectrum to add continuum points. Each point snaps to the nearest data
    point. Choose places **without** emission or absorption lines. You need at least **3**
    points, and more points give a better fit
-4. To remove a point, right-click its black marker. Or turn on **Delete Point** and
-   left-click the marker
-5. Click **OK** (or press ENTER) when you are done. The fitted continuum shows in orange, and
-   the application asks "Subtract it from the spectrum?". Click Yes to subtract. Press ESC to cancel
-6. Click **Custom Subtract** again to undo the subtraction
-
-If the keys do not work, click on the spectrum plot first.
+4. To remove a point, turn on **Delete Point** and click its marker
+5. Click **Fit Continuum**. The fitted continuum shows in orange. The points stay, so you can add
+   or remove points and fit again
+6. Click **Subtract Continuum** when the curve is right. Click it again to undo the subtraction
 
 **Save Points** writes the points to a text or CSV file (wavelength and flux). **Load Points**
 reads such a file into the current session. Use them to reuse the same points on another cube.
@@ -76,16 +93,18 @@ reads such a file into the current session. Use them to reuse the same points on
 Save Continuum Cubes
 ====================
 
-**Save Continuum Cubes** (in the **Continuum Tools** group) fits the continuum at **every
-pixel** and writes two cubes. The two cubes always add up to the original cube.
+The **Pixel-by-Pixel** window fits the continuum at **every pixel** and writes two cubes. The two
+cubes always add up to the original cube.
 
-1. Click **Save Continuum Cubes**
+1. Click **Continuum Fit**, then **Pixel-by-Pixel**
 2. Choose the method:
 
-   - **Automatic**: the application asks for the same seven settings as above
-   - **Custom**: you place the points on the spectrum, as in the custom mode, and press OK.
-     Only the wavelengths of the points are used. Each pixel gets a cubic spline through its
-     own flux at those wavelengths
+   - **Automatic**: click **Set Parameters and Save**. The application asks for the same seven
+     settings as above
+   - **Custom**: click **Select Points** and place the points on the spectrum, as in the custom
+     mode. **Delete Point**, **Save Points**, and **Load Points** work as above. Then click
+     **Save Cubes**. Only the wavelengths of the points are used. Each pixel gets a cubic spline
+     through its own flux at those wavelengths. **Cancel** removes the points without a save
 
 3. Choose a base file name. The application writes ``<name>_continuum.fits`` (the continuum
    cube) and ``<name>_contsub.fits`` (the continuum-subtracted cube). If the files exist,
@@ -138,7 +157,7 @@ application. ``fit_custom_continuum`` fits the cubic spline through the points. 
 
 **Saving continuum cubes**
 
-``save_continuum_cubes`` does the same as the **Save Continuum Cubes** button. Without
+``save_continuum_cubes`` does the same as the **Pixel-by-Pixel** window. Without
 ``anchor_wavelengths`` it uses the automatic fit at every pixel. With them it uses the custom method: the
 wavelengths of the points that you would click in the GUI. The function returns the number of pixels that
 have data but got no continuum. Each call takes about 15 seconds. It uses several processes, so a script

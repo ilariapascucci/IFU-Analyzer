@@ -18,9 +18,14 @@ Supported File Formats
 
 The application accepts:
 
-- **3D FITS Cubes**: Standard (RA, Dec, λ) format
-- **2D FITS Images**: Automatically treated as single-wavelength slices
+- **3D FITS Cubes**: Standard (RA, Dec, λ) format, in the main window
+- **2D FITS Images**: intensity, moment, and parameter maps, in the :doc:`2D viewer <2d_viewer>`.
+  The main window refuses them with a message
+- **Spectrum files**: a text file or a 1D FITS table, with **Load Spectrum** (below)
 - **Multiple HDUs**: Extensions within FITS files
+
+A MIRI or NIRSpec cube needs the ``CUNIT3`` keyword in its header, because without it the
+wavelength unit is not known. A cube with no ``BUNIT`` loads, but its values have no unit.
 
 Opening a FITS File
 ===================
@@ -55,6 +60,22 @@ Multiple File Management
 
 1. Click **Open FITS** button (first file)
 2. Click the **New window** icon in the top bar, then **Open FITS** in the new window (second file)
+
+Loading a Spectrum Without a Cube
+=================================
+
+Click **Load Spectrum** to work on one spectrum from a text file (txt or csv) or a 1D FITS table,
+for example a JWST x1d file. The file has a wavelength column, a flux column, and an optional flux
+error column.
+
+- A file that **Save Spectrum** wrote loads directly, because its header lines give the units
+- For another file, a window asks which column is which, and what the units are. An x1d file
+  starts on the ``FLUX`` column in Jy
+
+The window then shows that one spectrum, with no slices. The continuum, Gaussian,
+Multi-Gaussian, Doppler shift, line list, and save tools work on it. The tools that need a cube
+(Gaussian map, Flux Map, Pixel-by-Pixel continuum, regions) are off. Click **Open FITS** to go back
+to a cube.
 
 Next Steps
 ==========

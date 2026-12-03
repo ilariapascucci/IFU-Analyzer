@@ -16,11 +16,10 @@ of which tab is active.
 Normalization
 =============
 
-A Left Region tab's spectrum, unnormalized, showing raw flux in the cube's own
-units:
+A Left Region tab's spectrum, unnormalized. For a cube in MJy/sr, every spectrum is a flux in Jy:
 
 .. image:: /_static/left_spec.png
-   :alt: The Left tab's spectrum in raw MJy/sr units, unnormalized
+   :alt: The Left tab's spectrum, unnormalized
 
 **Normalize**
 
@@ -75,13 +74,15 @@ independently: shifting Left never touches Full or Right.
 
 1. Select the tab you want to shift (Full, Left Region, or Right Region). For
    Left/Right, that side must already have a region selected.
-2. Click **Shift** and enter a systemic velocity in km/s. This previews the
+2. Click **Preview Shift** and enter a systemic velocity in km/s. This previews the
    shift as an orange overlay on that tab's spectrum, without changing the
    underlying data yet.
 3. Click **Apply Shift** to commit it (after a confirmation prompt), or
-   **Cancel Preview** to discard it.
-4. Click **Revert Shift** at any time to reset that tab back to its
+   click **Preview Shift** again to discard it.
+4. With no preview pending, click **Apply Shift** again at any time to reset that tab back to its
    original, unshifted wavelength.
+
+A button stays pressed while its state is active for the tab that you are looking at.
 
 A pending 200 km/s preview on the Full tab. The orange line is the
 preview, overlaid on the unshifted Total Spectrum:
@@ -104,8 +105,15 @@ is redrawn at the shifted wavelength, labeled Shifted Spectrum:
 
    Applying a shift to the **Full** tab also updates the cube's own
    wavelength axis, since Gaussian fitting, continuum subtraction, HITRAN
-   line-matching, and flux extraction all read it directly. Shifting
-   Left or Right only affects that tab's own displayed spectrum.
+   line-matching, and flux extraction all read it directly. It also updates the two slice
+   wavelength boxes. Shifting Left or Right only affects that tab's own displayed spectrum.
+
+.. warning::
+
+   Applying or reverting a shift clears the Gaussian fits, the Fit and Noise markers, and the
+   Gaussian map of that spectrum, because they were made on the old wavelengths. Place the markers
+   again on the shifted spectrum. Line markers (HITRAN, imported, and contaminant) stay at their
+   wavelengths.
 
 .. list-table::
    :header-rows: 1
@@ -113,14 +121,11 @@ is redrawn at the shifted wavelength, labeled Shifted Spectrum:
 
    * - Control
      - What it does
-   * - **Shift**
-     - Preview a Doppler shift on the active tab's spectrum
+   * - **Preview Shift**
+     - Preview a Doppler shift on the active tab's spectrum. Click again to discard the preview
    * - **Apply Shift**
-     - Commit the previewed shift (permanent until reverted)
-   * - **Cancel Preview**
-     - Discard the pending preview without applying it
-   * - **Revert Shift**
-     - Reset the active tab back to its original, unshifted wavelength
+     - Commit the previewed shift. With no preview pending, revert the active tab to its
+       original, unshifted wavelength
 
 Next Steps
 ==========

@@ -16,12 +16,12 @@ Starting Flux Extraction
 2. Choose a molecule (required)
 3. Choose isotopologue number (optional)
 4. Choose transition level (optional, different molecules have different transition levels)
-5. Refresh HITRAN cache (optional)
 
-Seven common molecules are preloaded for 1–30 µm and ready offline, no fetch needed: **H2O,
-CO2, CO, OH, HCN, C2H2, H2**. Any other molecule, or any other wavelength range, is fetched
-live from HITRAN the first time you request it (via HAPI, version 1.3.0.0), so it needs an
-internet connection. The lines are then cached locally for next time.
+Seven common molecules come with the program for 1–30 µm and work offline: **H2O,
+CO2, CO, OH, HCN, C2H2, H2**. For another molecule, or a range outside 1–30 µm, the app downloads
+the lines from HITRAN the first time you request them (via HAPI, version 1.3.0.0), so it needs an
+internet connection. It saves each download in the folder ``.ifu-analyzer`` in your home folder and
+uses it again. You can delete that folder: the app then downloads the lines again when it needs them.
 
 52 molecules support transition-level filtering (step 4 above). These are the molecules that
 have HITRAN lines between 1 and 30 µm:
@@ -33,8 +33,9 @@ COFCl, ClNO2.
 
 **Import Lines**
 
-When HITRAN isn't reachable, click **Import Lines** to load your own line list from a CSV
-instead. Both ``wavelength`` and ``species`` columns are required.
+When HITRAN isn't reachable, or to use your own lines, click **Import Lines**. It reads a CSV file
+(the ``wavelength`` and ``species`` columns are required), a HITRAN-format ``.par`` file, or an LST
+catalog ``.lst`` file.
 
 Once lines are loaded (either way), the spectrum shows them. Hovering over a line shows its
 species, wavelength, transition, and Einstein coefficients. Click **Show Lines** to open a table
@@ -86,8 +87,8 @@ interleaved with the target lines in the results, in wavelength order. It's neve
 toward the target line total or "Total Integrated Flux", but summed on its own as "Total
 Contaminant Flux" (see *Reading the results* below).
 
-1. (Optional) Fit a continuum first via **Continuum Tools → Automatic Continuum → Fit
-   Continuum**. If you skip this, **Multi-Gauss** computes one automatically the first
+1. (Optional) Fit a continuum first via **Continuum Fit → Integrated Spectrum → Automatic
+   Continuum → Fit Continuum**. If you skip this, **Multi-Gauss** computes one automatically the first
    time you click it.
 2. Click **Multi-Gauss**
 
@@ -95,6 +96,9 @@ A Gaussian curve is overlaid on the spectrum for each plotted line, and a result
 opens with one block per line, an overall summary, and a separate section listing any
 contaminating lines that got their own component. Re-running with the same lines,
 contaminants, and active tab offers the cached results instead of re-fitting.
+
+**Save Fit** and **Save Parameters** in the results window write the fit to text files.
+**Load Fits**, in the **Lines & Fit** group, shows a saved Multi-Gaussian fit again with no new fit.
 
 .. figure:: ../_static/multigaussian_contam_lines.png
    :alt: 56 fitted CO v=1->0 Gaussians overlaid on a NIRSpec spectrum, with six H2 contaminants shown separately in grey

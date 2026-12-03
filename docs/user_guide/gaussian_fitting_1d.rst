@@ -66,9 +66,10 @@ Running the Fit
 Click **Fit Gaussian**. A Gaussian curve overlay appears on the spectrum, and a results
 window opens.
 
-The fit is performed on baseline-subtracted data: a straight line is drawn between the
-flux values at the two window edges and subtracted before the Gaussian is fitted, so a
-sloping continuum does not bias the width or area.
+The fit is performed on baseline-subtracted data, so a sloping continuum does not bias the width or
+area. If the spectrum of the tab has a fitted continuum (:doc:`continuum_subtraction`), that
+continuum is the baseline. If not, the baseline is a straight line between the flux values at the
+two window edges. The results window says which one was used.
 
 .. figure:: ../_static/gaussian_1d_fit.png
    :alt: A fitted Gaussian on a spectral line, with the integrated area shaded
@@ -103,8 +104,8 @@ FITTED PARAMETERS
 -----------------
 
 - **Center** (μ): fitted line center, in the spectral axis unit (µm, Å, etc.)
-- **Amplitude** (A): peak height of the Gaussian above the baseline, in the cube's flux
-  unit (``BUNIT``)
+- **Amplitude** (A): peak height of the Gaussian above the baseline, in the flux unit of the
+  spectrum. For a cube in MJy/sr this is Jy. For another cube it is the unit of the cube
 - **Sigma** (σ): Gaussian standard deviation, in the spectral axis unit
 - **FWHM**: full width at half maximum, ``2.355 × σ``, in the spectral axis unit
 
@@ -136,15 +137,16 @@ INTEGRATED QUANTITIES
        - ``10**(-20)*erg/s/cm**2/Angstrom``
        - ``erg/s/cm²``
 
-  ``MJy/sr`` is a *surface brightness*, so converting it to a flux requires multiplying by
-  the solid angle of one spatial pixel (read from ``CDELT1`` and ``CDELT2`` in the header)
-  and applying the ``c/λ²`` conversion from per-frequency to per-wavelength.
+  ``MJy/sr`` is a *surface brightness*, so the spectrum is first made into a flux in **Jy**: the sum
+  of the pixels times the solid angle of one spatial pixel, which comes from the WCS of the header.
+  The area in erg/s/cm² then needs only the ``c/λ²`` conversion from per-frequency to
+  per-wavelength.
 
-  Because the fitted spectrum is itself a **sum** over every spaxel that went into it
+  The spectrum is a **sum** over every spaxel that went into it
   (the whole cube on the Full tab, or the selected region on Left/Right, see
-  :doc:`selecting_regions`), multiplying that sum by one spaxel's solid angle gives the
-  total flux of whatever spatial footprint you fit, not one spaxel's own flux. Only a
-  genuine single-pixel (Point) selection reports one spaxel's flux on its own.
+  :doc:`selecting_regions`), so the area is the total flux of whatever spatial footprint you fit,
+  not one spaxel's own flux. Only a genuine single-pixel (Point) selection reports one spaxel's
+  flux on its own.
 
   MUSE needs no such correction: its ``BUNIT`` is already a flux density per unit
   wavelength, so ``A × σ × √(2π)`` lands directly in erg/s/cm² once the ``1e-20`` scale
@@ -164,12 +166,11 @@ INTEGRATED QUANTITIES
 BASELINE
 --------
 
-The straight line subtracted before fitting:
+The baseline subtracted before fitting, either the fitted continuum or a straight line:
 
 - **Slope**: continuum gradient across the fit window, in flux per spectral unit
-- **Left endpoint**: not a coordinate. It's the continuum's flux level at λ_left, one of
-  the two points defining the straight baseline that was subtracted before fitting.
-  Diagnostic info, in the cube's flux unit, confirming what baseline the fit assumed.
+- **Left endpoint**: not a coordinate. It's the baseline's flux level at λ_left.
+  Diagnostic info, in the flux unit of the spectrum, confirming what baseline the fit assumed.
 
 FIT QUALITY
 -----------
@@ -194,6 +195,14 @@ STATUS
 
 A message summarizing the outcome: success with the R² value, a poor-fit-quality
 warning, or the reason the fit failed.
+
+Saving and Loading a Fit
+------------------------
+
+**Save Fit...** in the results window writes the spectrum, the fit, the baseline, the markers and
+the fitted parameters to a text file. **Save Parameters...** writes the parameters as a table.
+**Load Fit**, in the **Gaussian Fit** group, shows a saved fit again with its markers, with no new
+fit. The spectrum must have the same wavelengths as the fit.
 
 .. _noise-region-1d:
 

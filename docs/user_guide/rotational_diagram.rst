@@ -17,10 +17,10 @@ Using the Rotational Diagram Tool
 The buttons of the window are in five collapsible groups:
 
 - **Lines**: **Fetch from HITRAN** and **Import from CSV**
-- **Source**: **Load Cubes**, **Load Maps**, and **Load Contaminating Lines**
+- **Source**: **Load Cubes**, **Clear Cubes**, **Load Maps**, and **Load Contaminating Lines**
 - **Flux**: **Calculate Fluxes** and **Save Fluxes**
 - **Maps**: **Calculate Maps**, **Convolve Maps**, and **Save Maps**
-- **Region**: **Draw Region**, **Import Region**, and **Delete Region**
+- **Region**: **Draw Region**, **Import Region**, **Save Region**, and **Delete Region**
 
 **Step 1: Get Line Data**
 
@@ -33,7 +33,7 @@ Two ways to populate the line table:
   left blank for you to fill in.
 - **Import from CSV**: load a file with ``species``, ``wavelength`` and ``flux`` columns
   (a column with "error" in its name is optional, and so is ``upper_limit`` -- the format
-  **Save Fluxes** writes), e.g. ``data/H2_lines.csv``. Each row is matched to the nearest
+  **Save Fluxes** writes), e.g. ``docs_data/lines/H2_lines_flux.csv``. Each row is matched to the nearest
   HITRAN line by wavelength to fill in A/E\ :sub:`upper`/g\ :sub:`upper` automatically, and
   its flux (and error/upper-limit, if present) populate the table directly. If every row is
   the same molecule and it isn't the one currently selected above, the **Molecule** dropdown
@@ -185,6 +185,7 @@ the field:
 - **Import Region**: load a region that you saved with **Save Region** in the main window or
   in the 2D viewer. The region is applied to each cube through that cube's own WCS, so one
   region works for cubes with different pixel scales
+- **Save Region**: save the region as a text file, to use it again
 - **Delete Region**: go back to the whole cube
 
 **Calculate Maps**, **Convolve Maps**, and **Run Map** always use the whole cube.

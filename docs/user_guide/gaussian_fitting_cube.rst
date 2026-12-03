@@ -25,6 +25,9 @@ bracket the line; this becomes the fit window for every pixel.
 spectrum of the whole cube once, or from the nearest HITRAN catalog line in the window if
 a line list is loaded. Your **Peak** click has no effect here.
 
+**Each pixel has its own baseline:** a straight line between the two edges of the fit window. The
+fitted continuum is not used, because it belongs to the integrated spectrum.
+
 **Noise region is mandatory.** Set **Noise Left** and **Noise Right** over a line-free stretch
 of spectrum: the fit will not start without them ("Noise Region Required"). The region
 needs at least 4 wavelength samples ("Noise Region Too Narrow"). The noise measured there
@@ -110,14 +113,16 @@ Available in the dropdown:
    * - **Amplitude**
      - Peak height above the baseline, in the cube's **native flux unit** (e.g. MJy/sr) --
        unlike Area, this is *not* CGS-converted
+   * - **Continuum**
+     - Mean of the pixel's baseline over the fit window, in the cube's flux unit. A pixel with data
+       has a value, also when it has no line
    * - **Center**
      - Fitted line center wavelength
    * - **Velocity**
-     - Doppler velocity of the fitted center, in km/s. Zero velocity is the center of the fit
-       to the summed spectrum (shown in **Show Statistics**). If that fit did not converge,
-       the window says that the map is unavailable. A pixel whose center is at the limit of
-       the allowed range shows the same velocity at that end (for example +99 km/s or −99
-       km/s). **Show Statistics** counts these pixels
+     - Doppler velocity of the fitted center, in km/s. Zero velocity is the vacuum wavelength of a
+       **rest line** that you choose (see `The Velocity map`_ below). A pixel whose center is at the
+       limit of the allowed range shows the velocity of that limit. **Show Statistics** counts
+       these pixels
    * - **Sigma**
      - Gaussian σ, in the spectral axis unit
    * - **FWHM**
@@ -131,6 +136,21 @@ Available in the dropdown:
      - Binary map of converged pixels
    * - **Residuals**
      - Data minus fitted model. Display only. See the export note below.
+
+The Velocity map
+----------------
+
+When you select **Velocity** in the dropdown, the window asks for the molecule or atom of the line
+in the fit window. A table then lists the lines of that species from HITRAN and the LST catalog.
+Select the line that the peak shows. If you cancel, the Velocity map is not made, and the window
+gives the reason.
+
+- **Change rest line...** picks another line, and the map is drawn again
+- **Systemic velocity [km/s]** moves the zero of the Velocity map by that velocity. Type a value and
+  click **Apply**. The other maps do not change
+- **Load line list file...** in the table adds your own lines from a CSV, ``.par`` or ``.lst`` file
+- MUSE cubes use air wavelengths, so the rest line is converted to air first
+- A map that was fit on a shifted spectrum has no Velocity map. Revert the shift and fit again
 
 Where every pixel goes
 ----------------------

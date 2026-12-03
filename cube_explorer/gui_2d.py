@@ -83,7 +83,7 @@ def _get_line_wavelength_um(header, filename, parent):
         return wl
     value, ok = QInputDialog.getDouble(
         parent, "Line Wavelength Needed",
-        f"'{filename}' has no LINEWAVE header key.\n\n"
+        f"'{filename}' has no line wavelength in its header (no LINEWAVE, and no LAMMIN with LAMMAX).\n\n"
         "The convolution needs this image's line wavelength (microns) "
         "to compute its PSF FWHM. Enter it manually:",
         5.0, 0.1, 30.0, 6)

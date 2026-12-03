@@ -114,10 +114,12 @@ keeping the WCS correct, so RA/Dec coordinates remain accurate.
 Performing a rotation
 ---------------------
 
-1. Select the direction (**Clockwise** or **Counter-Clockwise**).
-2. Enter the angle in degrees (any positive number).
-3. Click **Rotate (Left)** or **Rotate (Right)** to apply the rotation to
-   that panel.
+1. Click the **Rotate** button (the circular arrow) in the side column of the panel.
+2. Set the **Angle** in degrees and the **Direction** (**Counter-Clockwise** or **Clockwise**).
+3. Click **Rotate** to apply the rotation to that panel.
+
+**Revert to 0°** in the same window puts the image back in the orientation it had when you loaded
+it. A line under the statistics of the panel shows the net rotation.
 
 .. image:: ../_static/2dslice_rotateCCW90.png
    :alt: The same slice after a 90 degree counter-clockwise rotation, WCS grid still correct
@@ -154,24 +156,25 @@ panel or on the other panel (WCS-matched cross-image contours).
 Drawing contours
 ----------------
 
-1. Open the **Contour** group and click **Plot**.
+1. Click the **Contour** button in the side column of the panel that gets the contours, and choose
+   **Plot Contour...**. The menu also has **Save Contour...**, **Load Contour...**, and
+   **Clear Contours**. Each item acts on the panel of that button.
 2. In the "Plot WCS Contour" window, choose:
 
-   - **Plot contour ON**: which panel to draw the contour overlays on
-     (Left Image / Right Image)
    - **Generate contour FROM**: the same image (**Same Image (Self)**), or the
      opposite panel's image (**Other Image (Match WCS)**) for cross-image contours
-   - **Background Std**: leave blank to use Astropy
-     ``sigma_clipped_stats`` (3σ clipping) for automatic background
-     estimation; or enter a custom value
-   - **Sigma levels**: comma-separated list, e.g. ``3, 5, 10``
-   - **Contour Color**: white, red, green, cyan, magenta, yellow, or black
+   - **Sigma**: leave blank to use Astropy
+     ``sigma_clipped_stats`` (3σ clipping) on the image; or enter a custom value
+   - **Levels**: comma-separated list of multiples of sigma (``3, 5, 10``), percents of the peak
+     (``50%, 30%``), or both
+   - **Contour Color**: white, red, green, cyan, magenta, yellow, gray, or black
 
 3. Click **Plot** to draw the contours.
 
-For each level ``N`` in your list, a contour line is drawn at
+For each number ``N`` in your list, a contour line is drawn at
 ``median + N × std``, where ``median`` and ``std`` are from the
-background statistics.
+background statistics. For each level with a ``%`` sign, a line is drawn at that percent of the
+peak, which is the largest valid pixel of the source image.
 
 .. image:: ../_static/2d_contours_panel.png
    :alt: The Contours action panel with all contour-related buttons
@@ -205,9 +208,9 @@ match across both panels via WCS.
 Stacking and clearing
 ---------------------
 
-- Multiple **Plot** runs add contour sets on top of each other:
+- Multiple **Plot Contour...** runs add contour sets on top of each other:
   for example, draw 3σ in white, then 10σ in red.
-- Click **Clear** (in the **Contour** group) to remove all contour overlays from a panel.
+- Choose **Clear Contours** in the contour menu to remove all contour overlays from a panel.
 
 
 Contour Export / Import
@@ -219,26 +222,29 @@ and load them again, on this image or on another one.
 Save contour as .txt or .csv
 ----------------------------
 
-- In the **Contour** group, click **Save**. If both panels have contours, choose the panel.
+- In the contour menu of the panel, choose **Save Contour...**.
   Then enter a filename (``.txt`` or ``.csv``).
 - Output is a comma-separated ASCII file:
 
 .. code-block:: text
 
    # IFU Analyzer 2D - Contour Export
+   # Image: jw01282-c1024_t029_miri_ch1-long_s3d_gaussian_area_map_H2_S5.fits
+   # Map: Area (AUC)
+   # Level unit: erg s-1 cm-2
    # level, x_pixel, y_pixel, RA_deg, Dec_deg
-   3.000000e+00, 42.1234, 18.7654, 67.90591, 18.20682
-   3.000000e+00, 42.5234, 18.6754, 67.90585, 18.20680
+   5.384847e-18, 17.1140, 1.8860, 67.90620360, 18.20628676
+   5.384847e-18, 17.2131, 2.0000, 67.90619984, 18.20629088
    ...
 
-Each row is one vertex on a contour path. The sigma level is the first
-column. Pixel coordinates and RA/Dec are included so the file can be
+Each row is one vertex on a contour path. The level is the first column, in the unit that the
+``Level unit`` line gives. Pixel coordinates and RA/Dec are included so the file can be
 used by any external tool.
 
 Load saved contour
 ------------------
 
-- Click **Load** (in the **Contour** group), choose the panel that gets the contour, and
+- In the contour menu of the panel that gets the contour, choose **Load Contour...**, and
   select a saved contour ``.txt`` or ``.csv`` file.
 - Choose the line color.
 - The contour is drawn on the panel through the WCS mapping. It lines up on an image with
@@ -248,29 +254,48 @@ Load saved contour
 WCS Superimpose
 ===============
 
-Overlay two images that have different WCS grids (different pixel
-scale, array size, orientation, or pointing) onto a single panel.
+Overlay images that have different WCS grids (different pixel
+scale, array size, orientation, or pointing). The **Superimposition** group has three buttons:
+**Pair Superimposition**, **Clear Superimposition**, and **Batch Superimposition**.
 
-Procedure
----------
+The layer table
+---------------
 
-1. Load one image in the Left panel and another in the Right panel.
-2. In the **Contour** group, click **Superimpose**.
-3. Choose:
+Both tools use the same table. Each row is one layer, and the rows are drawn in table order. Row 1
+is the base image, and its grid is the grid of the picture.
 
-   - The **Background (reference) image** (Left or Right). This becomes the reference grid
-   - The **Overlay colormap**
-   - The **Overlay alpha** (transparency, 0.1-1.0; ~0.5 is a good
-     starting point)
+- **Mode**: **Image** (a colormap) or **Contour** (lines). Row 1 can only be an Image
+- A **Contour** row has a color, a line style, a thickness, a sigma, and levels
+- An **Image** row has a colormap and a scale
+- **Alpha** is the opacity of the layer (0.1-1.0; ~0.5 is a good starting point)
+- **Rotation** turns the image and its WCS together
+- Drag a row, or type a new number in the **#** column, to change the order
+- Double-click **View** to draw one row alone
+- **Produce** draws all layers
 
-4. The viewer reprojects the overlay image onto the background image's
-   pixel grid with ``reproject_exact`` from the ``reproject`` package, which conserves
-   flux, and blends it with the alpha that you chose.
+Each overlay image is reprojected onto the pixel grid of the base image with ``reproject_exact``
+from the ``reproject`` package. The pixel values keep their units and are not scaled by pixel area,
+so do not use a reprojected image for a flux total.
 
-The overlay disappears when the panel is drawn again, for example when you change its
-colormap or scale. To remove the overlay, change the colormap or the scale of the panel.
+Pair Superimposition
+--------------------
 
-If the two images do not line up, open **Header** on each panel and compare the WCS
+1. Load one image in the Left panel and another in the Right panel. Both need sky coordinates.
+2. Click **Pair Superimposition**. The table starts with the left panel as the base and the right
+   panel on top. **Add Row** adds another layer from a panel.
+3. Click **Produce**. The layers are drawn on the panel of the base row.
+
+**Clear Superimposition** removes the layers. A rotation, a new colormap or scale, or a new image
+on the panel also removes them.
+
+Batch Superimposition
+---------------------
+
+**Batch Superimposition** overlays several files, and does not change the two panels. Add files with
+**+ Add FITS Files**, set the rows, and click **Produce**. The picture opens in a new window, and
+its toolbar saves it.
+
+If the images do not line up, open **Header** on each panel and compare the WCS
 keywords (``EQUINOX``, ``CRPIX``, the CD matrix, and so on).
 
 
@@ -298,13 +323,13 @@ Procedure
 ---------
 
 1. Load both images into the Left and Right panels.
-2. Open the **Convolution** group and click **Pair**.
-3. A confirmation dialog shows:
+2. Open the **Convolution** group and click **Pair Convolution**.
+3. A confirmation table shows each image with:
 
-   - Which image will be convolved
-   - The two PSF widths, the Gaussian kernel σ, and the output grid dimensions
+   - The line wavelength, the pixel scale, the original PSF, and the kernel width
+   - Which image is the reference, and the output grid above the table
 
-4. Click **Yes** to run.
+4. Click **Convolve** to run.
 5. Choose a save path. The result is written as a 2-HDU FITS
    (image + ``COVERAGE`` extension, the per-pixel overlap fraction from 0 to 1).
 6. The success dialog shows a flux audit: the input total, the output total, and
@@ -328,8 +353,8 @@ What happens internally
 Guards and edge cases
 ---------------------
 
-- **Same wavelength:** if both panels have the same wavelength, **Pair** shows a "nothing
-  to convolve" message instead of running.
+- **Same wavelength:** if both panels have the same wavelength, **Pair Convolution** shows a
+  "nothing to convolve" message instead of running.
 - **No overlap:** if the two images cover completely different sky regions, the viewer
   warns "No Sky Overlap" and refuses to run. Load images of the same field.
 - **Missing pixel scale:** if a header has no valid ``CDELT`` or CD matrix, the viewer shows
@@ -368,12 +393,13 @@ Bring several images to one resolution in a single step.
 Procedure
 ---------
 
-1. In the **Convolution** group, click **Batch** to open the batch dialog.
+1. In the **Convolution** group, click **Batch Convolution** to open the batch dialog.
 2. Use **+ Add FITS Files** to add two or more 2D FITS files. The requirements are the same
-   as for **Pair**: MIRI or NIRSpec, a flux-per-pixel or surface-brightness unit, and an overlap on the sky. The
-   tool reads or asks for the line wavelength of each file.
+   as for **Pair Convolution**: MIRI or NIRSpec, a flux-per-pixel or surface-brightness unit, and an
+   overlap on the sky. The tool reads or asks for the line wavelength of each file.
 3. Click **Process & Download ZIP**.
-4. Choose a save path for the output ``.zip`` file.
+4. Choose a save path for the output ``.zip`` file, check the confirmation table, and click
+   **Convolve**.
 
 The dialog prevents you from launching when the inputs cover disjoint
 sky regions: a "No Sky Overlap" warning lists which file pairs don't
@@ -394,7 +420,7 @@ Output
 - Each output FITS includes the ``COVERAGE`` extension (per-pixel
   overlap fraction 0-1).
 - The completion dialog shows the flux audit (the output total divided by the input total)
-  for each file. The same reading rules as for **Pair** apply.
+  for each file. The same reading rules as for **Pair Convolution** apply.
 
 
 Region Selection
@@ -406,20 +432,17 @@ way as :doc:`selecting_regions`:
 
 - **Point**: single-pixel readout
 - **Rectangle**: axis-aligned box
-- **Circle**: fixed-aspect-ratio ellipse
 - **Ellipse**: independently adjustable major and minor axes
-- **Freehand**: click to add vertices, double-click to close
+- **Freehand**: press, draw the outline, and release
 
 Once a region is drawn on either panel, statistics appear in the image stats panel: min,
 max, mean, sum, std for the pixels enclosed by the region. **Edit shape** toggles
 drag/resize handles and the **Copy** menu copies the selection, the colormap, or the scale and
 range to the other panel, exactly as in :doc:`selecting_regions`.
 
-The 2D viewer has its own **Region** group with three buttons: **Save Slice (Masked)**
-(the image with everything outside the region set to NaN), **Save Region**, and
-**Import Region**. They work like the buttons of the same name in the main window
-(:doc:`selecting_regions`). A plain **Save Slice** and **Save Cube (Masked)** exist only in
-the main window.
+Each panel also has the **Save** button (the image as a FITS file, with everything outside the
+region set to NaN if a region is drawn) and the **Region** menu (**Save Region...** and
+**Import Region...**). They work like the buttons of the main window (:doc:`selecting_regions`).
 
 **Copy** is the one place behavior actually differs: the two 2D panels can hold images of
 completely different pixel scale and orientation (unlike the main viewer's two slices,
@@ -469,7 +492,7 @@ different grid:
 
 **Batch convolution**
 
-``batch_convolution`` is **Batch** in the **Convolution** group. It convolves every map to the resolution of the
+``batch_convolution`` is **Batch Convolution** in the **Convolution** group. It convolves every map to the resolution of the
 map with the longest wavelength, and puts it on the grid of that map. ``save_convolved_maps`` writes the ZIP
 file. The printed ratios are the flux audit of the window: the output total divided by the input total.
 
