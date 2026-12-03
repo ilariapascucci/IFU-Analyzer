@@ -3528,7 +3528,7 @@ def apply_doppler_shift(cube, velocity):
 def revert_doppler_shift(cube):
     """Put the wavelengths of a cube back to the original ones. This is Apply Shift of the Full spectrum when it undoes
     the shift in the main window. It is not a step back: every shift is undone. Nothing happens if there is no shift.
-    The fits that you made on the shifted wavelengths are on the shifted axis, as in the window.
+    The window clears the fits when you do this. Here the fits stay on the shifted wavelengths, so make them again.
 
     Args:
         cube (CubeData): Loaded cube from load_cube, or a spectrum from load_spectrum

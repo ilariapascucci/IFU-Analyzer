@@ -30,12 +30,12 @@ The top bar has three sets of buttons. Thin lines separate the sets.
 - **New window** (icon): open a second, independent Cube Explorer window
 - **Load Spectrum**: work on one spectrum from a file, with no cube. It opens in a new window if this
   one already shows data (:doc:`loading_data`)
-- **Rotational Diagram**: open the :doc:`rotational diagram analyzer <rotational_diagram>`
 - **2D**: open the :doc:`2D FITS Dual Viewer <2d_viewer>`
+- **Rotational Diagram**: open the :doc:`rotational diagram analyzer <rotational_diagram>`
 
 The name of the loaded instrument shows at the right end of the bar.
 
-**2. Main Viewing Area** (Top Center)
+**2. Slices** (Top Center)
 
 Displays the currently selected wavelength left and right slices:
 
@@ -44,19 +44,24 @@ Displays the currently selected wavelength left and right slices:
   column of icon buttons:
 
   - **Point**, **Rectangle**, **Ellipse**, **Freehand**: the four shape tools
+  - **Edit shape**: drag or resize the placed region
+  - **Clear**: remove the region
+  - **Grid**: show or hide the RA and Dec grid
   - **Colormap**: choose a colormap
   - **Scale**: choose the scale (Linear, Log, or Power) and the color range
   - **Copy** (menu): copy the selection, the colormap, or the scale and range from the
     other slice
-  - **Edit shape**: drag or resize the placed region
-  - **Clear**: remove the region
-  - **Save**: save the slice as a FITS file
   - **Region** (menu): save or import a region as sky coordinates
-  - **Grid**: show or hide the RA and Dec grid
+  - **Save**: save the slice as a FITS file
 
-Hover over an icon to read its tooltip (:doc:`selecting_regions`). Drag the divider between the
-slices and the tool groups to change the height of the spectrum. Double-click the divider to put it
-back.
+Hover over an icon to read its tooltip (:doc:`selecting_regions`).
+
+**Screen Split**
+
+The window has two parts: the slices on top, and the tool groups and the spectrum below. Drag the
+divider between them to change their heights. The divider stops at the smallest height of each part, so
+you cannot close either one. With tall slices, the buttons of a slice are in one column. With shorter
+slices, they are in two columns. Double-click the divider to put it back.
 
 **3. Spectrum Panel** (Bottom Center)
 
@@ -93,7 +98,8 @@ a row of display/navigation controls that are always visible.
    * - Control
      - What it does
    * - **Set Left Slice / Set Right Slice**
-     - Click a slice to set the left or right wavelength from that pixel
+     - Click the button, then click on the spectrum to set the wavelength of that slice. Click the
+       button again to stop. You can also type a wavelength in the box next to the button
    * - **Full / Left Region / Right Region tabs**
      - Switch which spectrum is displayed. Full always shows the whole
        cube's spectrum; Left Region and Right Region each show only that
@@ -104,14 +110,15 @@ a row of display/navigation controls that are always visible.
    * - **Normalize**
      - Divide every displayed spectrum by the Full spectrum's own peak
    * - **Self-Normalize Left / Self-Normalize Right**
-     - While Normalize is on, normalize that side to its own peak instead
-       of Full's, useful for studying a region's line shape independent
-       of its contribution to the total
+     - Normalize that side to its own peak, with Normalize on or off, useful
+       for studying a region's line shape independent of its contribution to
+       the total
    * - **Preview Shift / Apply Shift**
      - Preview a Doppler shift on the active tab's spectrum, then apply it. Click the button
        again to cancel the preview or to revert the shift (:doc:`spectrum_display`)
    * - **Error bars**
-     - Draw the flux error of a spectrum that you loaded with an error column
+     - Draw the flux error of each point. This box shows only after you load a spectrum that has an
+       error column
    * - **Save Spectrum**
      - Save the spectrum of the active tab as a text file (:doc:`exporting_data`)
    * - **Legend**

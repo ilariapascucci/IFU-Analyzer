@@ -13,7 +13,8 @@ The main intensity map shows a 2D projection of your 3D data cube:
 
 - Each pixel represents a spatial location (spaxel)
 - Color shows intensity at the current wavelength
-- Interactive: Click any location to update the spectrum by setting a left or right slice
+- Wavelength: click **Set Left Slice** or **Set Right Slice**, then click on the spectrum to choose the
+  wavelength of that slice
 
 **Spectrum Panel Display**
 
@@ -42,7 +43,6 @@ scale:
 
 - Direct mapping: intensity → color
 - Best for: Data without extreme value ranges
-- Fast computation
 
 **Logarithmic Scale**
 
@@ -77,9 +77,9 @@ Colormaps control how intensity is mapped to colors on slices. IFU Analyzer incl
 
 **Changing Colormaps**
 
-1. Click the **Colormap** icon in the slice toolbar
-2. Select colormap from list
-3. Preview updates immediately
+1. Click the **Colormap** icon in the column of buttons beside the slice
+2. Select a colormap from the list. The bar below the list shows a preview
+3. Click **OK** to apply it to the slice
 
 .. image:: /_static/colormap_dialog.png
    :alt: The Select Colormap dialog, showing the colormap list and preview bar

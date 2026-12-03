@@ -18,22 +18,19 @@ Tool                     Best For
 **Freehand**             Precise manual outlines
 ======================== ==================================================================
 
-There is no separate circle tool. To make a circle, draw an ellipse, then turn on **Edit shape** and
-drag a corner until the width and the height are the same.
-
 The other buttons in the side column of each slice are:
 
 ======================== ==================================================================
 Button                   Purpose
 ======================== ==================================================================
+**Edit shape**           Toggle drag/resize of the placed region
+**Clear**                Remove the region and start over
+**Grid**                 Show or hide the RA and Dec grid
 **Colormap**             Choose the colormap of the slice (:doc:`visualization`)
 **Scale**                Choose the scale and the color range (:doc:`visualization`)
 **Copy** (menu)          Copy the selection, the colormap, or the scale and range from the other slice
-**Edit shape**           Toggle drag/resize of the placed region
-**Clear**                Remove the region and start over
-**Save**                 Save the slice as a FITS file, only the region if one is drawn
 **Region** (menu)        Save the region as sky coordinates, or import a saved region
-**Grid**                 Show or hide the RA and Dec grid
+**Save**                 Save the slice as a FITS file, only the region if one is drawn
 ======================== ==================================================================
 
 Hover over an icon to read its tooltip.
@@ -79,28 +76,19 @@ Editing a Placed Region
 .. image:: /_static/region_editing.png
    :alt: The same region in edit mode, showing drag handles at corners and edges
 
-Editing is deliberately opt-in rather than always-on, so a region cannot be
-nudged out of place by an accidental click while you are working with the
-spectrum.
-
-.. note::
-
-   **Edit shape** is not available for **Point** selections, since a single pixel has nothing
-   to resize. Clear it and place a new point instead.
-
 Using the Tools
 ===============
 
 Point Select
 ------------
 
-1. Click **Point** in the slice toolbar
+1. Click **Point** in the column of buttons beside the slice
 2. Click a pixel location
 
 Rectangle and Ellipse Select
 ----------------------------
 
-1. Click **Rectangle** or **Ellipse** in the slice toolbar
+1. Click **Rectangle** or **Ellipse** in the column of buttons beside the slice
 2. Press and hold at one corner
 3. Drag to the opposite corner
 4. Release to place the region
@@ -116,14 +104,13 @@ To adjust it afterwards, toggle **Edit shape** and drag the handles:
    :width: 60%
 
    A circular region, made with the Ellipse tool and **Edit shape**. Any pixel the shape touches
-   at all is included, not just pixels whose center falls inside it -- edges look pixelated rather
-   than smooth, but that pixelation shows exactly what's being summed into the region's stats and
-   spectrum.
+   at all is included, not just pixels whose center falls inside it, showing exactly what's being
+   summed into the region's stats and spectrum.
 
 Freehand Select
 ---------------
 
-1. Click **Freehand** in the slice toolbar
+1. Click **Freehand** in the column of buttons beside the slice
 2. Draw a closed outline around the feature
 3. Release to place the region
 
@@ -134,6 +121,8 @@ Tips for freehand:
 
 Statistics
 ==========
+
+The panel next to each slice shows these numbers. With a region, they are for the pixels of the region.
 
    - **Mean**: Central values
    - **Std**: Spread
@@ -158,8 +147,7 @@ it also populates that side's own tab in the Spectrum Panel below.
 .. note::
 
    A region's spectrum is the **sum** of its pixels, as the Full spectrum is the sum of all
-   pixels. It is not a per-pixel average. For a cube in MJy/sr, both are fluxes in Jy: the sum of
-   the pixel values times the solid angle of one pixel.
+   pixels. It is not a per-pixel average.
 
 For normalizing or Doppler-shifting these spectra once you have them, see
 :doc:`spectrum_display`.
@@ -178,21 +166,17 @@ The **Region** button opens a menu with **Save Region...** and **Import Region..
 region between cubes with a different pixel scale or orientation, at the same point on the sky,
 instead of you re-measuring it by eye each time. Saving writes the region's RA/Dec coordinates to a
 plain text file; importing reads that file and rebuilds the shape using the *currently
-open* cube's own WCS. A Rectangle or Ellipse that would come out rotated on the
-new cube is rebuilt as a Freehand shape instead, since a rotated box can't be described
-by an axis-aligned selection tool. Both actions need a cube with usable sky coordinates:
-without one, or if the saved region falls entirely off the target cube's frame, the
-action stops and explains why, rather than placing something in the wrong spot.
+open* cube's own WCS.
 
 These buttons stay disabled until a cube is loaded.
 
 Using the API
 =============
 
-Region extraction is available without the GUI, using the same
+Region extraction is available without the GUI.
 :func:`~cube_explorer.api.extract_pixel_spectrum` and
-:func:`~cube_explorer.api.extract_region_spectrum` calls the GUI itself uses
-for pixel clicks and region selections. Prefer these over indexing
+:func:`~cube_explorer.api.extract_region_spectrum` give the same spectra as a pixel
+click and a region selection in the GUI. Prefer these over indexing
 ``cube.cube`` by hand: ``extract_region_spectrum`` gives the sum of the pixels
 of the region, as the GUI does, and a NaN pixel adds 0 to the sum instead of
 making the whole spectrum NaN. It accepts any boolean mask, so the
@@ -213,10 +197,6 @@ whole cube.
 
 .. literalinclude:: ../_snippets/extract_spectra.py
    :language: python
-
-.. literalinclude:: ../_snippets/extract_spectra.out.txt
-   :language: text
-   :caption: Output
 
 **Statistics of a Slice or a Region**
 

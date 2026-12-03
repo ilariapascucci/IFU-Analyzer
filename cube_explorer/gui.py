@@ -859,8 +859,8 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
         self.controls_layout.addWidget(self.new_window_btn)
         self.controls_layout.addWidget(make_vertical_separator())
         self.controls_layout.addWidget(self.load_spectrum_btn)
-        self.controls_layout.addWidget(self.rot_diag_btn)
         self.controls_layout.addWidget(self.two_d_btn)
+        self.controls_layout.addWidget(self.rot_diag_btn)
         self.controls_layout.addWidget(make_vertical_separator())
         self.controls_layout.addWidget(self.instrument_label)
         self.controls_layout.addStretch()
@@ -1119,8 +1119,8 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
         self.subtract_continuum_btn.clicked.connect(self._activate_continuum_subtraction)
         
         # Set tooltips for all buttons
-        self.set_left_btn.setToolTip("Click on the left slice to set the wavelength from that pixel")
-        self.set_right_btn.setToolTip("Click on the right slice to set the wavelength from that pixel")
+        self.set_left_btn.setToolTip("Then click on the spectrum to set the wavelength of the left slice")
+        self.set_right_btn.setToolTip("Then click on the spectrum to set the wavelength of the right slice")
         self.shift_btn.setToolTip(
             "Preview a Doppler shift for the active tab's spectrum. Click again to cancel the preview."
         )

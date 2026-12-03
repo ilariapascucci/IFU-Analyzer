@@ -67,7 +67,7 @@ class GuiSpectrumMixin:
         self.overplot_right_checkbox.toggled.connect(lambda checked: self._on_overplot_toggled("right", checked))
 
         # Self-normalize overrides Normalize's "divide by Full's peak" per
-        # side, dividing by that side's own peak; meaningful only while Normalize is on.
+        # side, dividing by that side's own peak. It works with Normalize on or off.
         self.self_normalize_left = False
         self.self_normalize_right = False
 

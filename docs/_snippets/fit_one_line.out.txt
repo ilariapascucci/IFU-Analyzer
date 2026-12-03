@@ -1,2 +1,1 @@
-MIRI (1400, 33, 39) um Jy
 center 6.90992 um, FWHM 0.00201 um, R2 0.9707

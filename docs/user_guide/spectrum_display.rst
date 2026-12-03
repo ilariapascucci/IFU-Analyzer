@@ -7,16 +7,10 @@ Left Region, and Right Region spectra. These sit in the always-visible control
 row above the spectrum plot (see :doc:`gui_overview`), and apply regardless
 of which tab is active.
 
-.. note::
-
-   This page assumes you're already familiar with the Full / Left Region /
-   Right Region tabs; see :doc:`selecting_regions` for how a region
-   selection becomes its own spectrum.
-
 Normalization
 =============
 
-A Left Region tab's spectrum, unnormalized. For a cube in MJy/sr, every spectrum is a flux in Jy:
+A Left Region tab's spectrum, unnormalized:
 
 .. image:: /_static/left_spec.png
    :alt: The Left tab's spectrum, unnormalized
@@ -40,31 +34,15 @@ full peak at that wavelength:
 
 **Self-Normalize Left / Self-Normalize Right**
 
-Per-side overrides, only meaningful while Normalize is on. Instead of
-scaling relative to Full's peak, that side is scaled to **its own peak**,
-useful for studying a region's own line shape independent of how
-much it contributes to the total spectrum.
+Per-side toggles that work with **Normalize** on or off. Each one scales that side
+to **its own peak**, also when Normalize is on, which is useful for studying a region's
+own line shape independent of how much it contributes to the total spectrum.
 
 The same Left tab with **Self-Normalize Left** on instead. Now Left's own
 peak reaches 1.0:
 
 .. image:: /_static/left_spec_normalized.png
    :alt: The Left tab's spectrum self-normalized to its own peak
-
-.. list-table::
-   :header-rows: 1
-   :widths: 30 70
-
-   * - Control
-     - What it does
-   * - **Normalize**
-     - Divide every displayed spectrum by the Full spectrum's own peak
-   * - **Self-Normalize Left**
-     - While Normalize is on, normalize the Left region to its own peak
-       instead of Full's
-   * - **Self-Normalize Right**
-     - While Normalize is on, normalize the Right region to its own peak
-       instead of Full's
 
 Doppler Shifting
 =================
@@ -96,17 +74,18 @@ previews refine incrementally rather than starting over from the original
 wavelength each time.
 
 After clicking **Apply Shift**, the preview is gone and the tab's own trace
-is redrawn at the shifted wavelength, labeled Shifted Spectrum:
+is redrawn at the shifted wavelength. The legend then shows **Shifted Spectrum** for the Full tab, and
+**Left (Shifted)** or **Right (Shifted)** for a region:
 
 .. image:: /_static/shifted_spectrum.png
    :alt: The Full spectrum redrawn at its shifted wavelength after Apply Shift
 
 .. note::
 
-   Applying a shift to the **Full** tab also updates the cube's own
-   wavelength axis, since Gaussian fitting, continuum subtraction, HITRAN
-   line-matching, and flux extraction all read it directly. It also updates the two slice
-   wavelength boxes. Shifting Left or Right only affects that tab's own displayed spectrum.
+   A shift moves the wavelengths of that tab. Fits, the continuum, Gaussian maps, and
+   **Save Spectrum** on that tab use the shifted wavelengths. A shift of the **Full** tab also moves
+   the cube's wavelength axis, so the slice wavelength boxes, **Flux Map**, and the pixel-by-pixel
+   continuum use it too. A shift of the Left or Right tab changes nothing outside that tab.
 
 .. warning::
 
@@ -114,18 +93,6 @@ is redrawn at the shifted wavelength, labeled Shifted Spectrum:
    Gaussian map of that spectrum, because they were made on the old wavelengths. Place the markers
    again on the shifted spectrum. Line markers (HITRAN, imported, and contaminant) stay at their
    wavelengths.
-
-.. list-table::
-   :header-rows: 1
-   :widths: 30 70
-
-   * - Control
-     - What it does
-   * - **Preview Shift**
-     - Preview a Doppler shift on the active tab's spectrum. Click again to discard the preview
-   * - **Apply Shift**
-     - Commit the previewed shift. With no preview pending, revert the active tab to its
-       original, unshifted wavelength
 
 Next Steps
 ==========
