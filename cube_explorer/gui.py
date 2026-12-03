@@ -816,7 +816,7 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
         Returns:
             None
         """
-        self.open_btn = QPushButton("Open Cube")
+        self.open_btn = QPushButton("Load Cube")
         self.open_btn.clicked.connect(self.load_cube)
         self.open_btn.setToolTip("Browse and load a FITS cube file")
 
@@ -1129,7 +1129,7 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
         self.gauss_right_btn.setToolTip("Click the spectrum to set the right edge of the Gaussian fit.")
         self.gauss_fit_btn.setToolTip("Fit a Gaussian to the selected line")
         self.save_results_btn.setToolTip(
-            "Save the spectrum of the tab that is showing (Full, Left or Right) to an ASCII file. "
+            "Save the spectrum of the tab that is showing (Full, Left or Right) to a text file. "
             "The columns are wavelength, original spectrum, fitted continuum, continuum-subtracted "
             "spectrum, and the spectrum as the plot shows it."
         )
@@ -1639,7 +1639,7 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
             None
         """
         fname, _ = open_file_name(
-            self, "Open Cube", filter="FITS files (*.fits *.fz *.fit)")
+            self, "Load Cube", filter="FITS files (*.fits *.fz *.fit)")
         if not fname:
             return
 
@@ -1652,7 +1652,7 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
                 if hasattr(new_data, 'hdul'):
                     new_data.hdul.close()
                 message = self._spectrum_file_hint(fname) or f"Error loading file: {error}"
-                QMessageBox.critical(self, "Open Cube", message)
+                QMessageBox.critical(self, "Load Cube", message)
                 return
             if new_data.spectrum is None or len(new_data.spectrum) == 0:
                 QMessageBox.warning(self, "Data Error", "Failed to compute spectrum from the data")
@@ -3686,7 +3686,7 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
             filename=getattr(self.cube_data, 'filename', None))
 
     def _save_results_ascii(self):
-        """Save the active tab's spectrum to an ASCII file. Columns: wavelength,
+        """Save the active tab's spectrum to a text file. Columns: wavelength,
         original_spectrum, fitted_continuum, subtracted, plotted. The first four are raw
         flux. Plotted is what the plot shows. A loaded spectrum file with a flux error adds
         an Error column. Missing values are written as NaN.
@@ -3724,7 +3724,7 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
 
         file_path, _ = save_file_name(
             self,
-            "Save Spectrum as ASCII",
+            "Save Spectrum",
             f"spectrum_{tab}.txt",
             "Text files (*.txt)"
         )

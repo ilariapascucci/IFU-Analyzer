@@ -1546,8 +1546,8 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
 
         left_half = QHBoxLayout()
         
-        self.open_left_btn = QPushButton("Open 2D FITS (Left)")
-        self.open_left_btn.setToolTip("Open a 2D FITS file in the left panel.")
+        self.open_left_btn = QPushButton("Load 2D FITS (Left)")
+        self.open_left_btn.setToolTip("Load a 2D FITS file in the left panel.")
         self.open_left_btn.clicked.connect(lambda: self.load_2d_fits("left"))
 
         self.header_left_btn = QPushButton("Header")
@@ -1598,8 +1598,8 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         # ================= RIGHT HALF =================
         right_half = QHBoxLayout()
         
-        self.open_right_btn = QPushButton("Open 2D FITS (Right)")
-        self.open_right_btn.setToolTip("Open a 2D FITS file in the right panel.")
+        self.open_right_btn = QPushButton("Load 2D FITS (Right)")
+        self.open_right_btn.setToolTip("Load a 2D FITS file in the right panel.")
         self.open_right_btn.clicked.connect(lambda: self.load_2d_fits("right"))
 
         self.header_right_btn = QPushButton("Header")
@@ -1800,7 +1800,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             None
         """
         fname, _ = open_file_name(
-            self, f"Open 2D FITS ({target.capitalize()})", filter="FITS files (*.fits *.fz *.fit)")
+            self, f"Load 2D FITS ({target.capitalize()})", filter="FITS files (*.fits *.fz *.fit)")
         
         if not fname:
             return

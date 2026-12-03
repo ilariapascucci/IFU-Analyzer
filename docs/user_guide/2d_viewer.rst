@@ -30,7 +30,7 @@ Image Display
 Loading images
 --------------
 
-- Click **Open 2D FITS (Left)** or **Open 2D FITS (Right)** to load a 2D
+- Click **Load 2D FITS (Left)** or **Load 2D FITS (Right)** to load a 2D
   FITS image into the corresponding panel.
 - Each panel keeps its own WCS, scaling, and colormap state: you can mix
   any two images of any pixel scale or orientation.
@@ -224,7 +224,7 @@ Save contour as .txt or .csv
 
 - In the contour menu of the panel, choose **Save Contour...**.
   Then enter a filename (``.txt`` or ``.csv``).
-- Output is a comma-separated ASCII file:
+- Output is a comma-separated text file:
 
 .. code-block:: text
 

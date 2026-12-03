@@ -106,7 +106,7 @@ def fitted_baseline_curve(baseline, x_data, chunk_model=None):
 
 def save_spectrum_and_fit(path, wavelength, spectrum, fit, title, wave_unit=None, flux_unit=None,
                           header_lines=()):
-    """Save the wavelength, original spectrum, fit and residual columns to an ASCII file.
+    """Save the wavelength, original spectrum, fit and residual columns to a text file.
 
     The columns are separated by tabs. The comment lines at the top start with "#".
     NaN in the fit column means that no fit was made at that wavelength. The residual

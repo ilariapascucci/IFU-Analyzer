@@ -99,7 +99,7 @@ def load_spectrum(filename, x_column=None, y_column=None, error_column=None, wav
                   flux_unit=None, medium=None, instrument=None, grating=None):
     """
     Load one spectrum from a text file (txt or csv) or a 1D FITS table, for example a JWST x1d file.
-    This is the same as the GUI's "Open Spectrum" button.
+    This is the same as the GUI's "Load Spectrum" button.
 
     The file has a wavelength column, a flux column and an optional flux error column. The separator can
     be a tab, a comma, a semicolon or white space. Lines that start with "#" are comments. A file that

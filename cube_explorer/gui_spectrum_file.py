@@ -33,12 +33,12 @@ _CUBE_ONLY_TIP = "A spectrum file has no cube, so this tool is not available."
 
 class GuiSpectrumFileMixin:
     """
-    Mixin class for the Open Spectrum button. It loads a text file or a 1D FITS table with a wavelength
+    Mixin class for the Load Spectrum button. It loads a text file or a 1D FITS table with a wavelength
     column, a flux column and an optional flux error column. The window then works on that one spectrum.
     """
 
     def _init_spectrum_file_controls(self):
-        """Create the Open Spectrum button and the Error bars check box.
+        """Create the Load Spectrum button and the Error bars check box.
 
         Args:
             None
@@ -46,7 +46,7 @@ class GuiSpectrumFileMixin:
         Returns:
             None
         """
-        self.load_spectrum_btn = QPushButton("Open Spectrum")
+        self.load_spectrum_btn = QPushButton("Load Spectrum")
         self.load_spectrum_btn.setToolTip(
             "Load a spectrum from a text file (txt or csv) or a 1D FITS table (for example a JWST x1d file) "
             "with wavelength, flux, and optional flux error. "
@@ -75,12 +75,12 @@ class GuiSpectrumFileMixin:
             None
         """
         fname, _ = open_file_name(
-            self, "Open Spectrum",
+            self, "Load Spectrum",
             filter="Spectrum files (*.txt *.csv *.tsv *.dat *.fits *.fit *.fts);;All files (*)")
         if not fname:
             return
 
-        chosen = self._read_spectrum_choice(fname, "Open Spectrum", choose_columns=True)
+        chosen = self._read_spectrum_choice(fname, "Load Spectrum", choose_columns=True)
         if chosen is None:
             return
 
@@ -90,7 +90,7 @@ class GuiSpectrumFileMixin:
             target = self._open_new_window()
             if target is None:
                 return
-        opened = target._show_spectrum_choice(*chosen, "Open Spectrum", choose_columns=True)
+        opened = target._show_spectrum_choice(*chosen, "Load Spectrum", choose_columns=True)
         if opened is None:
             if target is not self:
                 target.close()
@@ -102,7 +102,7 @@ class GuiSpectrumFileMixin:
             notes.append(f"This file also holds a fit. Only the spectrum is loaded. "
                          f"To bring the fit back, use {FIT_BUTTON_TEXT[fit_type]}.")
         if notes:
-            QMessageBox.information(target, "Open Spectrum", "\n".join(notes))
+            QMessageBox.information(target, "Load Spectrum", "\n".join(notes))
 
     def _open_spectrum_file(self, fname, title, choose_columns=False):
         """Read a text file or a FITS table and show its spectrum in this window.
@@ -181,20 +181,20 @@ class GuiSpectrumFileMixin:
         return table, notes
 
     def _spectrum_file_hint(self, fname):
-        """Message for a file that Open Cube could not load, if the file is a 1D spectrum.
+        """Message for a file that Load Cube could not load, if the file is a 1D spectrum.
 
         Args:
             fname (str): Path of the file
 
         Returns:
-            hint (str): Text that sends the user to Open Spectrum, or an empty string
+            hint (str): Text that sends the user to Load Spectrum, or an empty string
         """
         try:
             read_spectrum_file(fname)
         except Exception:
             # Not a spectrum either, so the caller shows the error of the cube loader.
             return ""
-        return "This file holds a 1D spectrum, not a cube. Use Open Spectrum to open it."
+        return "This file holds a 1D spectrum, not a cube. Use Load Spectrum to open it."
 
     def _restore_masks_from_header(self, comments, wave_unit):
         """Put the masked ranges that a Save Spectrum header gives back on the Full tab. The next refresh draws them.
@@ -569,7 +569,7 @@ class SpectrumLoadDialog(QDialog):
         super().__init__(parent)
         self.table = table
         start = default_settings(table)
-        self.setWindowTitle("Open Spectrum")
+        self.setWindowTitle("Load Spectrum")
         self.setMinimumWidth(560)
 
         layout = QVBoxLayout(self)

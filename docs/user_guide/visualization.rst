@@ -36,7 +36,7 @@ the color range. Each slice has its own settings. The same slice rendered with e
 scale:
 
 .. image:: /_static/scale_comparison.png
-   :alt: The same MIRI slice rendered with Linear, Log, Sqrt and Power scales
+   :alt: The same MIRI slice rendered with the Linear, Log, and two Power scales
 
 **Linear Scale** (Default)
 

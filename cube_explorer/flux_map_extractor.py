@@ -1520,7 +1520,7 @@ PARAMETER_COLUMNS = (
 
 
 def save_gaussian_parameters(path, entries, wave_unit=None, flux_unit=None, header_lines=()):
-    """Save the fitted line parameters of a Gaussian fit to an ASCII file.
+    """Save the fitted line parameters of a Gaussian fit to a text file.
 
     The file has one row for each line. The columns are separated by tabs, and the comment
     lines at the top start with "#". A number that is not available is written as nan.

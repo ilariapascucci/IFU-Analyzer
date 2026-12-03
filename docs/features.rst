@@ -18,7 +18,7 @@ Comprehensive tools for spectroscopic analysis including:
 - Gaussian fitting for precise line parameter extraction
 - Continuum subtraction for noise reduction
 - Flux extraction for rovibrational line analysis, any target species
-- Rotational diagram analysis for H₂ rotational temperature determination
+- Rotational diagram analysis for the rotational temperature of H₂ and CO
 
 **Interactive Visualization**
 

@@ -2,7 +2,33 @@
 Loading Data
 ============
 
-IFU Analyzer works with FITS (Flexible Image Data System) files containing spectral data cubes or 2D images. This section explains how to load and prepare your data for analysis.
+IFU Analyzer works with three kinds of data: 3D data cubes, 1D spectra, and 2D images, in FITS
+(Flexible Image Data System) files. It also reads column files (text or CSV) for spectra and for line
+lists. A spectrum from a column file does not have all the tools of a cube (see *1D Spectra*).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 30 50
+
+   * - What you have
+     - File
+     - How to load it
+   * - 3D data cube
+     - FITS
+     - **Load Cube** in the main window
+   * - 1D spectrum
+     - Text, CSV, or 1D FITS table
+     - **Load Spectrum** in the main window
+   * - 2D image
+     - FITS
+     - **2D** in the main window, then **Load 2D FITS (Left)** or **(Right)**
+   * - Line list
+     - CSV, ``.par``, or ``.lst``
+     - **Import Lines** in the main window, or **Import from CSV** (CSV only) in the
+       rotational diagram window
+   * - Flux map
+     - FITS
+     - **Load Maps** in the rotational diagram window
 
 Supported Instruments
 =====================
@@ -13,64 +39,29 @@ IFU Analyzer automatically detects and handles data from:
 - **MIRI** (Mid-Infrared Instrument): JWST mid-infrared
 - **NIRSpec** (Near-Infrared Spectrograph): JWST near-infrared
 
-Supported File Formats
-======================
+3D Data Cubes
+=============
 
-The application accepts:
+Click **Load Cube** and select your FITS file. The window shows:
 
-- **3D FITS Cubes**: Standard (RA, Dec, λ) format, in the main window
-- **2D FITS Images**: intensity, moment, and parameter maps, in the :doc:`2D viewer <2d_viewer>`.
-  The main window refuses them with a message
-- **Spectrum files**: a text file or a 1D FITS table, with **Open Spectrum** (below)
-- **Multiple HDUs**: Extensions within FITS files
+- The intensity maps at the first wavelength
+- The spectrum of the whole cube
+- The instrument and the file name
+
+Click **Header** to see the FITS header, for example the data dimensions and the observation date.
 
 A MIRI or NIRSpec cube needs the ``CUNIT3`` keyword in its header, because without it the
 wavelength unit is not known. A cube with no ``BUNIT`` loads, but its values have no unit.
 
-Opening a FITS File
-===================
+If the file cannot be loaded, a message says why, and the window stays as it was. The window refuses a
+1D spectrum with a message to use **Load Spectrum**, and a 2D image with a message to use the 2D viewer.
 
-**Via the GUI:**
+1D Spectra
+==========
 
-1. Click **Open Cube**
-2. Navigate to your file location
-3. Select your FITS file
-4. The file loads and displays:
-
-   - Intensity map at the first wavelength
-   - 1D spectrum
-   - Header information
-
-If the file cannot be loaded, a message says why, and the window stays as it was. A 1D spectrum is refused
-with a message to use **Open Spectrum**.
-
-File Information & Headers
-==========================
-
-After loading, inspect your file information:
-
-- **Header** to see:
-  
-  - Data dimensions (RA pixels, Dec pixels, wavelength points)
-  - Instrument name
-  - Observation date
-  - Other FITS header information
-
-Multiple File Management
-========================
-
-**Loading Multiple Files:**
-
-1. Click **Open Cube** button (first file)
-2. Click the **New window** icon in the top bar, then **Open Cube** in the new window (second file)
-
-Loading a Spectrum Without a Cube
-=================================
-
-Click **Open Spectrum** to work on one spectrum from a text file (txt or csv) or a 1D FITS table,
+Click **Load Spectrum** to work on one spectrum from a text file (txt or csv) or a 1D FITS table,
 for example a JWST x1d file. The file has a wavelength column, a flux column, and an optional flux
-error column. If the window already shows a cube or a spectrum, the new spectrum opens in a new window,
-and the first window stays as it is.
+error column.
 
 - A file that gives its units and column names loads straight away. A JWST x1d file does: it loads
   with the ``FLUX`` column in Jy. To use ``SURF_BRIGHT`` (MJy/sr), give ``y_column="SURF_BRIGHT"``
@@ -81,8 +72,50 @@ and the first window stays as it is.
 
 The window then shows that one spectrum, with no slices. The continuum, Gaussian,
 Multi-Gaussian, Doppler shift, line list, and save tools work on it. The tools that need a cube
-(Gaussian map, Flux Map, Pixel-by-Pixel continuum, regions) are off. To open a cube in a window that
-shows a spectrum, click **Open Cube**.
+(Gaussian map, Flux Map, Pixel-by-Pixel continuum, regions) are off.
+
+2D Images
+=========
+
+Intensity, moment, and parameter maps open in the 2D viewer. Click **2D** in the top bar of the main
+window. Then click **Load 2D FITS (Left)** or **Load 2D FITS (Right)**. A file with more than one HDU
+shows its first 2D image, and **Header** lets you choose another one. See :doc:`2d_viewer`.
+
+Line Lists and Flux Maps
+========================
+
+In the main window, in the **Lines & Fit** group (:doc:`flux_extraction`):
+
+- **Import Lines**: a CSV file with the columns ``wavelength`` and ``species``, a HITRAN-format
+  ``.par`` file, or an LST ``.lst`` file
+- **Contam. Lines**: a CSV file of contaminating lines, with the columns ``species`` and ``wavelength``
+
+In the rotational diagram window, which the **Rotational Diagram** button opens
+(:doc:`rotational_diagram`):
+
+- **Import from CSV**: a CSV file with the columns ``species`` and ``wavelength`` (µm). The columns for
+  the flux, the flux error, and ``upper_limit`` are optional
+- **Load Cubes**: the cubes to measure the line fluxes from
+- **Load Maps**: flux maps that you already have, for example from another tool
+
+Replacing a File or Opening a New Window
+========================================
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
+
+   * - Action
+     - If the window already shows data
+   * - **Load Cube**
+     - The new cube replaces the data. The regions, fits, and settings of the old data are cleared
+   * - **Load Spectrum**
+     - The spectrum opens in a new window, and the first window stays as it is
+   * - **Load 2D FITS (Left)** or **(Right)**
+     - The new image replaces the image on that side
+
+To load a second cube and keep the first one, click the **New window** icon in the top bar, then
+**Load Cube** in the new window. Each click on **2D** opens another 2D viewer.
 
 Next Steps
 ==========
@@ -103,7 +136,7 @@ page comes from the notebook ``notebooks/api_tutorial.ipynb``, which runs on the
 
 **Basic Data Loading**
 
-``load_cube`` is **Open Cube**. It finds the instrument from the header, and reads the wavelengths and the
+``load_cube`` is **Load Cube**. It finds the instrument from the header, and reads the wavelengths and the
 spectrum of the whole cube.
 
 .. literalinclude:: ../_snippets/load_cube.py
@@ -132,4 +165,4 @@ The object that ``load_cube`` gives has the data and the metadata of the file:
 **Loading a Spectrum File**
 
 ``load_spectrum`` reads a spectrum from a text or CSV file, or from a 1D FITS table, such as a JWST x1d
-file. It is **Open Spectrum**. The page :doc:`exporting_data` shows how to write and read a spectrum file.
+file. It is **Load Spectrum**. The page :doc:`exporting_data` shows how to write and read a spectrum file.

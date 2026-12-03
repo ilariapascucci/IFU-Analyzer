@@ -62,7 +62,7 @@ Export the displayed spectrum as tab-delimited text:
 The **continuum** and **subtracted** columns hold values only after you fit a continuum for
 that tab (:doc:`continuum_subtraction`). Without a continuum, they are NaN. The **plotted** column
 is the spectrum as the plot shows it, with the subtraction and the normalization that are on.
-A spectrum that was loaded with flux errors also has an error column. **Open Spectrum** reads the
+A spectrum that was loaded with flux errors also has an error column. **Load Spectrum** reads the
 file back (:doc:`loading_data`).
 
 Exporting Slices and Regions

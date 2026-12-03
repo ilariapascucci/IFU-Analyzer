@@ -304,7 +304,7 @@ def read_fit_file(path):
 def fit_type_of_comments(comments):
     """Tell if the comment lines of a text file are the header of a fit file, and of which type.
     A fit file starts with the line that write_fit_file writes and has a "Fit type" line.
-    Open Spectrum uses this to tell the user that the file also holds a fit.
+    Load Spectrum uses this to tell the user that the file also holds a fit.
 
     Args:
         comments (list): The comment lines of the file, each with its "#" at the start
@@ -323,7 +323,7 @@ def fit_type_of_comments(comments):
 
 def _without_empty_rows(fit_file):
     """Make the fit file again without the rows that have no wavelength or no flux.
-    Open Spectrum removes these rows, so a spectrum that it loaded from the file is shorter.
+    Load Spectrum removes these rows, so a spectrum that it loaded from the file is shorter.
     The first and last index of each line are changed to the new row numbers.
 
     Args:

@@ -2,7 +2,7 @@
 
 This folder holds the data files that the user guide uses. Use them to repeat the examples in the guide.
 
-All cubes are JWST Level 3 data cubes. Open them with **Open FITS** in the main window, or with `load_cube()` in the API.
+All cubes are JWST Level 3 data cubes. Open them with **Load Cube** in the main window, or with `load_cube()` in the API.
 
 ## Folders
 
@@ -110,7 +110,7 @@ All the files in `maps/convolution/` are on the pixel grid of S(1) (`ch3-long`, 
 | `spectra/continuum_fit/HH30_MIRI_fit_custom_continuum.txt` | The same spectrum with the custom continuum fit |
 | `spectra/continuum_fit/HH30_MIRI_subtract_custom_continuum.txt` | The same spectrum after the subtraction of the custom continuum |
 
-The header of each file shows the continuum and its settings. Open a spectrum with **Open Spectrum**.
+The header of each file shows the continuum and its settings. Load a spectrum with **Load Spectrum**.
 
 ## Data in other folders
 

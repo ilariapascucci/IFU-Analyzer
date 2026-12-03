@@ -33,7 +33,7 @@ Some tools have a narrower scope:
 - Colormap selection through a dialog, with colourblind-friendly options
 - Support for 2D images (intensity maps and Gaussian parameter maps)
 - Copy of colormaps and regions between the two displays
-- Load a spectrum from a text file (txt or csv) or a 1D FITS table (for example a JWST x1d file) with the "Open Spectrum" button. The file has a wavelength column, a flux column, and an optional flux error column. An x1d file loads straight away, with the `FLUX` column in Jy. To use `SURF_BRIGHT` (MJy/sr), give `y_column="SURF_BRIGHT"` to `load_spectrum` in a script. A fit of a spectrum in Jy gives its flux in erg/s/cm², the same as a fit of a cube. The window then shows that one spectrum, with no slices, and the continuum, Gaussian, multi-Gaussian, Doppler shift, line list, and save tools work on it. The tools that need a cube (Fit Gaussian Map, Flux Map, Pixel-by-Pixel continuum, regions) are off. The flux error is drawn as a dot with a line above and below it. It is saved in an Error column. No fit uses it as a weight. A file that "Save Spectrum" wrote also shows the column dialog, and the flux column starts on "original". Choose "subtracted" to load the continuum-subtracted spectrum. With "original", the masked ranges of the automatic continuum come back on the plot, and a message says so. The fitted continuum does not load, so click "Fit Continuum" again. If the file has no continuum, the "subtracted" column is empty, and a message says so.
+- Load a spectrum from a text file (txt or csv) or a 1D FITS table (for example a JWST x1d file) with the "Load Spectrum" button. The file has a wavelength column, a flux column, and an optional flux error column. An x1d file loads straight away, with the `FLUX` column in Jy. To use `SURF_BRIGHT` (MJy/sr), give `y_column="SURF_BRIGHT"` to `load_spectrum` in a script. A fit of a spectrum in Jy gives its flux in erg/s/cm², the same as a fit of a cube. The window then shows that one spectrum, with no slices, and the continuum, Gaussian, multi-Gaussian, Doppler shift, line list, and save tools work on it. The tools that need a cube (Fit Gaussian Map, Flux Map, Pixel-by-Pixel continuum, regions) are off. The flux error is drawn as a dot with a line above and below it. It is saved in an Error column. No fit uses it as a weight. A file that "Save Spectrum" wrote also shows the column dialog, and the flux column starts on "original". Choose "subtracted" to load the continuum-subtracted spectrum. With "original", the masked ranges of the automatic continuum come back on the plot, and a message says so. The fitted continuum does not load, so click "Fit Continuum" again. If the file has no continuum, the "subtracted" column is empty, and a message says so.
 
 ### Rovibrational Flux Mapping
 
@@ -164,7 +164,7 @@ Bring several images to one resolution in a single step.
   - Multi-Gaussian fitting for a complex line profile
   - Save a fit to a text file: the single-line fit, the multi-Gaussian fit, and the pixel fit of a Gaussian map. The columns are wavelength, original spectrum, fit, and original minus fit (the fit and the difference are NaN where no line was fitted). The single-line and multi-Gaussian files add a baseline column. In a multi-Gaussian file, this column is the continuum that was subtracted before the fit. The fit also has a local line (an offset and a slope) in each chunk, so the fit column can be lower than the baseline column. The plot of a multi-Gaussian fit draws the baseline that the fit used: the continuum plus the local line. The equivalent width uses this baseline. The flux stays in the unit of the cube
   - Save the fitted parameters of the single-line and multi-Gaussian fits to a text file (one row for each line)
-  - Load a saved fit again with "Load Fit" (single line, in the Gaussian Fit group) or "Load Fits" (multi-Gaussian, in the Lines & Fit group). The file that "Save Fit" writes holds the spectrum, the fit curve, the baseline, the Fit and Noise markers, and every fitted line with all its numbers (center, sigma, amplitude, their errors, the area, R², the catalog data, and the model of the chunk). It also says which continuum the baseline came from: the settings of an automatic continuum, or the points of a custom one. The multi-Gaussian fit uses the default settings of the automatic continuum when no continuum is fitted, and the file says so. The fit comes back as it was, with no new fit, and you can mark the same window again. The spectrum must have the same wavelengths as the fit. A Doppler shift that differs from the shift of the fit is refused, and the message says so. If no spectrum is open, "Load Fit" and "Load Fits" first load the spectrum that is in the fit file, and then show the fit. "Open Spectrum" also opens a fit file, but it loads the spectrum only, and a message says which button loads the fit. A fit file that an older version saved has no parameters and cannot be loaded.
+  - Load a saved fit again with "Load Fit" (single line, in the Gaussian Fit group) or "Load Fits" (multi-Gaussian, in the Lines & Fit group). The file that "Save Fit" writes holds the spectrum, the fit curve, the baseline, the Fit and Noise markers, and every fitted line with all its numbers (center, sigma, amplitude, their errors, the area, R², the catalog data, and the model of the chunk). It also says which continuum the baseline came from: the settings of an automatic continuum, or the points of a custom one. The multi-Gaussian fit uses the default settings of the automatic continuum when no continuum is fitted, and the file says so. The fit comes back as it was, with no new fit, and you can mark the same window again. The spectrum must have the same wavelengths as the fit. A Doppler shift that differs from the shift of the fit is refused, and the message says so. If no spectrum is open, "Load Fit" and "Load Fits" first load the spectrum that is in the fit file, and then show the fit. "Load Spectrum" also opens a fit file, but it loads the spectrum only, and a message says which button loads the fit. A fit file that an older version saved has no parameters and cannot be loaded.
   - Automatic baseline subtraction. The single-line fit uses the fitted continuum of the spectrum if there is one. If not, it uses a straight line between the two window edges. The results window shows which one was used.
   - Each spectrum (Full, Left, Right) keeps its own fit curves. The plot shows only the fits of the spectrum you are looking at, in the units of the plotted spectrum (also when the continuum is subtracted or the spectrum is normalized). Applying or reverting a wavelength shift clears the fits of that spectrum, because they were made on the old wavelengths. The multi-Gaussian window can be reopened without a new fit only if the lines, the spectrum, the wavelengths and the continuum have not changed.
   - Quality metrics (R², χ², FWHM, and area under the curve)
@@ -236,7 +236,7 @@ Bring several images to one resolution in a single step.
 
 ### Export Capabilities
 
-- **Continuum results (ASCII):** the "Save Spectrum" button saves the spectrum of the tab that is showing (Full, Left, or Right). To save a different spectrum, click its tab first. The file is tab-delimited and has five columns: wavelength, original spectrum, fitted continuum, continuum-subtracted spectrum, and "Plotted". The first four are raw flux. "Plotted" is the spectrum as the plot shows it: with the continuum subtracted if subtraction is on, and divided by the normalization number if Normalize or Self-Normalize is on. The `# Plotted` header line gives the steps and the number. The `# Spaxels` header line gives the number of spaxels in the sum. The flux is in the unit of the spectrum: Jy for a cube in MJy/sr (see the region statistics). A normalized "Plotted" column has no unit. A fit file that an earlier version saved in MJy/sr cannot be loaded on a spectrum in Jy. A message says so, and you save the fit again. A missing column (for example, no continuum is fitted yet) is written as `NaN`. The comment lines at the top of the file give the format, the source file, the instrument, the units, which continuum the file used, and the column names. For an automatic continuum, the line `# Continuum:` lists the settings that were used. For a custom continuum, it says "custom, natural cubic spline", and the line `# Continuum points:` lists the points, so the same curve can be made again. If the tab has no continuum, the line says "none". If the settings were not recorded, it says "unknown". In a script, use `save_spectrum(filename, cube, ...)`. It writes the same file. Give the continuum, and the settings or the points that made it, so that the header says which continuum the file used. Give `subtract_continuum=True` and a `divisor` to fill the plotted column as the GUI does. For a region, pass the spectrum from `extract_region_spectrum` and a sentence for `spaxels`.
+- **Continuum results (text file):** the "Save Spectrum" button saves the spectrum of the tab that is showing (Full, Left, or Right). To save a different spectrum, click its tab first. The file is tab-delimited and has five columns: wavelength, original spectrum, fitted continuum, continuum-subtracted spectrum, and "Plotted". The first four are raw flux. "Plotted" is the spectrum as the plot shows it: with the continuum subtracted if subtraction is on, and divided by the normalization number if Normalize or Self-Normalize is on. The `# Plotted` header line gives the steps and the number. The `# Spaxels` header line gives the number of spaxels in the sum. The flux is in the unit of the spectrum: Jy for a cube in MJy/sr (see the region statistics). A normalized "Plotted" column has no unit. A fit file that an earlier version saved in MJy/sr cannot be loaded on a spectrum in Jy. A message says so, and you save the fit again. A missing column (for example, no continuum is fitted yet) is written as `NaN`. The comment lines at the top of the file give the format, the source file, the instrument, the units, which continuum the file used, and the column names. For an automatic continuum, the line `# Continuum:` lists the settings that were used. For a custom continuum, it says "custom, natural cubic spline", and the line `# Continuum points:` lists the points, so the same curve can be made again. If the tab has no continuum, the line says "none". If the settings were not recorded, it says "unknown". In a script, use `save_spectrum(filename, cube, ...)`. It writes the same file. Give the continuum, and the settings or the points that made it, so that the header says which continuum the file used. Give `subtract_continuum=True` and a `divisor` to fill the plotted column as the GUI does. For a region, pass the spectrum from `extract_region_spectrum` and a sentence for `spaxels`.
 - **Residuals cube (FITS):** export of the 3D normalised residuals cube with full header metadata
 - **Flux maps:** export of the full-cube fitting results with the integrated flux estimates
 - **Contour coordinates (.txt):** export of the contour path vertices with the pixel and RA/Dec positions and the sigma-level labels
@@ -306,11 +306,12 @@ print(f"Line centre: {result.center:.4f} um, FWHM: {result.fwhm:.4f} um")
 
 ### Prerequisites
 
-- Python 3.13. The pinned versions in `requirements.txt` are tested on 3.13 only. Python 3.11 fails at the install step. If you do not have 3.13, use conda (see Setup). For an exact copy of the tested environment, install `requirements-lock.txt` instead of `requirements.txt`.
-- pip (the Python package installer)
+- Python 3.13. For an exact copy of the tested environment, install `requirements-lock.txt` instead of `requirements.txt`.
+- Conda, which installs Python 3.13 for you, in a separate environment. If you do not have it, install Miniconda.
+- Git, to install with pip, or to clone the repository and get updates
 - A 64-bit computer with Windows, Linux (Intel or AMD processor), or macOS (Intel or Apple Silicon). Linux on an ARM processor is not supported, because PyQt5 has no files for it.
 
-There are two ways to install. Use **pip** to run the program and to use the API from your own scripts and notebooks. Use a **copy of the repository** if you also want the sample cubes and the documentation, or if you want to change the code.
+There are two ways to install. Use **pip** to run the program and to use the API from your own scripts and notebooks. Use a **copy of the repository** if you also want the sample cubes and the documentation.
 
 ### Install with pip
 
@@ -335,7 +336,7 @@ conda activate ifu-analyzer
 ifu-analyzer
 ```
 
-In a script or a notebook that uses this environment, `from cube_explorer import api` works in any folder. A pip installation does not include the sample cubes or the documentation.
+You can also use the API in this environment, from any folder: `from cube_explorer import api` works in `python` and in your scripts. To use it in a notebook, first run `pip install ipykernel` in the environment, then select the `ifu-analyzer` environment as the kernel of the notebook. A pip installation does not include the sample cubes or the documentation.
 
 The program does not tell you when there is a new version, and it does not update itself. To update, activate the environment and run these two commands. The first gets the newest code, and the second gets any library whose version changed. `pip install --upgrade` alone can keep the old code without a message, when the version number of the program did not change.
 
@@ -346,7 +347,7 @@ pip install git+https://github.com/ilariapascucci/IFU-Analyzer
 
 To see which version you have, for example when you report a problem, run `pip show ifu-analyzer` in the environment.
 
-To remove the program, delete the environment. Downloaded HITRAN lines stay in the folder `.ifu-analyzer` in your home folder until you delete it.
+To remove the program, delete the environment. Downloaded HITRAN lines stay in the folder `.ifu-analyzer` in your home folder until you delete it. The folder is hidden on macOS and Linux. In the macOS Finder, press Command+Shift+Period to see it.
 
 ### Setup from a copy of the repository
 
@@ -357,25 +358,13 @@ git clone https://github.com/ilariapascucci/IFU-Analyzer.git
 cd IFU-Analyzer
 ```
 
-   After the clone, you are on the `main` branch. To switch to another branch, run `git checkout <branch-name>`.
-
    Without Git: open https://github.com/ilariapascucci/IFU-Analyzer, click **Code**, then **Download ZIP**. Extract the ZIP file and open a terminal in the extracted folder.
 
-2. Create an environment with Python 3.13. With conda, which installs Python for you:
+2. Create an environment with Python 3.13. Conda installs Python for you:
 
 ```bash
 conda create -n ifu-analyzer python=3.13
 conda activate ifu-analyzer
-```
-
-   Without conda, use `venv`. Python 3.13 must already be installed:
-
-```bash
-python -m venv venv
-# On Windows
-venv\Scripts\activate
-# On Unix or macOS
-source venv/bin/activate
 ```
 
 3. Install the dependencies. This can take several minutes:
@@ -383,8 +372,6 @@ source venv/bin/activate
 ```bash
 pip install -r requirements.txt
 ```
-
-   Optional: `pip install -e .` also installs this copy as a package. Then the `ifu-analyzer` command and `from cube_explorer import api` work in any folder, and they use the files of your copy, so `git pull` updates them.
 
 Core dependencies: `PyQt5`, `matplotlib`, `numpy`, `scipy`, `pandas`, `scikit-learn`, and `astropy`. `pymc` and `nutpie` are necessary for the Bayesian censored-regression fits (the rotational-diagram upper limits). `hitran-api` is necessary for live HITRAN database queries. Refer to `requirements.txt` for the full list with versions.
 
@@ -418,10 +405,10 @@ ifu-analyzer
 From a copy of the repository, run `python main.py` in the repository folder.
 
 2. Load and view the data:
-   - Click "Open Cube" and select a data cube. The file loads directly.
-   - You can open another cube in the same window. If the file cannot be loaded, a message says why, and the window stays as it was. A 1D spectrum is refused with a message to use "Open Spectrum". A new cube starts as a new start: the fits, the markers, the continuum, the Doppler shifts, the regions, the line lists, the Flux Map and Gaussian map caches, Normalize and Overplot, and the colormap and scale of the slices all go back to their defaults. The 2D window and the rotational diagram window stay open, because they do not use this cube.
+   - Click "Load Cube" and select a data cube. The file loads directly.
+   - You can open another cube in the same window. If the file cannot be loaded, a message says why, and the window stays as it was. A 1D spectrum is refused with a message to use "Load Spectrum". A new cube starts as a new start: the fits, the markers, the continuum, the Doppler shifts, the regions, the line lists, the Flux Map and Gaussian map caches, Normalize and Overplot, and the colormap and scale of the slices all go back to their defaults. The 2D window and the rotational diagram window stay open, because they do not use this cube.
    - Every open and save window starts in the folder of the last file that you opened or saved, and the application remembers that folder after you close it. A save window with a suggested file name uses the same folder. If the folder no longer exists, the window uses the default folder of your system. The save button of the plot toolbars starts in the same folder, but a file that you save with it does not change the folder of the other windows.
-   - To work on one spectrum with no cube, click "Open Spectrum" and select a text file or a 1D FITS table (for example a JWST x1d file) instead. If the window already shows a cube or a spectrum, the new spectrum opens in a new window, and the first window stays as it is. A file that gives its units and column names loads straight away. A JWST x1d file does: it loads with `FLUX` in Jy and the errors of `FLUX_ERROR`. The window has no choice of `SURF_BRIGHT` for such a file; in a script, give `y_column="SURF_BRIGHT"` to `load_spectrum`. For a file that does not give them all, a window asks which column is the wavelength, the flux, and the flux error, and what the units are. The window also opens for a file that "Save Spectrum" wrote, so that you can choose the column, for example "subtracted". It starts on "original". Rows that the `DQ` column marks as DO_NOT_USE are removed, and the window says so. A FITS file that holds a cube or an image is refused. In that window, say the instrument (and the NIRSpec grating) if you want the multi-Gaussian fit to use the resolving power of the instrument. Rows with no number are removed, and rows out of order are sorted. The window says so. Click "Header" to read the comment lines (the lines that start with #) of the file. For a FITS file, these are the header cards. A fit file loads as a spectrum only, and a message says which button loads the fit. To open a cube in a window that shows a spectrum, click "Open Cube".
+   - To work on one spectrum with no cube, click "Load Spectrum" and select a text file or a 1D FITS table (for example a JWST x1d file) instead. If the window already shows a cube or a spectrum, the new spectrum opens in a new window, and the first window stays as it is. A file that gives its units and column names loads straight away. A JWST x1d file does: it loads with `FLUX` in Jy and the errors of `FLUX_ERROR`. The window has no choice of `SURF_BRIGHT` for such a file; in a script, give `y_column="SURF_BRIGHT"` to `load_spectrum`. For a file that does not give them all, a window asks which column is the wavelength, the flux, and the flux error, and what the units are. The window also opens for a file that "Save Spectrum" wrote, so that you can choose the column, for example "subtracted". It starts on "original". Rows that the `DQ` column marks as DO_NOT_USE are removed, and the window says so. A FITS file that holds a cube or an image is refused. In that window, say the instrument (and the NIRSpec grating) if you want the multi-Gaussian fit to use the resolving power of the instrument. Rows with no number are removed, and rows out of order are sorted. The window says so. Click "Header" to read the comment lines (the lines that start with #) of the file. For a FITS file, these are the header cards. A fit file loads as a spectrum only, and a message says which button loads the fit. To open a cube in a window that shows a spectrum, click "Load Cube".
    - Use the spectrum plot (bottom) to move along the wavelength or velocity axis.
    - Click "Set Left Slice" and "Set Right Slice" to set the two slice views.
    - Adjust the colour scale and the colormap.
@@ -507,7 +494,7 @@ From a copy of the repository, run `python main.py` in the repository folder.
 
    > Click the `2D` button in the main window to open the viewer.
 
-   - Load an image with "Open 2D FITS (Left)" or "Open 2D FITS (Right)".
+   - Load an image with "Load 2D FITS (Left)" or "Load 2D FITS (Right)".
    - To see a different HDU of the same file, click "Header" on that panel and choose the HDU in the "HDU" list. An HDU with a 2D image (marked "image") also shows in the panel. For example, choose `NCOL` in a rotational-diagram map file to see the column density instead of the temperature.
    - The RA and Dec grid shows when an image loads, if the FITS header has a celestial WCS. Click the "Grid" button in the side column of a panel to hide or show it.
 
@@ -646,7 +633,7 @@ IFU-Analyzer/
 │   ├── gui_gaussian.py                       # Gaussian-fitting mixin (single-line, full-cube, multi-Gaussian)
 │   ├── gui_flux_map.py                       # Flux-map mixin
 │   ├── gui_spectrum.py                       # Spectrum-plot mixin (tabs, normalisation, overplot)
-│   ├── gui_spectrum_file.py                  # Open Spectrum, Load Fit and Load Fits buttons, spectrum-only mode, error bars
+│   ├── gui_spectrum_file.py                  # Load Spectrum, Load Fit and Load Fits buttons, spectrum-only mode, error bars
 │   ├── fit_file.py                           # Gaussian fit file writer and reader (GUI-free)
 │   ├── spectrum_file.py                      # Text-file spectrum reader (GUI-free)
 │   ├── gui_region_selection.py               # Shared region-selection controller (main window and 2D viewer)
