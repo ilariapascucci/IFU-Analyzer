@@ -816,7 +816,7 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
         Returns:
             None
         """
-        self.open_btn = QPushButton("Open FITS")
+        self.open_btn = QPushButton("Open Cube")
         self.open_btn.clicked.connect(self.load_cube)
         self.open_btn.setToolTip("Browse and load a FITS cube file")
 
@@ -1639,29 +1639,33 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
             None
         """
         fname, _ = open_file_name(
-            self, "Open FITS", filter="FITS files (*.fits *.fz *.fit)")
+            self, "Open Cube", filter="FITS files (*.fits *.fz *.fit)")
         if not fname:
             return
 
         try:
+            # Load into a spare object first, so a file that fails leaves this window as it is.
+            new_data = CubeData()
+            try:
+                new_data.load_from_file(fname)
+            except Exception as error:
+                if hasattr(new_data, 'hdul'):
+                    new_data.hdul.close()
+                message = self._spectrum_file_hint(fname) or f"Error loading file: {error}"
+                QMessageBox.critical(self, "Open Cube", message)
+                return
+            if new_data.spectrum is None or len(new_data.spectrum) == 0:
+                QMessageBox.warning(self, "Data Error", "Failed to compute spectrum from the data")
+                return
+
             # Clear all previous plots and selections
             self._clear_all_displays()
             # A new file starts as a new start: nothing of the old cube stays.
             self._reset_session_state()
 
-            # Free any existing memory
-            if hasattr(self, 'cube_data'):
-                self.cube_data.free_memory()
-
-            # Load the data
-            success = self.cube_data.load_from_file(fname)
-            if not success:
-                QMessageBox.warning(self, "Load Error", "Failed to load the FITS file")
-                return
-                
-            if self.cube_data.spectrum is None or len(self.cube_data.spectrum) == 0:
-                QMessageBox.warning(self, "Data Error", "Failed to compute spectrum from the data")
-                return
+            # Free the old data, then take the new data.
+            self.cube_data.free_memory()
+            self.cube_data = new_data
 
             # Copy spectrum. It is in spectrum_flux_unit (Jy for a cube in MJy/sr), as plain numbers.
             self.original_spectrum = np.array(extract_value_from_quantity(self.cube_data.spectrum), dtype=float)
@@ -1780,7 +1784,7 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
             None
 
         Returns:
-            None
+            window (CubeExplorer): The new window, or None if it could not be opened
         """
         try:
             new_win = CubeExplorer()
@@ -1788,8 +1792,10 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
             new_win.show()
             # Keep a reference so it isn't garbage collected
             self.child_windows.append(new_win)
+            return new_win
         except Exception as e:
             QMessageBox.warning(self, "New Window Error", f"Could not open a new window:\n{e}")
+            return None
 
 
     def show_header(self):

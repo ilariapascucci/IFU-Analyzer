@@ -296,7 +296,7 @@ def read_spectrum_fits(path):
         if table_hdu is None:
             if image_shapes:
                 raise ValueError(f"This FITS file holds an image or a cube {image_shapes[0]}, not a 1D spectrum. "
-                                 "Open a cube with Open FITS.")
+                                 "Open a cube with Open Cube.")
             raise ValueError("This FITS file has no table with a wavelength column (WAVELENGTH, WAVE or LAMBDA).")
 
         columns = []

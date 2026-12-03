@@ -62,7 +62,7 @@ Export the displayed spectrum as tab-delimited text:
 The **continuum** and **subtracted** columns hold values only after you fit a continuum for
 that tab (:doc:`continuum_subtraction`). Without a continuum, they are NaN. The **plotted** column
 is the spectrum as the plot shows it, with the subtraction and the normalization that are on.
-A spectrum that was loaded with flux errors also has an error column. **Load Spectrum** reads the
+A spectrum that was loaded with flux errors also has an error column. **Open Spectrum** reads the
 file back (:doc:`loading_data`).
 
 Exporting Slices and Regions
@@ -97,7 +97,7 @@ Exporting Gaussian Fit Maps
 Save maps created from pixel-by-pixel cube fitting:
 
 1. In the "Gaussian Parameter Maps" window, select the map in the **Parameter** dropdown
-2. Click **Save as FITS File**
+2. Click **Export as FITS**
 3. Specify filename
 
 Each map is a single-slice FITS file. The **Residuals** map is saved as a 3D cube
@@ -169,7 +169,7 @@ Each of these has its example on the page of its tool:
    * - **Save Cubes** (Pixel-by-Pixel)
      - ``save_continuum_cubes``
      - :doc:`continuum_subtraction`
-   * - **Save as FITS File** (Gaussian maps)
+   * - **Export as FITS** (Gaussian maps)
      - ``save_gaussian_map``, ``save_gaussian_maps``, ``export_residual_cube``
      - :doc:`gaussian_fitting_cube`
    * - **Export as FITS** (Flux Map)

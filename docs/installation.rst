@@ -192,7 +192,7 @@ IFU Analyzer accepts FITS files from supported instruments:
 
 To load data:
 
-1. Click **Open FITS** at the top of the window
+1. Click **Open Cube** at the top of the window
 2. Select your .fits file
 3. The application will auto-detect the instrument type
 

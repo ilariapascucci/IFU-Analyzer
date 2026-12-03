@@ -224,7 +224,7 @@ freely instead of reopening this dialog on every click.
 Exporting Maps as FITS
 ======================
 
-With a map selected in the dropdown, click **Save as FITS File**. Each map is written as a
+With a map selected in the dropdown, click **Export as FITS**. Each map is written as a
 single-slice FITS file you can reopen in the 2D viewer (:doc:`2d_viewer`) or in external
 tools.
 
@@ -235,7 +235,7 @@ window, ``NSUCC``/``NTOTAL`` for the number of successful fits and the number of
 .. note::
 
    **Residuals export as a 3D cube, not a 2D map.** Selecting **Residuals** and clicking
-   **Save as FITS File** writes the full normalized residual cube (shape
+   **Export as FITS** writes the full normalized residual cube (shape
    ``(n_wave, n_y, n_x)`` over the fit window, with ``BUNIT = 'Normalized residuals'``),
    even though the dialog only ever displays the middle wavelength slice.
 
@@ -321,7 +321,7 @@ the text of the window that opens when you click a pixel.
 
 **Exporting maps**
 
-``save_gaussian_map`` writes one map, as **Save as FITS File** does. ``save_gaussian_maps`` writes several
+``save_gaussian_map`` writes one map, as **Export as FITS** does. ``save_gaussian_maps`` writes several
 maps in a folder, and ``export_residual_cube`` writes the residual cube.
 
 .. literalinclude:: ../_snippets/gaussian_map_save.py

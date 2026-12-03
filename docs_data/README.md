@@ -110,7 +110,7 @@ All the files in `maps/convolution/` are on the pixel grid of S(1) (`ch3-long`, 
 | `spectra/continuum_fit/HH30_MIRI_fit_custom_continuum.txt` | The same spectrum with the custom continuum fit |
 | `spectra/continuum_fit/HH30_MIRI_subtract_custom_continuum.txt` | The same spectrum after the subtraction of the custom continuum |
 
-The header of each file shows the continuum and its settings. Open a spectrum with **Load Spectrum**.
+The header of each file shows the continuum and its settings. Open a spectrum with **Open Spectrum**.
 
 ## Data in other folders
 

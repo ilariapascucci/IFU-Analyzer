@@ -21,14 +21,15 @@ Normalize / Shift controls and plot at the bottom.
 
 The top bar has three sets of buttons. Thin lines separate the sets.
 
-- **Open FITS**: browse for and load a FITS data cube; the instrument is
+- **Open Cube**: browse for and load a FITS data cube; the instrument is
   auto-detected from the header. 2D images open in the 2D viewer, not here
 - **Header**: view the FITS header of the loaded file(s)
 - **Refresh** (arrow icon): asks "Reset the view?" first. If you confirm, it clears every
   plot, region selection, normalization, and Gaussian fit, then reloads the spectrum from
   the original data
 - **New window** (icon): open a second, independent Cube Explorer window
-- **Load Spectrum**: work on one spectrum from a file, with no cube (:doc:`loading_data`)
+- **Open Spectrum**: work on one spectrum from a file, with no cube. It opens in a new window if this
+  one already shows data (:doc:`loading_data`)
 - **Rotational Diagram**: open the :doc:`rotational diagram analyzer <rotational_diagram>`
 - **2D**: open the :doc:`2D FITS Dual Viewer <2d_viewer>`
 

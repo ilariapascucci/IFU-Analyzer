@@ -15,7 +15,7 @@ A: Follow these steps:
 2. Use the sample cubes in ``docs_data/cubes/`` (or your own FITS cube)
 3. Launch the application: ``ifu-analyzer`` after a pip installation, or ``python main.py`` from a copy of
    the repository
-4. Click **Open FITS** to load your first data cube
+4. Click **Open Cube** to load your first data cube
 5. Explore the interface and refer to :doc:`user_guide/index` for tutorials
 
 **Q: What FITS data can I use?**

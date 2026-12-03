@@ -33,12 +33,12 @@ _CUBE_ONLY_TIP = "A spectrum file has no cube, so this tool is not available."
 
 class GuiSpectrumFileMixin:
     """
-    Mixin class for the Load Spectrum button. It loads a text file or a 1D FITS table with a wavelength
+    Mixin class for the Open Spectrum button. It loads a text file or a 1D FITS table with a wavelength
     column, a flux column and an optional flux error column. The window then works on that one spectrum.
     """
 
     def _init_spectrum_file_controls(self):
-        """Create the Load Spectrum button and the Error bars check box.
+        """Create the Open Spectrum button and the Error bars check box.
 
         Args:
             None
@@ -46,11 +46,12 @@ class GuiSpectrumFileMixin:
         Returns:
             None
         """
-        self.load_spectrum_btn = QPushButton("Load Spectrum")
+        self.load_spectrum_btn = QPushButton("Open Spectrum")
         self.load_spectrum_btn.setToolTip(
             "Load a spectrum from a text file (txt or csv) or a 1D FITS table (for example a JWST x1d file) "
             "with wavelength, flux, and optional flux error. "
-            "The continuum and Gaussian tools then work on it, with no FITS cube.")
+            "The continuum and Gaussian tools then work on it, with no FITS cube. "
+            "If this window already shows data, the spectrum opens in a new window.")
         self.load_spectrum_btn.clicked.connect(self.load_spectrum)
 
         self.error_bars_checkbox = QCheckBox("Error bars")
@@ -64,9 +65,8 @@ class GuiSpectrumFileMixin:
         self._cube_only_tips = {}
 
     def load_spectrum(self):
-        """Ask for a text file or a FITS table, read it, and show its spectrum. A dialog asks for the columns
-        and the units. For a file that Save Spectrum wrote, the dialog starts on the original spectrum.
-        A fit file loads as a spectrum only. The message tells the user which button loads the fit.
+        """Ask for a text file or a FITS table, and show its spectrum. If this window already shows data,
+        the spectrum opens in a new window. A fit file loads as a spectrum only.
 
         Args:
             None
@@ -75,38 +75,64 @@ class GuiSpectrumFileMixin:
             None
         """
         fname, _ = open_file_name(
-            self, "Load Spectrum",
+            self, "Open Spectrum",
             filter="Spectrum files (*.txt *.csv *.tsv *.dat *.fits *.fit *.fts);;All files (*)")
         if not fname:
             return
 
-        opened = self._open_spectrum_file(fname, "Load Spectrum", choose_columns=True)
-        if opened is None:
+        chosen = self._read_spectrum_choice(fname, "Open Spectrum", choose_columns=True)
+        if chosen is None:
             return
+
+        # The new window opens only after the file is read, so Cancel or a bad file opens none.
+        target = self
+        if self.base_wavelength is not None:
+            target = self._open_new_window()
+            if target is None:
+                return
+        opened = target._show_spectrum_choice(*chosen, "Open Spectrum", choose_columns=True)
+        if opened is None:
+            if target is not self:
+                target.close()
+            return
+
         table, notes = opened
         fit_type = fit_type_of_comments(table.comments)
         if fit_type:
             notes.append(f"This file also holds a fit. Only the spectrum is loaded. "
                          f"To bring the fit back, use {FIT_BUTTON_TEXT[fit_type]}.")
         if notes:
-            QMessageBox.information(self, "Load Spectrum", "\n".join(notes))
+            QMessageBox.information(target, "Open Spectrum", "\n".join(notes))
 
     def _open_spectrum_file(self, fname, title, choose_columns=False):
-        """Read a text file or a FITS table and show its spectrum. Each problem is shown in a message box.
-        A file that Save Spectrum wrote loads with no question, unless choose_columns is True.
-        Then the dialog asks, and the flux column starts on "original". With the original column,
-        the masked ranges of the automatic continuum in the header come back on the plot.
+        """Read a text file or a FITS table and show its spectrum in this window.
+        Each problem is shown in a message box.
 
         Args:
             fname (str): Path of the text file or the FITS file
             title (str): Title of the dialog and of the message boxes
-            choose_columns (bool): True to let the user choose the columns of a file that Save Spectrum wrote,
-                for example "subtracted" in place of "original"
+            choose_columns (bool): True to let the user choose the columns of a file that Save Spectrum wrote
 
         Returns:
-            opened (tuple): (table, notes). table is the SpectrumTable that was read. notes is a list of
-                str that tell what was changed in the data or what came back from the header.
-                Returns None if nothing was loaded.
+            opened (tuple): (table, notes), as _show_spectrum_choice gives them, or None if nothing was loaded
+        """
+        chosen = self._read_spectrum_choice(fname, title, choose_columns)
+        if chosen is None:
+            return None
+        return self._show_spectrum_choice(*chosen, title, choose_columns)
+
+    def _read_spectrum_choice(self, fname, title, choose_columns=False):
+        """Read a spectrum file and get its column and unit settings. A dialog asks for them if necessary.
+        The window does not change.
+
+        Args:
+            fname (str): Path of the text file or the FITS file
+            title (str): Title of the message boxes
+            choose_columns (bool): True to also ask for a file that Save Spectrum wrote, for example to
+                choose "subtracted" in place of "original"
+
+        Returns:
+            chosen (tuple): (table, settings), or None if the file is bad or the user cancelled
         """
         try:
             table = read_spectrum_file(fname)
@@ -122,7 +148,22 @@ class GuiSpectrumFileMixin:
         except (OSError, ValueError) as error:
             QMessageBox.critical(self, title, f"The spectrum could not be loaded:\n{error}")
             return None
+        return table, settings
 
+    def _show_spectrum_choice(self, table, settings, title, choose_columns=False):
+        """Show a spectrum that _read_spectrum_choice read. With the original column of a Save Spectrum
+        file, the masked ranges of the automatic continuum in the header come back on the plot.
+
+        Args:
+            table (SpectrumTable): The table that was read
+            settings (dict): The column and unit settings
+            title (str): Title of the message boxes
+            choose_columns (bool): True if the user chose the columns of the file
+
+        Returns:
+            opened (tuple): (table, notes). notes is a list of str that tell what was changed in the data
+                or what came back from the header. Returns None if the spectrum could not be shown.
+        """
         try:
             self._clear_all_displays()
             self.cube_data.free_memory()
@@ -138,6 +179,22 @@ class GuiSpectrumFileMixin:
             return None
 
         return table, notes
+
+    def _spectrum_file_hint(self, fname):
+        """Message for a file that Open Cube could not load, if the file is a 1D spectrum.
+
+        Args:
+            fname (str): Path of the file
+
+        Returns:
+            hint (str): Text that sends the user to Open Spectrum, or an empty string
+        """
+        try:
+            read_spectrum_file(fname)
+        except Exception:
+            # Not a spectrum either, so the caller shows the error of the cube loader.
+            return ""
+        return "This file holds a 1D spectrum, not a cube. Use Open Spectrum to open it."
 
     def _restore_masks_from_header(self, comments, wave_unit):
         """Put the masked ranges that a Save Spectrum header gives back on the Full tab. The next refresh draws them.
@@ -512,7 +569,7 @@ class SpectrumLoadDialog(QDialog):
         super().__init__(parent)
         self.table = table
         start = default_settings(table)
-        self.setWindowTitle("Load Spectrum")
+        self.setWindowTitle("Open Spectrum")
         self.setMinimumWidth(560)
 
         layout = QVBoxLayout(self)

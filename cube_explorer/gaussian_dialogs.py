@@ -405,7 +405,7 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
         button_layout = QHBoxLayout()
         
         # Export current parameter button
-        export_btn = QPushButton("Save as FITS File")
+        export_btn = QPushButton("Export as FITS")
         export_btn.clicked.connect(self._export_current_parameter)
         button_layout.addWidget(export_btn)
 

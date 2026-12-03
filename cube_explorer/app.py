@@ -2,7 +2,7 @@
 Start the IFU Analyzer desktop application.
 
 The `ifu-analyzer` command, `python -m cube_explorer` and `python main.py` all call main().
-The window opens with a size of 1100x800 pixels. Click Open FITS to load a FITS data cube.
+The window opens with a size of 1100x800 pixels. Click Open Cube to load a FITS data cube.
 """
 
 import sys
