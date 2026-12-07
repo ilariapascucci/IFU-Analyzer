@@ -10,7 +10,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 from .gaussian_fitter import GaussianFitResult, build_gaussian_fit_curve, gaussian, marker_fields
-from .spectrum_file import _read_lines
+from .spectrum_file import _read_lines, shift_header_lines
 from .unit_converter import _string_to_astropy_unit
 
 FIRST_LINE = "IFU Analyzer Gaussian fit file, format 1"
@@ -165,7 +165,7 @@ def _line_row(entry, wavelength):
                _chunk_model_text(result.chunk_model), _text(result.message)])
 
 
-def fit_header_lines(instrument, tab, extra_lines=()):
+def fit_header_lines(instrument, tab, extra_lines=(), shift_factor=1.0):
     """Make the comment lines that every Gaussian fit and parameter file starts with.
     The window and the API both use this function, so their files are the same.
 
@@ -173,11 +173,13 @@ def fit_header_lines(instrument, tab, extra_lines=()):
         instrument (str): Instrument of the spectrum, or None.
         tab (str): Spectrum tab: 'full', 'left' or 'right'.
         extra_lines (list): More comment lines, without "#".
+        shift_factor (float): Doppler shift factor of the fitted wavelengths, 1.0 if not shifted.
 
     Returns:
         lines (list): The lines, without "#".
     """
-    return [f"Instrument: {instrument or 'Unknown'}", f"Spectrum tab: {tab}", *extra_lines]
+    return [f"Instrument: {instrument or 'Unknown'}", f"Spectrum tab: {tab}",
+            *shift_header_lines(shift_factor), *extra_lines]
 
 
 def single_fit_lines(result, baseline_source, continuum_lines=()):

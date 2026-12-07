@@ -367,6 +367,7 @@ class CubeData:
         """
         Load the spectrum that a text file gives, after the columns and units are chosen.
         This removes the rows that cannot be used, sorts the rows by wavelength, and converts nm to um.
+        A Doppler shift that the header gives comes back, so a new shift adds to it and a revert removes it.
 
         Args:
             table (SpectrumTable): The table that spectrum_file.read_spectrum_table gives
@@ -389,6 +390,13 @@ class CubeData:
             error=prepared["error"], medium=settings["medium"], instrument=settings["instrument"],
             grating=settings["grating"], object_name=settings["object"], filename=table.path)
         self.header_comments = list(table.comments)
+        # The wavelengths of the file are already shifted, so the unshifted ones are worked out from them.
+        shift = table.metadata.get("shift_factor", 1.0)
+        if not (np.isfinite(shift) and shift > 0):
+            notes.append("The wavelength shift in the header could not be read. The wavelengths are used as "
+                         "they are, and no shift is shown.")
+        elif shift != 1.0:
+            self.shift_factor, self.base_wavelength = shift, self.wavelength / shift
         wave = prepared["wavelength"] * factor
         print(f"[OK] Loaded {os.path.basename(table.path)}: spectrum file, {wave.size} wavelength points, "
               f"{wave.min():.4f} to {wave.max():.4f} {unit}")

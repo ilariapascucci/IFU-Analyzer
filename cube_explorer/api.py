@@ -104,6 +104,7 @@ def load_spectrum(filename, x_column=None, y_column=None, error_column=None, wav
     The file has a wavelength column, a flux column and an optional flux error column. The separator can
     be a tab, a comma, a semicolon or white space. Lines that start with "#" are comments. A file that
     "Save Spectrum" wrote gives its own units, instrument and column names. Any other text file needs wave_unit.
+    If it was saved with a Doppler shift, cube.shift_factor holds that shift, as the window does.
     A FITS table gives the unit of each column. For an x1d file the flux is FLUX in Jy, unless y_column is
     SURF_BRIGHT (MJy/sr). The error column and the flux unit then follow the flux column.
     The object has no cube. cube.spectrum, cube.wavelength, cube.header and cube.spectrum_error work as
@@ -722,7 +723,7 @@ def _continuum_header_lines(continuum_params, continuum_points):
     return list(CALLER_LINES)
 
 
-def _fit_file_header(header, wave_unit, tab, extra_lines):
+def _fit_file_header(header, wave_unit, tab, extra_lines, shift_factor):
     """Make the units and comment lines of a fit or parameter file, as the window writes them.
     The instrument comes from the header, and the tab is the spectrum that was fitted.
 
@@ -731,6 +732,7 @@ def _fit_file_header(header, wave_unit, tab, extra_lines):
         wave_unit (str): Wavelength unit, or None.
         tab (str): 'full', 'left' or 'right'.
         extra_lines (list): Lines about the fit, without "#".
+        shift_factor (float): Doppler shift factor of the fitted wavelengths.
 
     Returns:
         arguments (dict): The keyword arguments wave_unit, flux_unit and header_lines of the writers.
@@ -738,7 +740,23 @@ def _fit_file_header(header, wave_unit, tab, extra_lines):
     instrument = None if header is None else _detect_instrument_from_header(header)
     return {"wave_unit": _clean_wave_unit(wave_unit) if wave_unit else None,
             "flux_unit": header.get("BUNIT") if header is not None else None,
-            "header_lines": _fit_header_lines(instrument, tab, extra_lines)}
+            "header_lines": _fit_header_lines(instrument, tab, extra_lines, shift_factor)}
+
+
+def _check_shift_factor(shift_factor):
+    """Check a Doppler shift factor before it goes into a file.
+
+    Args:
+        shift_factor (float): The factor, for example cube.shift_factor.
+
+    Returns:
+        None
+
+    Raises:
+        ValueError: The factor is not a positive number.
+    """
+    if not (np.isfinite(shift_factor) and shift_factor > 0):
+        raise ValueError(f"shift_factor must be a positive number, not {shift_factor!r}.")
 
 
 def _check_tab(tab):
@@ -761,7 +779,7 @@ def _check_tab(tab):
 def fit_gaussian(wavelength, spectrum, x1, x2, line_name=None, peak_x=None,
              header=None, wave_unit=None, save_path=None, parameters_path=None,
              continuum=None, noise_min=None, noise_max=None, continuum_params=None,
-             continuum_points=None, tab='full'):
+             continuum_points=None, tab='full', shift_factor=1.0):
     """Fit a Gaussian to an emission line in a spectrum, as Fit Gaussian does.
     x1, peak_x and x2 are the Fit Left, Peak and Fit Right markers of the window,
     and all three are necessary.
@@ -806,6 +824,8 @@ def fit_gaussian(wavelength, spectrum, x1, x2, line_name=None, peak_x=None,
         continuum_points (list, optional): The points that made ``continuum`` with fit_custom_continuum,
             for the saved files.
         tab (str): The spectrum that this is, for the saved files: 'full', 'left' or 'right'.
+        shift_factor (float): The Doppler shift of ``wavelength``, for the saved files. Give
+            ``cube.shift_factor`` after apply_doppler_shift. The window records it by itself.
 
     Returns:
         GaussianFitResult: Object with ``amplitude``, ``center``, ``sigma``,
@@ -828,7 +848,8 @@ def fit_gaussian(wavelength, spectrum, x1, x2, line_name=None, peak_x=None,
     Raises:
         ValueError: If ``peak_x`` is not given, no wavelength samples lie between ``x1`` and ``x2``,
             every flux value in that window is NaN, the noise region has fewer than 4 finite points,
-            both continuum_params and continuum_points are given, or tab is not known.
+            both continuum_params and continuum_points are given, tab is not known, or shift_factor
+            is not a positive number.
     """
     wl = _as_float_array(wavelength)
     fl, header = _spectrum_and_header(spectrum, header)
@@ -843,6 +864,7 @@ def fit_gaussian(wavelength, spectrum, x1, x2, line_name=None, peak_x=None,
     if peak_x is None:
         raise ValueError("Give peak_x, the Peak marker. The window needs Fit Left, Peak and Fit Right.")
     _check_tab(tab)
+    _check_shift_factor(shift_factor)
     in_window = (wl >= x1) & (wl <= x2)
     if not np.any(in_window):
         raise ValueError(
@@ -880,7 +902,7 @@ def fit_gaussian(wavelength, spectrum, x1, x2, line_name=None, peak_x=None,
             continuum_lines = (_continuum_header_lines(continuum_params, continuum_points)
                                if continuum is not None else [])
             file_header = _fit_file_header(header, wave_unit, tab,
-                                           _single_fit_lines(result, baseline_text, continuum_lines))
+                                           _single_fit_lines(result, baseline_text, continuum_lines), shift_factor)
             entries = [{'kind': 'line', 'line': {}, 'result': result}]
             if save_path is not None:
                 _save_gaussian_fit_internal(save_path, wl, fl, [], entries=entries, fit_type='single',
@@ -908,7 +930,8 @@ def fit_multi_gaussian(wavelength, spectrum, molecule=None, wavelength_min=None,
                      isotopologue=1, v_upper=None, v_lower=None,
                      header=None, wave_unit=None, continuum=None, contam_catalog=None,
                      save_path=None, parameters_path=None, excluded_wavelengths=None, lines=None,
-                     mask_ranges=None, continuum_params=None, continuum_points=None, tab='full'):
+                     mask_ranges=None, continuum_params=None, continuum_points=None, tab='full',
+                     shift_factor=1.0):
     """Fit many lines together, as Multi-Gauss does. The lines come from HITRAN (molecule) or
     from a list that you give (lines). Every line and any contaminant in its chunk fit at the same
     time, so they do not claim the same flux twice.
@@ -960,6 +983,8 @@ def fit_multi_gaussian(wavelength, spectrum, molecule=None, wavelength_min=None,
         continuum_params (dict, optional): The settings that made ``continuum``, for the saved files
         continuum_points (list, optional): The points that made a custom ``continuum``, for the saved files
         tab (str): The spectrum that this is, for the saved files: 'full', 'left' or 'right'
+        shift_factor (float): The Doppler shift of ``wavelength``, for the saved files. Give
+            ``cube.shift_factor`` after apply_doppler_shift
 
     Returns:
         list: List of dicts with fit results for each line (the attribute ``contaminants`` has the
@@ -986,8 +1011,8 @@ def fit_multi_gaussian(wavelength, spectrum, molecule=None, wavelength_min=None,
         RuntimeError: if the HITRAN fetch fails, or HITRAN does not know the molecule
         ValueError: if molecule and lines are both given or both missing, the lines have more than one
             species, a wavelength of excluded_wavelengths has no line within 0.001 um, the list leaves out
-            every line, mask_ranges is given with continuum, or continuum_params or continuum_points is
-            given without continuum
+            every line, mask_ranges is given with continuum, continuum_params or continuum_points is
+            given without continuum, or shift_factor is not a positive number
     """
     if (molecule is None) == (lines is None):
         raise ValueError("Give molecule (as Fetch HITRAN) or lines (as Import Lines), and not both.")
@@ -996,6 +1021,7 @@ def fit_multi_gaussian(wavelength, spectrum, molecule=None, wavelength_min=None,
     if continuum is None and (continuum_params is not None or continuum_points is not None):
         raise ValueError("continuum_params and continuum_points describe a continuum. Give continuum too.")
     _check_tab(tab)
+    _check_shift_factor(shift_factor)
     wl = _as_float_array(wavelength)
     sp, header = _spectrum_and_header(spectrum, header)
 
@@ -1065,7 +1091,7 @@ def fit_multi_gaussian(wavelength, spectrum, molecule=None, wavelength_min=None,
         if n_fitted == 0:
             warnings.warn(f"No {molecule} line fit succeeded, so no file was written")
         else:
-            file_header = _fit_file_header(header, wave_unit, tab, continuum_lines)
+            file_header = _fit_file_header(header, wave_unit, tab, continuum_lines, shift_factor)
             # The order of the window: fitted lines along the spectrum, then the lines that could not be fit.
             entries = (
                 [{'kind': 'line', 'line': line, 'result': result} for line, result in fit_pairs if result.success]

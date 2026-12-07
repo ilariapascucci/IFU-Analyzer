@@ -255,7 +255,10 @@ class GuiSpectrumFileMixin:
         """
         cube_data = self.cube_data
         self.original_spectrum = np.array(extract_value_from_quantity(cube_data.spectrum), dtype=float)
-        self.base_wavelength = np.array(extract_value_from_quantity(cube_data.wavelength), dtype=float)
+        # A file that was saved shifted keeps its shift, and the unshifted wavelengths are the base.
+        unshifted = cube_data.wavelength if cube_data.base_wavelength is None else cube_data.base_wavelength
+        self.base_wavelength = np.array(extract_value_from_quantity(unshifted), dtype=float)
+        self.spectrum_shift_factor["full"] = cube_data.shift_factor
 
         name = os.path.basename(cube_data.filename)
         instrument = f"{cube_data.instrument}, " if cube_data.instrument else ""

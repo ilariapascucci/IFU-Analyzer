@@ -166,7 +166,8 @@ def _parse_comment(line, metadata):
         try:
             metadata["shift_factor"] = float(value.split()[0])
         except (ValueError, IndexError):
-            pass
+            # NaN marks a value that cannot be read, so the loader can tell the user.
+            metadata["shift_factor"] = float('nan')
     elif key == "wavelength shift":
         # Older files give the factor on the same line, as "... km/s, factor 0.9998".
         factor = re.search(r'factor\s+([-+0-9.eE]+)', value)
@@ -598,6 +599,23 @@ def plotted_description(subtracted, divisor, divisor_note, normalization_on):
     return "; ".join(steps) if steps else "same as Original (no subtraction, no normalization)"
 
 
+def shift_header_lines(shift_factor):
+    """Make the two header lines that record the Doppler shift of a saved file. Load Spectrum reads
+    the factor back, so every file that holds a spectrum writes these lines.
+
+    Args:
+        shift_factor (float): Doppler shift factor of the wavelength axis, 1.0 if not shifted
+
+    Returns:
+        lines (list): The shift in km/s and the factor, without "#"
+    """
+    velocity = doppler_factor_to_velocity(shift_factor)
+    # 0.0 stops a rounding error from printing "-0".
+    velocity = 0.0 if abs(velocity) < 5e-7 else velocity
+    return [f"Wavelength shift: {velocity:.6f}".rstrip('0').rstrip('.') + " km/s",
+            f"Wavelength shift factor: {shift_factor:.12g}"]
+
+
 def spectrum_header_lines(tab, spaxels, wave_unit, flux_unit, plotted_text, divisor, shift_factor,
                           continuum_lines, has_error=False, header=None, instrument=None, filename=None):
     """Build the comment lines at the top of a saved spectrum file.
@@ -625,8 +643,6 @@ def spectrum_header_lines(tab, spaxels, wave_unit, flux_unit, plotted_text, divi
     instrument = instrument or "Unknown"
     medium = spectral_axis_medium(header) or "unknown"
 
-    shift_velocity = doppler_factor_to_velocity(shift_factor)
-
     lines = ["# IFU Analyzer spectrum file, format 1"]
     if filename:
         lines.append(f"# Source file: {os.path.basename(filename)}")
@@ -639,10 +655,7 @@ def spectrum_header_lines(tab, spaxels, wave_unit, flux_unit, plotted_text, divi
     lines.append(f"# Spaxels: {spaxels}")
     lines.append(f"# Wavelength unit: {wave_unit}")
     lines.append(f"# Wavelength medium: {medium}")
-    # 0.0 stops a rounding error from printing "-0".
-    shift_velocity = 0.0 if abs(shift_velocity) < 5e-7 else shift_velocity
-    lines.append(f"# Wavelength shift: {shift_velocity:.6f}".rstrip('0').rstrip('.') + " km/s")
-    lines.append(f"# Wavelength shift factor: {shift_factor:.12g}")
+    lines.extend(f"# {text}" for text in shift_header_lines(shift_factor))
     lines.append(f"# Flux unit: {flux_unit}")
     lines.extend(f"# {text}" for text in continuum_lines)
     lines.append(f"# Plotted: {plotted_text}")

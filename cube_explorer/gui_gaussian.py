@@ -811,7 +811,8 @@ class GuiGaussianMixin:
             'wave_unit': clean_wave_unit(getattr(self.cube_data, 'wave_unit', 'µm')),
             'flux_unit': getattr(self.cube_data, 'spectrum_flux_unit', None) or None,
             'header_lines': fit_header_lines(getattr(self.cube_data, 'instrument', 'Unknown'),
-                                             self.active_spectrum_tab, extra_lines),
+                                             self.active_spectrum_tab, extra_lines,
+                                             self.spectrum_shift_factor.get(self.active_spectrum_tab, 1.0)),
         }
 
     def _save_gaussian_fit_curve(self, parent, entries, fit_input, default_name, extra_lines=(),
