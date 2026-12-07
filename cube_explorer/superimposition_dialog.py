@@ -4,6 +4,7 @@ Windows that draw contours and colormap images over one base image. Batch Superi
 reads 2D FITS files that the user picks in the window. Pair Superimposition uses the two
 images of the viewer panels and draws on the panel of the base row. Each table row is one
 layer. Row 1 is the base image, and every other row is placed on it by its sky coordinates.
+A row can have a shift in RA and Dec, to correct a pointing offset of its instrument.
 Each image keeps its own pixel shapes and values. No pixel values are averaged.
 """
 
@@ -11,6 +12,7 @@ import math
 import os
 from dataclasses import dataclass, field, replace
 
+import astropy.units as u
 import matplotlib
 import numpy as np
 from astropy.io import fits
@@ -57,9 +59,10 @@ FINE_GRID_POINTS = 1600
 # Layers stack in table order below drawing level 1, so panel contours and regions stay on top.
 LAYER_ZORDER_STEP = 0.001
 COLUMNS = ["#", "Mode", "Source", "Color", "Line Style", "Thickness", "Levels (σ)", "Sigma",
-           "Colormap", "Scale", "Alpha", "Rotation", "View", ""]
+           "Colormap", "Scale", "Alpha", 'Shift RA (")', 'Shift Dec (")', "Rotation", "View", ""]
 COL_NUM, COL_MODE, COL_SOURCE, COL_COLOR, COL_STYLE, COL_THICK, COL_LEVELS, COL_SIGMA, \
-    COL_CMAP, COL_SCALE, COL_ALPHA, COL_ROTATION, COL_VIEW, COL_DELETE = range(len(COLUMNS))
+    COL_CMAP, COL_SCALE, COL_ALPHA, COL_RA_SHIFT, COL_DEC_SHIFT, COL_ROTATION, COL_VIEW, \
+    COL_DELETE = range(len(COLUMNS))
 
 
 @dataclass
@@ -81,6 +84,8 @@ class SuperimpositionRow:
         contour_alpha (float): Contour line opacity from 0.1 to 1.0. Used by Contour only.
         rotation (float): Rotation of the figure in degrees. A positive value is clockwise.
             Only row 1 can have one. The other rows are placed on row 1 and turn with it.
+        ra_shift (float): Move of the layer to the east on the sky, in arcseconds. Not for row 1.
+        dec_shift (float): Move of the layer to the north on the sky, in arcseconds. Not for row 1.
     """
 
     mode: str = MODE_CONTOUR
@@ -95,6 +100,8 @@ class SuperimpositionRow:
     alpha: float = 0.5
     contour_alpha: float = CONTOUR_ALPHA
     rotation: float = 0.0
+    ra_shift: float = 0.0
+    dec_shift: float = 0.0
 
 
 def load_superimposition_image(path):
@@ -172,6 +179,51 @@ def rotated_source(source, angle):
     return {**source, "image": array_out, "wcs": wcs_out}
 
 
+def shifted_source(source, ra_shift, dec_shift):
+    """Move an image on the sky. Only the reference position of its WCS changes, so the pixel
+    values, the file and the header stay the same. The shift is an angle on the sky along
+    the ICRS axes, so the cos(Dec) factor of the right ascension is already included.
+
+    Args:
+        source (dict): Image data with the keys image, wcs, header and filename.
+        ra_shift (float): Move to the east in arcseconds.
+        dec_shift (float): Move to the north in arcseconds.
+
+    Returns:
+        shifted (dict): The same keys as source. It is source itself when both shifts are 0.
+    """
+    if not ra_shift and not dec_shift:
+        return source
+    wcs = source["wcs"].celestial.deepcopy()
+    reference = wcs.pixel_to_world(*(wcs.wcs.crpix - 1))
+    moved = reference.icrs.spherical_offsets_by(ra_shift * u.arcsec, dec_shift * u.arcsec)
+    moved = moved.transform_to(reference.frame).spherical
+    crval = np.array(wcs.wcs.crval)
+    crval[wcs.wcs.lng] = moved.lon.deg
+    crval[wcs.wcs.lat] = moved.lat.deg
+    wcs.wcs.crval = crval
+    return {**source, "wcs": wcs}
+
+
+def _note_shifts(ax, numbered_rows):
+    """Write the shifts on the axes, so a figure never hides that a layer was moved.
+
+    Args:
+        ax (matplotlib.axes.Axes): Axes that show the layers.
+        numbered_rows (list): Tuples of a row number and its SuperimpositionRow.
+
+    Returns:
+        artists (list): The text, or an empty list when no row has a shift.
+    """
+    lines = [f'Row {number}: RA {row.ra_shift:+.3f}", Dec {row.dec_shift:+.3f}"'
+             for number, row in numbered_rows if row.ra_shift or row.dec_shift]
+    if not lines:
+        return []
+    return [ax.text(0.02, 0.02, "\n".join(["Shifted from WCS"] + lines), transform=ax.transAxes,
+                    ha="left", va="bottom", fontsize=8, color="white", zorder=20,
+                    bbox={"facecolor": "black", "alpha": 0.6, "edgecolor": "none"})]
+
+
 def _row_levels(source, row, label):
     """Give the contour levels of one row, and stop when one of them cannot be drawn.
 
@@ -197,8 +249,8 @@ def _row_levels(source, row, label):
 def check_layers(images, rows):
     """Check the rows before anything is drawn, so a refused figure changes nothing.
 
-    A row above row 1 is placed by its sky coordinates, so it cannot turn by itself. Every level
-    of a Contour row must be inside the data of its image.
+    A row above row 1 is placed by its sky coordinates, so it cannot turn by itself. Row 1 cannot
+    be shifted. Every level of a Contour row must be inside the data of its image.
 
     Args:
         images (dict): Image data, keyed by the source of a row.
@@ -208,9 +260,15 @@ def check_layers(images, rows):
         None
 
     Raises:
-        ValueError: A row after row 1 has a rotation, or a Contour row has levels that cannot be drawn.
+        ValueError: Row 1 has a shift, a shift is not a finite number, a row after row 1 has a
+            rotation, or a Contour row has levels that cannot be drawn.
     """
+    if rows and (rows[0].ra_shift or rows[0].dec_shift):
+        raise ValueError("Row 1: the base image cannot be shifted, because the shifts of the other rows "
+                         "are measured from it. Set row 1 to 0 and shift the other rows.")
     for number, row in enumerate(rows[1:], start=2):
+        if not np.isfinite([row.ra_shift, row.dec_shift]).all():
+            raise ValueError(f"Row {number}: the shift must be a number of arcseconds.")
         if row.rotation:
             raise ValueError(f"Row {number}: rotation is not possible over the base image, because each layer "
                              f"is placed by its sky coordinates. Set row {number} to 0\u00b0. "
@@ -272,7 +330,7 @@ def _draw_image(ax, source, row, frame, zorder=0):
 
 
 def _draw_layer(ax, images, base, frame, row, number):
-    """Draw one row above row 1, at the place that its sky coordinates give.
+    """Draw one row above row 1, at the place that its sky coordinates and its shift give.
 
     A Contour row and an Image row both use the WCS and the pixels of their own source.
     The row number sets the drawing level, so each row covers the rows above it in the table.
@@ -291,7 +349,7 @@ def _draw_layer(ax, images, base, frame, row, number):
     Raises:
         ValueError: The row has wrong settings, or an Image row has no sky area in common with the base.
     """
-    source = images[row.source]
+    source = shifted_source(images[row.source], row.ra_shift, row.dec_shift)
     zorder = number * LAYER_ZORDER_STEP
     if row.mode == MODE_CONTOUR:
         return _draw_contour_row(ax, source, row, f"Row {number}", transform=ax.get_transform(source["wcs"]),
@@ -307,7 +365,7 @@ def draw_layers(ax, images, rows):
     """Draw every row after the first one on axes that already show the base image.
 
     The first row is not drawn here. The rotation of row 1 turns the grid of the axes.
-    Call check_layers first.
+    A note on the axes gives every shift. Call check_layers first.
 
     Args:
         ax (matplotlib.axes.Axes): WCS axes that show the base image.
@@ -316,7 +374,7 @@ def draw_layers(ax, images, rows):
         rows (list): SuperimpositionRow objects, from the base layer to the top layer.
 
     Returns:
-        artists (list): The images and contour sets that were drawn.
+        artists (list): The images, the contour sets and the shift note that were drawn.
 
     Raises:
         ValueError: There is no row, the first row is not an Image row, a row has wrong
@@ -325,7 +383,8 @@ def draw_layers(ax, images, rows):
     base_row = _base_row(rows)
     base = images[base_row.source]
     frame = rotated_source(base, base_row.rotation)
-    return [_draw_layer(ax, images, base, frame, row, number) for number, row in enumerate(rows[1:], start=2)]
+    artists = [_draw_layer(ax, images, base, frame, row, number) for number, row in enumerate(rows[1:], start=2)]
+    return artists + _note_shifts(ax, list(enumerate(rows[1:], start=2)))
 
 
 def _set_frame(ax, shape):
@@ -427,6 +486,7 @@ def draw_row_view(fig, images, rows, number):
     artist = _draw_layer(ax, images, base, frame, row, number)
     if row.mode == MODE_IMAGE:
         _add_colorbar(fig, ax, artist, images[row.source]["header"])
+    _note_shifts(ax, [(number, row)])
     _set_frame(ax, frame["image"].shape)
     ax.set_title(images[row.source]["filename"], fontsize=9)
 
@@ -473,6 +533,7 @@ class SuperimpositionWindow(QDialog):
     INFO = ("+ Add FITS Files selects one or more 2D FITS files. Each file becomes an Image row. Row 1 is the base image. "
             "Every other row is placed on row 1 by its sky coordinates (WCS), whatever the orientation of its file. "
             "Each image keeps its own pixel size. "
+            "Shift RA and Shift Dec move a row to the east and to the north, in arcseconds. "
             "Each next row goes on top of the rows above it. Drag the = of a row, or type a new number in the # column, to change the order. "
             "Change the Mode of a row to Contour to draw lines at sigma levels of its file instead "
             "of a colormap. Alpha is the opacity of a layer. Rotation turns the whole figure. Set it in row 1, "
@@ -537,7 +598,7 @@ class SuperimpositionWindow(QDialog):
         bottom.addWidget(self.produce_btn)
         layout.addLayout(bottom)
 
-        fit_to_screen(self, 1350, 420)
+        fit_to_screen(self, 1600, 420)
 
     def _add_row(self):
         """Ask for FITS files and add one Image row at the bottom for each file.
@@ -609,8 +670,8 @@ class SuperimpositionWindow(QDialog):
         self._set_row_order([self.rows[index] for index in order])
 
     def _set_row_order(self, new_rows):
-        """Use a new order of the rows, then build the table again. A Contour row cannot be row 1,
-        so the old order stays when it would be.
+        """Use a new order of the rows, then build the table again. A Contour row or a row with a
+        shift cannot be row 1, so the old order stays when it would be.
 
         Args:
             new_rows (list): The same SuperimpositionRow objects in the new order.
@@ -620,6 +681,10 @@ class SuperimpositionWindow(QDialog):
         """
         if new_rows[0].mode != MODE_IMAGE:
             QMessageBox.warning(self, "Base Image", "Row 1 is the base image. A Contour row cannot be the base.")
+        elif new_rows[0].ra_shift or new_rows[0].dec_shift:
+            QMessageBox.warning(self, "Base Image",
+                                "Row 1 is the base image, and it cannot be shifted. Set the shift of this "
+                                "row to 0 first.")
         else:
             self.rows = new_rows
         self._rebuild_table()
@@ -654,7 +719,8 @@ class SuperimpositionWindow(QDialog):
 
     def _delete_row(self, row):
         """Remove one row. A file that no row uses any more leaves the memory.
-        Row 1 is not removed when row 2 is a Contour row, because that row cannot be the base.
+        Row 1 is not removed when row 2 is a Contour row or has a shift, because row 2 cannot
+        then be the base.
 
         Args:
             row (SuperimpositionRow): Row to remove.
@@ -666,6 +732,11 @@ class SuperimpositionWindow(QDialog):
             QMessageBox.warning(self, "Base Image",
                                 "Row 2 is a Contour row, and it cannot be the base image. "
                                 "Change row 2 to Image, or remove it first.")
+            return
+        if self.rows.index(row) == 0 and len(self.rows) > 1 and (self.rows[1].ra_shift or self.rows[1].dec_shift):
+            QMessageBox.warning(self, "Base Image",
+                                "Row 2 has a shift, and the base image cannot be shifted. "
+                                "Set the shift of row 2 to 0, or remove it first.")
             return
         self.rows.remove(row)
         if not self.rows:
@@ -750,6 +821,22 @@ class SuperimpositionWindow(QDialog):
                              "A lower value shows what is below.")
             alpha.valueChanged.connect(lambda v, r=row, n=alpha_name: setattr(r, n, v))
             self.table.setCellWidget(index, COL_ALPHA, alpha)
+            for column, name, direction in ((COL_RA_SHIFT, "ra_shift", "east"), (COL_DEC_SHIFT, "dec_shift", "north")):
+                shift = QDoubleSpinBox()
+                shift.setRange(-3600.0, 3600.0)
+                shift.setDecimals(3)
+                shift.setSingleStep(0.05)
+                shift.setValue(getattr(row, name))
+                shift.setAlignment(Qt.AlignCenter)
+                shift.setMinimumWidth(80)
+                if index == 0:
+                    shift.setEnabled(False)
+                    shift.setToolTip("The base image does not move. The shifts of the other rows are measured from it.")
+                else:
+                    shift.setToolTip(f"Moves this row to the {direction} on the sky, in arcseconds. A negative value "
+                                     "moves it the opposite way. The file and the pixel values do not change.")
+                    shift.valueChanged.connect(lambda v, r=row, n=name: setattr(r, n, v))
+                self.table.setCellWidget(index, column, shift)
             rotation = QDoubleSpinBox()
             rotation.setRange(-360.0, 360.0)
             rotation.setSingleStep(5.0)
@@ -946,6 +1033,7 @@ class PairSuperimpositionWindow(SuperimpositionWindow):
     TITLE = "Pair Superimposition"
     INFO = ("Row 1 is the base panel. Every other row is placed on it by its sky coordinates (WCS), whatever the "
             "orientation of its image, and each image keeps its own pixel size. "
+            "Shift RA and Shift Dec move a row to the east and to the north, in arcseconds. "
             "Each next row goes on top of the rows above it. Source is the Left or the "
             "Right panel. Change the Mode of a row to Contour to draw lines instead of a colormap. Drag the = of a row, or type a new number in the # column, to change the order. "
             "Double-click View to show one row alone, at its place in the figure. Alpha is the opacity of a layer. "

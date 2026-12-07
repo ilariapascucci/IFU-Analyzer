@@ -1410,7 +1410,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         self._batch_superimposition_window.activateWindow()
 
     def _superimposition_artists(self, plotter):
-        """Find the images and contour sets that Pair Superimposition drew on a panel.
+        """Find the images, contour sets and shift note that Pair Superimposition drew on a panel.
 
         Args:
             plotter (SlicePlotter): Panel plotter to search.
@@ -1420,7 +1420,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         """
         if plotter.ax is None:
             return []
-        return [artist for artist in list(plotter.ax.images) + list(plotter.ax.collections)
+        return [artist for artist in list(plotter.ax.images) + list(plotter.ax.collections) + list(plotter.ax.texts)
                 if getattr(artist, "_is_superimposition", False)]
 
     def _panels_with_superimposition(self):
