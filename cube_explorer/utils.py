@@ -627,12 +627,39 @@ def rotate_image_with_wcs(image, wcs_in, total_angle):
     return array_out, wcs_out
 
 
+# Header keyword for the rotation that this app gave an image. The name is its own, so that a
+# keyword of an observatory is never read as a rotation of the app.
+ROTATION_KEY = "IFUAROT"
+
+
+def header_rotation(header):
+    """Give the rotation that a header records, from the original image, in degrees.
+
+    Args:
+        header (astropy.io.fits.Header): Header of a 2D image.
+
+    Returns:
+        angle (float): Rotation in degrees. A positive value is clockwise. 0.0 if there is no record.
+
+    Raises:
+        ValueError: The keyword is there, but it is not a finite number.
+    """
+    value = header.get(ROTATION_KEY, 0.0)
+    try:
+        angle = float(value)
+    except (TypeError, ValueError):
+        angle = float("nan")
+    if not np.isfinite(angle):
+        raise ValueError(f"The rotation in the header ({ROTATION_KEY} = {value!r}) is not a number.")
+    return angle
+
+
 def rotate_image_with_header(image, header, total_angle):
     """Turn a 2D image and write the matching header, like the Rotate button of the 2D viewer.
 
-    The WCS keywords of the header are replaced with the keywords of the turned WCS, and the
-    size keywords follow the new array. The other keywords stay. The 2D viewer calls this
-    function, and so does the API function rotate_image.
+    The WCS keywords are replaced with those of the turned WCS, and the size keywords follow the
+    new array. ROTATION_KEY adds this angle to a rotation that the header already records.
+    The other keywords stay. The 2D viewer calls this function, and so does rotate_image.
 
     Args:
         image (numpy.ndarray): 2D array of pixel values, with the image as it was loaded.
@@ -644,11 +671,13 @@ def rotate_image_with_header(image, header, total_angle):
         header_out (astropy.io.fits.Header): A copy of header for array_out. header does not change.
 
     Raises:
-        ValueError: The header has no complete sky coordinates.
+        ValueError: The header has no complete sky coordinates, or its recorded rotation is not a number.
     """
     problem = sky_wcs_problem(header)
     if problem is not None:
         raise ValueError(f"Rotate needs complete sky coordinates. {problem}")
+    # Kept from -180 to 180, so many rotations do not grow the number.
+    net_angle = round((header_rotation(header) + total_angle + 180.0) % 360.0 - 180.0, 6)
     wcs_in_full = WCS(header)
 
     if wcs_in_full.pixel_n_dim > 2:
@@ -675,6 +704,7 @@ def rotate_image_with_header(image, header, total_angle):
         del new_header['NAXIS3']
     if 'WCSAXES' in new_header:
         new_header['WCSAXES'] = 2
+    new_header[ROTATION_KEY] = (net_angle, "[deg] IFU Analyzer rotation, + is clockwise")
     return array_out, new_header
 
 

@@ -46,6 +46,7 @@ from .icon_loader import set_button_icon
 from .utils import (
     detect_instrument, detect_instrument_from_header, psf_fwhm_arcsec, get_pixel_size_arcsec, make_2d_wcs,
     is_per_pixel_flux_unit, wcs_footprints_overlap, rotate_image_with_header,
+    ROTATION_KEY, header_rotation,
     select_2d_image, CubeFileError, viewer_wcs, contour_levels, check_levels_inside_data,
 )
 from .unit_converter import clean_flux_unit, is_per_solid_angle_unit, has_sky_keywords, sky_wcs_problem
@@ -863,8 +864,8 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         dialog.setWindowTitle(f"Rotate {target.capitalize()} Image")
         layout = QVBoxLayout(dialog)
 
-        total = self.cum_angle_left if target == "left" else self.cum_angle_right
-        layout.addWidget(QLabel(self._rotation_text(total)))
+        turned = self.cum_angle_left if target == "left" else self.cum_angle_right
+        layout.addWidget(QLabel(self._rotation_text(self._shown_rotation(target))))
 
         angle_layout = QHBoxLayout()
         angle_layout.addWidget(QLabel("Angle:"))
@@ -887,9 +888,9 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         btn_layout = QHBoxLayout()
         ok_btn = QPushButton("Rotate")
         ok_btn.clicked.connect(dialog.accept)
-        revert_btn = QPushButton("Revert to 0°")
+        revert_btn = QPushButton("Revert")
         revert_btn.setToolTip("Put the image back in the orientation it had when you loaded it.")
-        revert_btn.setEnabled(total != 0)
+        revert_btn.setEnabled(turned != 0)
         revert_btn.clicked.connect(lambda: dialog.done(self._REVERT_RESULT))
         cancel_btn = QPushButton("Cancel")
         cancel_btn.clicked.connect(dialog.reject)
@@ -956,6 +957,20 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             return "Rotation: 0°"
         return f"Rotation: {abs(net):g}° {'CW' if net > 0 else 'CCW'}"
 
+    def _shown_rotation(self, target):
+        """Give the rotation of a panel image from the original: the one that its file records,
+        plus the rotations since the file was loaded.
+
+        Args:
+            target (str): Panel to read, 'left' or 'right'.
+
+        Returns:
+            angle (float): Rotation in degrees. A positive value is clockwise.
+        """
+        header = self.base_header_left if target == "left" else self.base_header_right
+        turned = self.cum_angle_left if target == "left" else self.cum_angle_right
+        return turned if header is None else header_rotation(header) + turned
+
     def _update_rotation_label(self, target):
         """Show the net rotation of a panel in its left column.
 
@@ -966,8 +981,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             None
         """
         label = self.rotation1_label if target == "left" else self.rotation2_label
-        total = self.cum_angle_left if target == "left" else self.cum_angle_right
-        label.setText(self._rotation_text(total))
+        label.setText(self._rotation_text(self._shown_rotation(target)))
 
     def _open_batch_match_dialog(self):
         """Open the batch resolution-matching dialog.
@@ -1871,6 +1885,13 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
 
                 filename = os.path.basename(fname)
                 label_text = _source_label(hdul, loaded_index, filename)
+                try:
+                    header_rotation(header)
+                except ValueError as error:
+                    QMessageBox.warning(self, "Rotation Record",
+                                        f"{filename}: {error}\n\nThe image is shown with a rotation of 0°.")
+                    header = header.copy()
+                    del header[ROTATION_KEY]
                 if target == "left":
                     self.base_image_left = data.copy()
                     self.base_header_left = header.copy()

@@ -67,9 +67,9 @@ The 2D viewer is a side-by-side viewer for 2D intensity maps, moment maps, and o
 - Rotate an image by any angle. Click the "Rotate" button (the circular arrow) in the side column of a panel. In the dialog, set the angle and select "Counter-Clockwise" or "Clockwise". The dialog shows the last values that you used.
 - The WCS header is updated on each rotation, so the RA and Dec labels stay correct.
 - The rotation is cumulative. Successive rotations compose correctly.
-- Under the intensity statistics of each panel, a line shows the net rotation of the image, for example "Rotation: 60° CW" or "Rotation: 90° CCW". The line shows the shorter direction, so the angle is never more than 180°. It goes back to "Rotation: 0°" when you load a new image.
+- Under the intensity statistics of each panel, a line shows the net rotation of the image, for example "Rotation: 60° CW" or "Rotation: 90° CCW". The line shows the shorter direction, so the angle is never more than 180°. Save FITS writes the angle in the header (keyword `IFUAROT`, degrees, positive is clockwise). When you load that file, the line shows the same angle, and a new rotation adds to it. A file with no record shows "Rotation: 0°". A map that Convolution makes has no record, also when its reference image was rotated.
 - Save the rotated image as a new FITS file with the updated WCS header.
-- In a script, use `load_image(filename)`, `rotate_image(image, header, angle, clockwise=False)`, and `save_image_fits(filename, image, header)`. They are Load 2D FITS, Rotate, and Save FITS of the panels, and they give the same arrays and the same files. The default is counter-clockwise, as the Rotate window starts. `rotate_image` turns from the loaded image, so a second call with a new angle does not add to the first one. The array grows to hold the turned image, and the new pixels are NaN.
+- In a script, use `load_image(filename)`, `rotate_image(image, header, angle, clockwise=False)`, and `save_image_fits(filename, image, header)`. They are Load 2D FITS, Rotate, and Save FITS of the panels, and they give the same arrays and the same files. The default is counter-clockwise, as the Rotate window starts. `rotate_image` turns the image that you give it. Give it the loaded image each time to match the window. If you give it a rotated image, the new angle adds to the one in the header. The array grows to hold the turned image, and the new pixels are NaN.
 
 #### Contour Plotting
 
@@ -513,7 +513,7 @@ From a copy of the repository, run `python main.py` in the repository folder.
    **Rotation:**
    - Click the "Rotate" button (the circular arrow) in the side column of a panel.
    - Set the angle, select "Counter-Clockwise" or "Clockwise", and click "Rotate".
-   - "Revert to 0°" puts the image back in the orientation it had when you loaded it.
+   - "Revert" puts the image back in the orientation it had when you loaded it. For a file that was saved rotated, that is the saved orientation, not the original one.
    - The WCS labels stay correct at any angle.
 
    **Contours.** Click the "Contour" button in the side column of a panel. Each item of its menu acts on that panel.

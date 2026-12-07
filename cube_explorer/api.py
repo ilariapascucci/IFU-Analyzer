@@ -2917,7 +2917,7 @@ def load_image(filename, hdu_index=None):
 def rotate_image(image, header, angle, clockwise=False):
     """Turn a 2D image and its WCS together, so the sky position of every pixel stays the same.
     This is the Rotate button of the 2D viewer. The array grows to hold the turned image, and
-    the new pixels are NaN.
+    the new pixels are NaN. The new header records the total rotation, clockwise, in IFUAROT.
 
     Args:
         image (numpy.ndarray): 2D array of pixel values, as load_image gives it
@@ -2930,7 +2930,7 @@ def rotate_image(image, header, angle, clockwise=False):
         tuple: (image, header). Both are new. An angle of 0 gives the inputs back without change.
 
     Raises:
-        ValueError: if the header has no complete sky coordinates
+        ValueError: if the header has no complete sky coordinates, or its IFUAROT is not a number
     """
     if angle == 0.0:
         return image, header
