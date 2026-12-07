@@ -508,6 +508,7 @@ class GuiFitFileMixin:
         self._set_fit_markers(fit_file.markers)
         self.gauss_fit_input = (wavelength, spectrum)
         self.single_fit_by_tab[tab] = result
+        self._reveal_group("Gaussian fits")
         self._refresh_active_spectrum_tab()
         self._display_gaussian_results(result, fit_file.baseline_source or "loaded from the fit file",
                                        fit_file.continuum_lines)
@@ -532,6 +533,7 @@ class GuiFitFileMixin:
         self.multi_gauss_contam_results = contam_results
         self.multi_gauss_fit_input = (wavelength, spectrum)
         self.multi_fit_by_tab[tab] = {"fit_results": fit_results, "contam_results": contam_results}
+        self._reveal_group("Gaussian fits")
         # The cache belongs to a fit that ran here. A loaded fit has no cache key, so the old entry goes.
         self.multi_gauss_cache.pop(tab, None)
         self._refresh_active_spectrum_tab()

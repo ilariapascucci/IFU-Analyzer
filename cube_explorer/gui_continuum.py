@@ -190,6 +190,7 @@ class GuiContinuumMixin:
             continuum_values = fit_auto_continuum(wavelength, flux, **params)
             self.continuum_fitted[tab] = continuum_values
             self.continuum_mode_applied[tab] = 'auto'
+            self._reveal_group("Continuum")
             self._record_continuum(tab, continuum_values, automatic_lines(params), params)
             self._refresh_active_spectrum_tab()
 
@@ -290,6 +291,7 @@ class GuiContinuumMixin:
             band = Rectangle((low, 0), high - low, 1, transform=ax.get_xaxis_transform(),
                              facecolor='gray', edgecolor='none', alpha=0.25, zorder=1,
                              label='Continuum Mask' if not self._mask_span_artists else '')
+            band.show_group = "Continuum"
             ax.add_patch(band)
             self._mask_span_artists.append(band)
 
@@ -341,6 +343,7 @@ class GuiContinuumMixin:
             QMessageBox.warning(self, "No Spectrum", "No spectrum data available for this tab.")
             self.mask_spectrum_btn.setChecked(False)
             return
+        self._reveal_group("Continuum")
         # Every click mode uses the spectrum clicks, so only one of them can be on.
         for button in (self.mark_contam_btn, self.gauss_left_btn, self.gauss_peak_btn, self.gauss_right_btn,
                        self.gauss_noise_left_btn, self.gauss_noise_right_btn):
@@ -717,6 +720,7 @@ class GuiContinuumMixin:
                 self.custom_continuum_selector.wavelength = base_wavelength
                 self.custom_continuum_selector.ax = self.spec_plotter.ax
 
+            self._reveal_group("Continuum")
             self.custom_continuum_selector.activate(for_cubes)
             self.custom_continuum_active = True
             self._custom_fit_points = None
@@ -1429,6 +1433,7 @@ class GuiContinuumMixin:
             tab = self._custom_continuum_tab if self._custom_continuum_tab is not None else self.active_spectrum_tab
             self.continuum_fitted[tab] = continuum
             self.continuum_mode_applied[tab] = 'custom'
+            self._reveal_group("Continuum")
             self._record_continuum(tab, continuum, custom_lines(self.custom_continuum_selector.continuum_points))
             # Subtract Continuum compares the points with these, so it never uses an old fit.
             self._custom_fit_points = list(self.custom_continuum_selector.continuum_points)

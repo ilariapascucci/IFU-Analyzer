@@ -3830,7 +3830,7 @@ def plot(data, what=None, *, continuum=None, fit=None, markers=None, xlim=None, 
     """
     from types import SimpleNamespace
     from .visualization import (SpectrumPlotter, draw_marker, draw_continuum, draw_zero_level, draw_multi_gaussian_fits,
-                                draw_spectrum_legend, draw_line_markers, draw_error_bars, spectrum_peak,
+                                draw_spectrum_legend, draw_line_markers, draw_error_bars, spectrum_peak, spectrum_label,
                                 normalization_divisor, spectrum_overlay_converter)
 
     is_rot_map = isinstance(data, dict) and 'T' in data and 'status' in data
@@ -3940,6 +3940,9 @@ def plot(data, what=None, *, continuum=None, fit=None, markers=None, xlim=None, 
     plotter.cube_data = unit_source
     plotter.plot_spectrum(shown)
     axes = plotter.ax
+    # The same label as the window. It says if the spectrum is shifted or has its continuum subtracted.
+    shift_factor = getattr(data, 'shift_factor', 1.0) if hasattr(data, 'spectrum') else 1.0
+    plotter.global_line.set_label(spectrum_label("Total Spectrum", shift_factor, subtract_continuum))
 
     handles = [plotter.global_line]
     if continuum_values is not None:

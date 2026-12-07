@@ -365,6 +365,7 @@ class CustomContinuumSelector:
         )[0]
         
         marker.custom_continuum_point = True
+        marker.show_group = "Continuum"
         
         self.continuum_points.append((x, y))
         self.continuum_artists.append(marker)

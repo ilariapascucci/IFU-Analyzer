@@ -35,7 +35,7 @@ from .gui_spectrum_file import GuiSpectrumFileMixin, GuiFitFileMixin
 from .spectrum_file import plotted_description, spectrum_header_lines, write_spectrum_file
 from .gui_region_selection import RegionSelectionMixin
 from .gui_mixins import DualPanelViewMixin, make_vertical_separator
-from .visualization import SpectrumPlotter, SlicePlotter, slice_title, draw_line_markers
+from .visualization import SpectrumPlotter, SlicePlotter, slice_title, draw_line_markers, hide_hidden_groups
 from .scale_dialog import ScaleSettings
 from .region_selector import RegionSelector
 from .utils import make_2d_wcs
@@ -1017,7 +1017,7 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
             "Load custom continuum points from a .txt file. This starts the point selection if it is not on.")
 
         self.save_results_btn = QPushButton("Save Spectrum")
-        self._init_legend_button()
+        self._init_show_button()
 
         # Make action buttons checkable
         self.continuum_line_btn.setCheckable(True)
@@ -1419,7 +1419,7 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
             self.normalize_checkbox, self.error_bars_checkbox, self.overplot_left_checkbox, self.overplot_right_checkbox,
             self.self_normalize_left_checkbox, self.self_normalize_right_checkbox]))
         shift_save_row = row_of([self.shift_btn, self.apply_shift_btn, self.save_results_btn,
-                                 self.legend_btn])
+                                 self.show_btn])
         # Extra gap before Save Spectrum, so it reads as separate from the shift buttons.
         shift_save_row.layout().insertSpacing(2, 16)
         spec_tab_layout.addWidget(shift_save_row)
@@ -2272,6 +2272,7 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
 
         # Update the vertical line in the spectrum plot
         self.spec_plotter.update_slice_indicator(idx, target)
+        self._reveal_group("Slice markers")
         self._mark_slice_indicator_set(target)
         try:
             self.spec_canvas.draw()
@@ -2388,6 +2389,7 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
         new_factor = current_factor * doppler_velocity_to_wavelength_factor(velocity)
 
         self.spectrum_shift_preview[active_tab] = {"velocity": velocity, "factor": new_factor}
+        self._reveal_group("Shift preview")
 
         # _refresh_active_spectrum_tab draws the orange preview over this
         # tab's own trace, applies Normalize, and enables the shift buttons.
@@ -2705,6 +2707,8 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
             if not selected_rows:
                 QMessageBox.information(self, "No Selection", "No lines selected.")
                 return
+            if any(row.get('source') == 'Contaminant' for row in selected_rows):
+                self._reveal_group("Contaminants")
             self.plot_selected_lines(selected_rows)
 
     def plot_selected_lines(self, rows):
@@ -2752,6 +2756,7 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
         non_contam = [r for r in self.plotted_lines if r.get('source') != 'Contaminant']
         self.plotted_lines = non_contam + self._contam_rows()
 
+        self._reveal_group("Contaminants")
         self._draw_plotted_lines()
 
     def _draw_plotted_lines(self):
@@ -2778,6 +2783,7 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
         cube_unit = getattr(self.cube_data, 'wave_unit', 'µm') if hasattr(self, 'cube_data') else 'µm'
 
         self.plotted_artists = draw_line_markers(ax, self.plotted_lines, cube_unit)
+        hide_hidden_groups(ax)
 
         self.spec_canvas.draw()
 

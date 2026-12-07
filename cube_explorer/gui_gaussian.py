@@ -138,6 +138,8 @@ class GuiGaussianMixin:
             None
         """
         ax = self.spec_plotter.ax
+        if self.gauss_mode is not None:
+            self._reveal_group("Noise region" if self.gauss_mode.startswith('noise') else "Fit markers")
         
         if self.gauss_mode == 'left':
             if hasattr(self, 'gauss_left_marker') and self.gauss_left_marker:
@@ -320,6 +322,7 @@ class GuiGaussianMixin:
             self.gauss_fit_input = (spectrum_x, spectrum_y)
             # The tab keeps its own fit. A shift of the tab clears it (see _apply_shift).
             self.single_fit_by_tab[self.active_spectrum_tab] = result
+            self._reveal_group("Gaussian fits")
             # The straight-line baseline needs no continuum, so only a fitted continuum is described.
             continuum_lines = self._continuum_lines(self.active_spectrum_tab) if continuum is not None else []
             self._display_gaussian_results(result, baseline_source, continuum_lines)
@@ -538,6 +541,7 @@ class GuiGaussianMixin:
             if reply == QMessageBox.Yes:
                 self.multi_gauss_contam_results = cached['contam_results']
                 self.multi_gauss_fit_input = cached['fit_input']
+                self._reveal_group("Gaussian fits")
                 self.multi_fit_by_tab[tab] = {'fit_results': cached['fit_results'],
                                               'contam_results': cached['contam_results']}
                 self._refresh_active_spectrum_tab()
@@ -629,6 +633,7 @@ class GuiGaussianMixin:
         self.multi_gauss_fit_input = (self.multi_gauss_worker.spectrum_x, self.multi_gauss_worker.spectrum_y)
         tab = self._multi_gauss_tab_pending
         self.multi_fit_by_tab[tab] = {'fit_results': fit_results, 'contam_results': contam_results}
+        self._reveal_group("Gaussian fits")
         # The cache holds everything the results window needs, one entry for each tab.
         continuum_lines = self._multi_gauss_continuum_pending
         self.multi_gauss_cache[tab] = {

@@ -3,11 +3,11 @@ Spectrum tab bar (Full / Left / Right) for the CubeExplorer main window.
 """
 
 import numpy as np
-from matplotlib.text import Text
 from PyQt5.QtWidgets import QTabBar, QCheckBox, QPushButton, QMenu
 
-from .visualization import (HIDDEN_LEGEND_GROUPS, LEGEND_GROUPS, draw_spectrum_legend, draw_continuum, draw_zero_level,
-                            spectrum_peak, normalization_divisor, spectrum_overlay_converter)
+from .visualization import (HIDDEN_LEGEND_GROUPS, LEGEND_BOX, LEGEND_GROUPS, draw_spectrum_legend, draw_continuum,
+                            draw_zero_level, spectrum_label, show_group_of, spectrum_peak, normalization_divisor,
+                            spectrum_overlay_converter)
 
 
 class GuiSpectrumMixin:
@@ -483,8 +483,8 @@ class GuiSpectrumMixin:
             y = self._maybe_normalize(y)
             if y is not None and len(y) == len(x_full):
                 global_line.set_data(x_full, np.asarray(y, dtype=np.float32))
-        full_shifted = self.spectrum_shift_factor.get("full", 1.0) != 1.0
-        global_line.set_label("Shifted Spectrum" if full_shifted else "Total Spectrum")
+        global_line.set_label(spectrum_label("Total Spectrum", self.spectrum_shift_factor.get("full", 1.0),
+                                             self.continuum_subtracted.get("full", False)))
         global_line.set_visible(tab == "full")
 
         overplot_flags = {"left": self.overplot_left, "right": self.overplot_right}
@@ -496,9 +496,9 @@ class GuiSpectrumMixin:
             # Self-Normalize is a standalone toggle - only needs a selection
             # to act on, independent of whether Normalize (global) is on.
             self_normalize_checkboxes[side].setEnabled(bool(sel))
-            # Each tab's OWN shift, independent of the others.
-            side_shifted = self.spectrum_shift_factor.get(side, 1.0) != 1.0
-            line.set_label(f"{side.capitalize()}{' (Shifted)' if side_shifted else ''}")
+            # Each tab's OWN shift and continuum, independent of the others.
+            line.set_label(spectrum_label(side.capitalize(), self.spectrum_shift_factor.get(side, 1.0),
+                                          self.continuum_subtracted.get(side, False)))
 
             show = (tab == side and sel) or (tab == "full" and overplot_flags[side] and sel)
             if show:
@@ -582,7 +582,7 @@ class GuiSpectrumMixin:
             pass
 
     def _rebuild_spectrum_legend(self):
-        """Draw the legend from the artists that are visible now, without the hidden groups.
+        """Hide the hidden groups, then draw the legend from the artists that are visible now.
         A hidden trace or marker leaves no stale entry behind.
 
         Args:
@@ -610,18 +610,14 @@ class GuiSpectrumMixin:
         handles = [a for a in candidates if a is not None and a.axes is not None]
         if hasattr(self, '_fit_overlay_handles'):
             handles += self._fit_overlay_handles()
-        # The box with Center, FWHM and R² follows the "Gaussian fits" group.
-        show_box = "Gaussian fits" not in HIDDEN_LEGEND_GROUPS
-        for artist in getattr(plotter, 'gauss_fit_artists', []):
-            if isinstance(artist, Text):
-                artist.set_visible(show_box)
         try:
             draw_spectrum_legend(plotter.ax, handles)
         except Exception:
             pass
 
-    def _init_legend_button(self):
-        """Create the Legend button. Its menu has one checkbox for each group of legend entries.
+    def _init_show_button(self):
+        """Create the Show button. Its menu has one check box for each group of lines, and one for
+        the legend box.
 
         Args:
             None
@@ -629,21 +625,25 @@ class GuiSpectrumMixin:
         Returns:
             None
         """
-        self.legend_btn = QPushButton("Legend")
-        self.legend_btn.setToolTip("Choose which entries the spectrum legend shows")
-        menu = QMenu(self.legend_btn)
-        for group in LEGEND_GROUPS:
+        self.show_btn = QPushButton("Show")
+        self.show_btn.setToolTip("Show or hide lines of the spectrum plot. A hidden line is not removed.")
+        menu = QMenu(self.show_btn)
+        self._show_actions = {}
+        for group in list(LEGEND_GROUPS) + [LEGEND_BOX]:
+            if group == LEGEND_BOX:
+                menu.addSeparator()
             action = menu.addAction(group)
             action.setCheckable(True)
             action.setChecked(group not in HIDDEN_LEGEND_GROUPS)
-            action.toggled.connect(lambda checked, name=group: self._on_legend_group_toggled(name, checked))
-        self.legend_btn.setMenu(menu)
+            action.toggled.connect(lambda checked, name=group: self._on_show_group_toggled(name, checked))
+            self._show_actions[group] = action
+        self.show_btn.setMenu(menu)
 
-    def _on_legend_group_toggled(self, group, checked):
-        """Show or hide one group of legend entries, then draw the legend again.
+    def _on_show_group_toggled(self, group, checked):
+        """Show or hide one group of lines, then draw the plot again.
 
         Args:
-            group (str): Name of the group, a key of LEGEND_GROUPS.
+            group (str): Name of the group, a key of LEGEND_GROUPS, or LEGEND_BOX.
             checked (bool): True to show the group, False to hide it.
 
         Returns:
@@ -653,8 +653,43 @@ class GuiSpectrumMixin:
             HIDDEN_LEGEND_GROUPS.discard(group)
         else:
             HIDDEN_LEGEND_GROUPS.add(group)
-        self._rebuild_spectrum_legend()
-        self.spec_canvas.draw_idle()
+        plotter = getattr(self, 'spec_plotter', None)
+        if plotter is None or getattr(plotter, 'global_line', None) is None:
+            return
+        if checked:
+            self._unhide_group(group)
+        self._refresh_active_spectrum_tab()
+
+    def _unhide_group(self, group):
+        """Make the artists of a group visible again. The refresh that follows hides those that the
+        state of the tab does not show, for example a slice marker that was never set.
+
+        Args:
+            group (str): Name of the group that was hidden.
+
+        Returns:
+            None
+        """
+        other_tabs = [saved for tab, saved in getattr(self, 'gauss_boundaries', {}).items()
+                      if tab != self.active_spectrum_tab]
+        # The markers of the other tabs are on the same axes, and they stay hidden.
+        parked = [marker for saved in other_tabs for marker in saved.values()]
+        for artist in self.spec_plotter.ax.get_children():
+            if show_group_of(artist) == group and not any(artist is marker for marker in parked):
+                artist.set_visible(True)
+
+    def _reveal_group(self, group):
+        """Turn a hidden group on again, because the user is adding something to it.
+
+        Args:
+            group (str): Name of the group, a key of LEGEND_GROUPS.
+
+        Returns:
+            None
+        """
+        action = getattr(self, '_show_actions', {}).get(group)
+        if action is not None and group in HIDDEN_LEGEND_GROUPS:
+            action.setChecked(True)
 
     def _sync_shift_buttons(self):
         """Set the two shift buttons from the active tab's state. A preview or an applied

@@ -169,10 +169,11 @@ def _extract_wavelength_values(wavelength):
         return wavelength
 
 
-# The legend entries the user can hide, by group. The spectrum has no group, so it always stays.
-# An entry is in a group when its label starts with one of the group's texts.
+# The groups that the Show menu of the spectrum can hide, with their lines and their legend entries.
+# An artist is in a group by its show_group attribute, or because its label starts with a group text.
 LEGEND_GROUPS = {
-    "Continuum": ("Continuum", "Zero Level"),
+    "Continuum": ("Continuum",),
+    "Zero line": ("Zero Level",),
     "Slice markers": ("Left slice", "Right slice"),
     "Fit markers": ("Fit Left", "Peak", "Fit Right"),
     "Noise region": ("Noise Left", "Noise Right"),
@@ -180,19 +181,20 @@ LEGEND_GROUPS = {
     "Contaminants": ("Contaminant",),
     "Shift preview": ("Preview",),
 }
+LEGEND_BOX = "Legend box"
 
-# The groups the user hid. Every spectrum legend reads this one set.
+# The groups the user hid, and LEGEND_BOX if the box is off. Every spectrum plot reads this one set.
 HIDDEN_LEGEND_GROUPS = set()
 
 
 def legend_group_of(label):
-    """Give the legend group of one legend entry.
+    """Give the group of one legend label.
 
     Args:
         label (str): The label of the plotted artist.
 
     Returns:
-        group (str): The group name, or None if the entry is in no group.
+        group (str): The group name, or None if the label is in no group.
     """
     for group, prefixes in LEGEND_GROUPS.items():
         if label.startswith(prefixes):
@@ -200,8 +202,37 @@ def legend_group_of(label):
     return None
 
 
+def show_group_of(artist):
+    """Give the group of one artist. An artist with no legend entry names its group in show_group.
+
+    Args:
+        artist (matplotlib.artist.Artist): An artist of the spectrum axes.
+
+    Returns:
+        group (str): The group name, or None if the artist is in no group.
+    """
+    group = getattr(artist, "show_group", None)
+    return group if group is not None else legend_group_of(str(artist.get_label()))
+
+
+def hide_hidden_groups(ax):
+    """Hide every artist of the groups that the user hid. It never shows an artist.
+
+    Args:
+        ax (matplotlib.axes.Axes): The spectrum axes.
+
+    Returns:
+        None
+    """
+    if not HIDDEN_LEGEND_GROUPS:
+        return
+    for artist in ax.get_children():
+        if show_group_of(artist) in HIDDEN_LEGEND_GROUPS:
+            artist.set_visible(False)
+
+
 def draw_spectrum_legend(ax, handles=None):
-    """Draw the spectrum legend. An artist that is not visible, or is in a hidden group, gets no entry.
+    """Hide the hidden groups, then draw the spectrum legend from the artists that are visible.
     With no handles, every labelled artist on the axes is a candidate.
 
     Args:
@@ -211,6 +242,7 @@ def draw_spectrum_legend(ax, handles=None):
     Returns:
         None
     """
+    hide_hidden_groups(ax)
     if handles is None:
         handles = ax.get_legend_handles_labels()[0]
     shown = []
@@ -218,13 +250,37 @@ def draw_spectrum_legend(ax, handles=None):
         label = artist.get_label()
         if not label or label.startswith('_') or not artist.get_visible():
             continue
-        if legend_group_of(label) in HIDDEN_LEGEND_GROUPS:
-            continue
         shown.append(artist)
-    if shown:
+    if shown and LEGEND_BOX not in HIDDEN_LEGEND_GROUPS:
         ax.legend(handles=shown, loc='upper right', fontsize=8)
     elif ax.get_legend() is not None:
         ax.get_legend().remove()
+
+
+def spectrum_label(name, shift_factor=1.0, subtracted=False):
+    """Make the legend label of a spectrum, which says what was done to it.
+
+    Args:
+        name (str): 'Total Spectrum' for the full spectrum, 'Left' or 'Right' for a region.
+        shift_factor (float): The number that the wavelengths were multiplied by, 1.0 if not shifted.
+        subtracted (bool): True if the plot shows the spectrum with the continuum subtracted.
+
+    Returns:
+        label (str): For example 'Shifted Spectrum (+50.0 km/s, continuum subtracted)'.
+    """
+    from .unit_converter import doppler_factor_to_velocity
+
+    notes = []
+    if shift_factor != 1.0:
+        velocity = f"{doppler_factor_to_velocity(shift_factor):+.1f} km/s"
+        if name == "Total Spectrum":
+            name = "Shifted Spectrum"
+            notes.append(velocity)
+        else:
+            notes.append(f"shifted {velocity}")
+    if subtracted:
+        notes.append("continuum subtracted")
+    return f"{name} ({', '.join(notes)})" if notes else name
 
 
 # Styles of the lines on the spectrum plot. The main window and the API draw the same lines from these.
@@ -379,6 +435,8 @@ def draw_line_markers(ax, rows, wave_unit):
         # The text is placed in (x of the data, y of the axes), so it stays at the top edge if the y limits change.
         text = ax.text(wavelength, 1.01, row["species"], transform=ax.get_xaxis_transform(),
                        rotation=90, va="bottom", ha="center", fontsize=7, color=text_color)
+        if is_contam:
+            line.show_group = text.show_group = "Contaminants"
         artists.extend([line, text])
     return artists
 
@@ -477,6 +535,8 @@ def draw_multi_gaussian_fits(ax, fit_results, contam_results=None, to_display=No
         gauss_line, = ax.plot(x_local, fit_local, 'r-', linewidth=3, alpha=0.9,
                               label='Gaussian Fit' if idx == 0 else '', zorder=11)
         fill = ax.fill_between(x_local, base_local, fit_local, color='red', alpha=0.2, zorder=9)
+        # Only the first curves have a label, so each one names its group.
+        baseline_line.show_group = gauss_line.show_group = fill.show_group = "Gaussian fits"
         artists.extend([baseline_line, gauss_line, fill])
         idx += 1
 
@@ -492,6 +552,7 @@ def draw_multi_gaussian_fits(ax, fit_results, contam_results=None, to_display=No
         # Outline only, no fill, so it doesn't compete with the red fill;
         # grey mirrors the marker this contaminant used before fitting.
         contam_line, = ax.plot(x_local, fit_local, color='dimgray', linewidth=2, alpha=1.0, label=label, zorder=12)
+        contam_line.show_group = "Contaminants"
         artists.append(contam_line)
     return artists
 
@@ -702,8 +763,8 @@ class SpectrumPlotter:
             fontsize=9,
             zorder=12
         )
-        # The box follows the "Gaussian fits" legend group, so that group's check box shows or hides it.
-        text_obj.set_visible("Gaussian fits" not in HIDDEN_LEGEND_GROUPS)
+        # The box is part of the "Gaussian fits" group of the Show menu.
+        text_obj.show_group = "Gaussian fits"
         self.gauss_fit_artists.append(text_obj)
         
         # Update legend
