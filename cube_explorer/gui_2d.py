@@ -1341,9 +1341,36 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             QMessageBox.critical(self, "Load Error", f"Failed to plot saved contour:\n{str(e)}")
             traceback.print_exc()
 
+    def _read_pair_panels(self):
+        """Give the two panel images as they are now, for Pair Superimposition.
+
+        Args:
+            None
+
+        Returns:
+            panels (dict): The keys 'left' and 'right', each with the image, wcs, header and filename.
+
+        Raises:
+            ValueError: A panel has no image, or its image has no complete sky coordinates.
+        """
+        if self.image_left is None or self.image_right is None:
+            raise ValueError("Load an image in BOTH panels before superimposing.")
+        panels = {}
+        for side, image, wcs, header, filename in (
+                ("left", self.image_left, self.wcs_left, self.header_left, self.filename_left),
+                ("right", self.image_right, self.wcs_right, self.header_right, self.filename_right)):
+            if wcs is None or not wcs.has_celestial:
+                problem = self.sky_problem_left if side == "left" else self.sky_problem_right
+                raise ValueError(
+                    "Both images must have complete sky coordinates to superimpose.\n\n"
+                    f"{filename or side + ' panel'}: {problem or 'The header has no sky coordinates.'}")
+            panels[side] = {"image": image, "wcs": wcs, "header": header,
+                            "filename": filename or f"{side} panel"}
+        return panels
+
     def _open_pair_superimposition_window(self):
         """Open the Pair Superimposition window for the two images that the panels show.
-        An older Pair window is closed, so the window always starts from the current images.
+        An older Pair window is closed, so the window starts with the default rows.
 
         Args:
             None
@@ -1351,26 +1378,15 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         Returns:
             None
         """
-        if self.image_left is None or self.image_right is None:
-            QMessageBox.warning(self, "Missing Images", "Load an image in BOTH panels before superimposing.")
+        try:
+            window = PairSuperimpositionWindow(
+                self._read_pair_panels, self._draw_pair_superimposition, parent=self)
+        except ValueError as error:
+            QMessageBox.warning(self, "Superimposition Error", str(error))
             return
-        panels = {}
-        for side, image, wcs, header, filename in (
-                ("left", self.image_left, self.wcs_left, self.header_left, self.filename_left),
-                ("right", self.image_right, self.wcs_right, self.header_right, self.filename_right)):
-            if wcs is None or not wcs.has_celestial:
-                problem = self.sky_problem_left if side == "left" else self.sky_problem_right
-                QMessageBox.warning(
-                    self, "No WCS",
-                    "Both images must have complete sky coordinates to superimpose.\n\n"
-                    f"{filename or side + ' panel'}: {problem or 'The header has no sky coordinates.'}")
-                return
-            panels[side] = {"image": image, "wcs": wcs, "header": header,
-                            "filename": filename or f"{side} panel"}
         if self._pair_superimposition_window is not None:
             self._pair_superimposition_window.close()
-        self._pair_superimposition_window = PairSuperimpositionWindow(
-            panels, self._draw_pair_superimposition, parent=self)
+        self._pair_superimposition_window = window
         self._pair_superimposition_window.show()
         self._pair_superimposition_window.raise_()
         self._pair_superimposition_window.activateWindow()
@@ -1496,7 +1512,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         if not rows:
             raise ValueError("There is no row to draw.")
         # Checked before anything changes, so a refused Produce keeps the earlier layers.
-        check_layers(images, rows, "To turn the whole figure, use the Rotate button of the base panel.")
+        check_layers(images, rows)
         side = rows[0].source
         plotter = self.slice1_plotter if side == "left" else self.slice2_plotter
         canvas = self.slice1_canvas if side == "left" else self.slice2_canvas

@@ -95,7 +95,8 @@ The application changes the image and its sky coordinates together, so each posi
 
 .. note::
 
-   A rotation interpolates the pixel values. Do not use a rotated image for a flux total.
+   A rotation by 90°, 180°, or 270° only moves the pixels. A rotation by any other angle interpolates the pixel
+   values. Do not use such an image for a flux total.
 
 A rotation removes the region and the contours of the panel. To keep the result, click **Save FITS**.
 
@@ -174,15 +175,20 @@ application uses the saved pixel positions and tells you.
 Superimposition
 ===============
 
-Superimposition draws several layers in one picture. It matches them by their sky coordinates. The
-**Superimposition** group has **Pair Superimposition**, **Clear Superimposition**, and **Batch
-Superimposition**.
+Superimposition draws several layers in one picture. The **Superimposition** group has
+**Pair Superimposition**, **Clear Superimposition**, and **Batch Superimposition**.
+
+The application puts each layer at its sky coordinates, and each layer keeps its own pixels, with their size,
+angle, and value. Thus images with different pixel scales show pixels of different sizes. Superimposition does
+not reproject or convolve the images. To compare values pixel by pixel, use *Convolution* first.
 
 The Layer Table
 ---------------
 
-Both tools use a table in which each row is one layer. Row 1 is the base image, and its pixel grid is the grid
-of the picture. Each next row goes on top of the rows above it.
+Both tools use a table in which each row is one layer. Row 1 is the base image, and it sets the field of view
+of the picture. Each next row goes on top of the rows above it, for images and for contours. An image with an
+**Alpha** of 1.0 hides the layers under it. Thus put a **Contour** row after the images that must show its
+lines.
 
 .. list-table::
    :header-rows: 1
@@ -203,21 +209,18 @@ of the picture. Each next row goes on top of the rows above it.
    * - **Alpha**
      - The opacity of the layer, from 0.1 to 1.0
    * - **Rotation**
-     - Turns the layer and its sky coordinates together (see below)
+     - The angle of the whole picture, in **Batch Superimposition** only (see below)
    * - **View**
      - Double-click to draw this row alone in a new window
 
-**Rotation** of row 1 turns the whole picture in **Batch Superimposition**. For any other row, it is for
-**View** only. Over the base image, each layer is placed by its sky coordinates, so a layer cannot turn by
-itself, and **Produce** stops with a message if such a row has a rotation. In **Pair Superimposition**, turn
-the base image with the **Rotate** button of its panel.
+In **Batch Superimposition**, set **Rotation** in row 1. A positive angle is clockwise. The boxes of the other
+rows are grey and show the same angle, because all layers turn together. The angle stays when you move the
+rows. The rotation turns only the picture, so no pixel value changes. In **Pair Superimposition**, turn the base
+image with the **Rotate** button of its panel.
 
-**Produce** and **View** also stop if a contour level is outside the data of its image. **View** uses the
-**Alpha** of its row.
-
-The application reprojects each **Image** row onto the grid of row 1 with ``reproject_exact`` from the
-``reproject`` package. This is only for the picture: the pixel values are not scaled for the new pixel area. It
-draws the lines of a **Contour** row at their sky positions.
+**View** shows the row at the same position and angle as **Produce** does, with the **Alpha** of the row. The
+part of the row that is outside the field of row 1 does not show. **Produce** and **View** stop if a contour
+level is outside the data of its image.
 
 Pair Superimposition
 --------------------
@@ -227,6 +230,9 @@ Pair Superimposition
 3. If necessary, click **Add Row** to add another layer from one of the two images
 4. Click **Produce**. The layers appear on the panel of row 1, and the grid of that panel turns off. The
    **Grid** button turns it on again. The **Alpha** of row 1 makes the panel image transparent
+
+The contours and the region of the panel stay on top of the layers. **Produce** and **View** use the images
+that the panels show when you click, so the table can stay open while you load or rotate an image.
 
 **Clear Superimposition** removes the layers and gives the panel image its full opacity. A rotation, a new colormap or scale, or a new image on that panel
 also removes them.

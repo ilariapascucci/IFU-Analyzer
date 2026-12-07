@@ -592,7 +592,12 @@ def rotate_image_with_wcs(image, wcs_in, total_angle):
     wcs_out = wcs_in.deepcopy()
     theta = np.deg2rad(total_angle)
 
-    array_out = rotate(image, total_angle, reshape=True, cval=np.nan, order=1)
+    # Rotating NaN directly also blanks a pixel that takes zero weight from a NaN neighbor.
+    # So the values and the share of valid input are rotated apart.
+    valid = np.isfinite(image)
+    array_out = rotate(np.where(valid, image, 0.0), total_angle, reshape=True, order=1)
+    valid_share = rotate(valid.astype(float), total_angle, reshape=True, order=1)
+    array_out[valid_share < 1.0 - 1e-9] = np.nan
 
     # Both rotation signs here were checked against a point source with a known sky position.
     cos_t, sin_t = np.cos(theta), np.sin(theta)

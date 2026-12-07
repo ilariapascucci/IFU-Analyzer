@@ -3,15 +3,18 @@ Superimposition
 Windows that draw contours and colormap images over one base image. Batch Superimposition
 reads 2D FITS files that the user picks in the window. Pair Superimposition uses the two
 images of the viewer panels and draws on the panel of the base row. Each table row is one
-layer, and row 1 is the base image.
+layer. Row 1 is the base image, and every other row is placed on it by its sky coordinates.
+Each image keeps its own pixel shapes and values. No pixel values are averaged.
 """
 
+import math
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import matplotlib
 import numpy as np
 from astropy.io import fits
+from astropy.wcs.utils import pixel_to_pixel
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT as NavigationToolbar
@@ -22,14 +25,13 @@ from PyQt5.QtWidgets import (
     QApplication, QComboBox, QDialog, QDoubleSpinBox, QHBoxLayout, QHeaderView,
     QInputDialog, QLabel, QLineEdit, QMessageBox, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
 )
-from reproject import reproject_exact
 
 from .file_dialogs import open_file_names
 from .gui_sizing import fit_to_screen
 from .icon_loader import set_button_icon
 from .scale_dialog import ScaleDialog, ScaleSettings, build_norm
 from .unit_converter import clean_flux_unit, sky_wcs_problem
-from .utils import check_levels_inside_data, contour_levels, make_2d_wcs, rotate_image_with_wcs, select_2d_image
+from .utils import check_levels_inside_data, contour_levels, make_2d_wcs, rotate_image_with_wcs, select_2d_image, wcs_footprints_overlap
 from .visualization import apply_wcs_grid
 
 MODE_CONTOUR = "Contour"
@@ -50,6 +52,10 @@ for _name, _color in (("Pure Red", (1, 0, 0)), ("Pure Green", (0, 1, 0)), ("Pure
     if _name not in matplotlib.colormaps:
         matplotlib.colormaps.register(LinearSegmentedColormap.from_list(_name, [(0, 0, 0), _color]))
 CONTOUR_ALPHA = 0.8
+# Points along the long side of the fine grid that draws an image on a frame that is not its own.
+FINE_GRID_POINTS = 1600
+# Layers stack in table order below drawing level 1, so panel contours and regions stay on top.
+LAYER_ZORDER_STEP = 0.001
 COLUMNS = ["#", "Mode", "Source", "Color", "Line Style", "Thickness", "Levels (σ)", "Sigma",
            "Colormap", "Scale", "Alpha", "Rotation", "View", ""]
 COL_NUM, COL_MODE, COL_SOURCE, COL_COLOR, COL_STYLE, COL_THICK, COL_LEVELS, COL_SIGMA, \
@@ -73,9 +79,8 @@ class SuperimpositionRow:
         scale (ScaleSettings): Scale and color range. Used by Image only.
         alpha (float): Image opacity from 0.1 to 1.0. Used by Image only.
         contour_alpha (float): Contour line opacity from 0.1 to 1.0. Used by Contour only.
-        rotation (float): Rotation of the image and its WCS together, in degrees. A positive
-            value turns the image clockwise as drawn. Produce takes the rotation of row 1 only,
-            and stops if another row has one. View turns the row that it shows alone.
+        rotation (float): Rotation of the figure in degrees. A positive value is clockwise.
+            Only row 1 can have one. The other rows are placed on row 1 and turn with it.
     """
 
     mode: str = MODE_CONTOUR
@@ -189,7 +194,7 @@ def _row_levels(source, row, label):
     return levels
 
 
-def check_layers(images, rows, turn_hint="To turn the whole figure, rotate row 1."):
+def check_layers(images, rows):
     """Check the rows before anything is drawn, so a refused figure changes nothing.
 
     A row above row 1 is placed by its sky coordinates, so it cannot turn by itself. Every level
@@ -198,7 +203,6 @@ def check_layers(images, rows, turn_hint="To turn the whole figure, rotate row 1
     Args:
         images (dict): Image data, keyed by the source of a row.
         rows (list): SuperimpositionRow objects, from the base layer to the top layer.
-        turn_hint (str): Last sentence of the rotation message. It says how to turn the figure.
 
     Returns:
         None
@@ -206,17 +210,13 @@ def check_layers(images, rows, turn_hint="To turn the whole figure, rotate row 1
     Raises:
         ValueError: A row after row 1 has a rotation, or a Contour row has levels that cannot be drawn.
     """
-    alone = len(rows) == 1
-    for number, row in enumerate(rows, start=1):
-        if number > 1 and row.rotation:
+    for number, row in enumerate(rows[1:], start=2):
+        if row.rotation:
             raise ValueError(f"Row {number}: rotation is not possible over the base image, because each layer "
-                             f"is placed by its sky coordinates. Set row {number} to 0\u00b0. {turn_hint}")
+                             f"is placed by its sky coordinates. Set row {number} to 0\u00b0. "
+                             "To turn the whole figure, rotate row 1.")
         if row.mode == MODE_CONTOUR:
-            source = images[row.source]
-            if alone:
-                source = rotated_source(source, row.rotation)
-            # View draws one row, so its message cannot give a row number.
-            _row_levels(source, row, "This row" if alone else f"Row {number}")
+            _row_levels(images[row.source], row, f"Row {number}")
 
 
 def _draw_contour_row(ax, source, row, label, **kwargs):
@@ -239,15 +239,78 @@ def _draw_contour_row(ax, source, row, label, **kwargs):
                       linestyles=row.line_style, linewidths=row.thickness, alpha=row.contour_alpha, **kwargs)
 
 
+def _draw_image(ax, source, row, frame, zorder=0):
+    """Draw the image of one row at its place on the sky, with its own pixel shapes.
+
+    Each point of a fine grid takes the value of the source pixel that holds it. So a pixel
+    keeps its size, angle and value, and no values are averaged.
+
+    Args:
+        ax (matplotlib.axes.Axes): WCS axes of the figure or the panel.
+        source (dict): Image data with the keys image, wcs, header and filename.
+        row (SuperimpositionRow): Image row with the colormap, scale and opacity.
+        frame (dict): Image data whose WCS and size are the grid of the axes.
+        zorder (float): Drawing level. A higher level covers a lower one.
+
+    Returns:
+        artist (matplotlib.image.AxesImage): The drawn image.
+    """
+    norm, shown = build_norm(source["image"], row.scale)
+    ny, nx = frame["image"].shape
+    if source is not frame:
+        fine = max(2, math.ceil(FINE_GRID_POINTS / max(ny, nx)))
+        x, y = np.meshgrid((np.arange(nx * fine) + 0.5) / fine - 0.5, (np.arange(ny * fine) + 0.5) / fine - 0.5)
+        source_x, source_y = pixel_to_pixel(frame["wcs"], source["wcs"], x, y)
+        column = np.floor(source_x + 0.5)
+        line = np.floor(source_y + 0.5)
+        inside = (column >= 0) & (column < shown.shape[1]) & (line >= 0) & (line < shown.shape[0])
+        sampled = np.full(x.shape, np.nan)
+        sampled[inside] = shown[line[inside].astype(int), column[inside].astype(int)]
+        shown = sampled
+    return ax.imshow(shown, origin="lower", cmap=row.cmap, norm=norm, alpha=row.alpha,
+                     interpolation="nearest", aspect="equal", extent=(-0.5, nx - 0.5, -0.5, ny - 0.5), zorder=zorder)
+
+
+def _draw_layer(ax, images, base, frame, row, number):
+    """Draw one row above row 1, at the place that its sky coordinates give.
+
+    A Contour row and an Image row both use the WCS and the pixels of their own source.
+    The row number sets the drawing level, so each row covers the rows above it in the table.
+
+    Args:
+        ax (matplotlib.axes.Axes): WCS axes of the figure or the panel.
+        images (dict): Image data, keyed by the source of a row.
+        base (dict): Image data of row 1.
+        frame (dict): Image data whose WCS and size are the grid of the axes.
+        row (SuperimpositionRow): Row to draw.
+        number (int): Row number, for the drawing level and the error messages.
+
+    Returns:
+        artist (matplotlib.artist.Artist): The image or the contour set.
+
+    Raises:
+        ValueError: The row has wrong settings, or an Image row has no sky area in common with the base.
+    """
+    source = images[row.source]
+    zorder = number * LAYER_ZORDER_STEP
+    if row.mode == MODE_CONTOUR:
+        return _draw_contour_row(ax, source, row, f"Row {number}", transform=ax.get_transform(source["wcs"]),
+                                 zorder=zorder)
+    if not wcs_footprints_overlap(base["wcs"], base["image"].shape, source["wcs"], source["image"].shape):
+        raise ValueError(f"Row {number}: the source image has no sky area in common with the base image.")
+    if not np.isfinite(source["image"]).any():
+        raise ValueError(f"Row {number}: the source image has no finite pixel.")
+    return _draw_image(ax, source, row, frame, zorder)
+
+
 def draw_layers(ax, images, rows):
     """Draw every row after the first one on axes that already show the base image.
 
-    Contour rows are drawn through the WCS of their source. Image rows are reprojected
-    onto the grid of the base image. The first row is not drawn here. The rotation of
-    row 1 turns the base grid. Call check_layers first.
+    The first row is not drawn here. The rotation of row 1 turns the grid of the axes.
+    Call check_layers first.
 
     Args:
-        ax (matplotlib.axes.Axes): WCS axes that show the base image in pixel coordinates.
+        ax (matplotlib.axes.Axes): WCS axes that show the base image.
         images (dict): Image data, keyed by the source of a row. Each value is a dict with
             the keys image, wcs, header and filename, as load_superimposition_image returns it.
         rows (list): SuperimpositionRow objects, from the base layer to the top layer.
@@ -260,67 +323,50 @@ def draw_layers(ax, images, rows):
             settings, or an Image row has no sky area in common with the base.
     """
     base_row = _base_row(rows)
-    base_panel = rotated_source(images[base_row.source], base_row.rotation)
-    artists = []
-    for number, row in enumerate(rows[1:], start=2):
-        source = images[row.source]
-        # The base array is used as it is only when row 1 is not rotated.
-        is_base = row.source == base_row.source and not base_row.rotation
-
-        if row.mode == MODE_CONTOUR:
-            kwargs = {} if is_base else {"transform": ax.get_transform(source["wcs"])}
-            artists.append(_draw_contour_row(ax, source, row, f"Row {number}", **kwargs))
-        else:
-            if is_base:
-                layer = source["image"]
-            else:
-                layer, footprint = reproject_exact(
-                    (source["image"], source["wcs"]), base_panel["wcs"], shape_out=base_panel["image"].shape)
-                if np.count_nonzero(footprint) == 0:
-                    raise ValueError(f"Row {number}: the source image has no sky area in common with the base image.")
-            if not np.isfinite(layer).any():
-                raise ValueError(f"Row {number}: the source image has no finite pixel.")
-            layer_norm, layer_shown = build_norm(layer, row.scale)
-            artists.append(ax.imshow(layer_shown, origin="lower", cmap=row.cmap, norm=layer_norm,
-                                     alpha=row.alpha, interpolation="nearest", aspect="equal"))
-    return artists
+    base = images[base_row.source]
+    frame = rotated_source(base, base_row.rotation)
+    return [_draw_layer(ax, images, base, frame, row, number) for number, row in enumerate(rows[1:], start=2)]
 
 
-def _draw_contour_alone(fig, images, row):
-    """Draw the contour lines of one row on an empty frame. The frame is the grid of its own file.
-
-    No other image is drawn, so the figure shows only the file of the row, turned by the
-    rotation of the row. The levels come from the turned image.
+def _set_frame(ax, shape):
+    """Show exactly the grid of the figure, with the RA and Dec labels and no grid lines.
 
     Args:
-        fig (matplotlib.figure.Figure): Figure to draw on. It is cleared first.
-        images (dict): Image data, keyed by the source of a row, as draw_superimposition reads it.
-        row (SuperimpositionRow): Contour row to draw.
+        ax (matplotlib.axes.Axes): WCS axes of the figure.
+        shape (tuple): Height and width of the grid in pixels, as (ny, nx).
 
     Returns:
         None
-
-    Raises:
-        ValueError: The levels or the sigma are wrong, or a level is outside the data of the image.
     """
-    source = rotated_source(images[row.source], row.rotation)
-    ny, nx = source["image"].shape
-    fig.clear()
-    ax = fig.add_subplot(111, projection=source["wcs"])
-    apply_wcs_grid(ax, source["image"].shape, grid=False)
-    _draw_contour_row(ax, source, row, "This row")
+    ny, nx = shape
+    apply_wcs_grid(ax, shape, grid=False)
     ax.set_xlim(-0.5, nx - 0.5)
     ax.set_ylim(-0.5, ny - 0.5)
     ax.set_aspect("equal")
-    ax.set_title(source["filename"], fontsize=9)
+
+
+def _add_colorbar(fig, ax, artist, header):
+    """Add a color bar for an image, with the flux unit of its header.
+
+    Args:
+        fig (matplotlib.figure.Figure): Figure that holds the image.
+        ax (matplotlib.axes.Axes): Axes of the image.
+        artist (matplotlib.image.AxesImage): The image.
+        header (astropy.io.fits.Header): Header of the image, or None.
+
+    Returns:
+        None
+    """
+    cbar = fig.colorbar(artist, ax=ax, fraction=0.046, pad=0.04)
+    unit_text = clean_flux_unit(header["BUNIT"]) if header is not None and "BUNIT" in header else ""
+    cbar.set_label(f"Flux / Intensity\n[{unit_text}]" if unit_text else "Flux / Intensity")
 
 
 def draw_superimposition(fig, images, rows):
     """Draw the rows on a new figure. The first row is the base image, and each next row goes on top.
 
-    The base row sets the sky grid of the figure, with its own colormap, scale and rotation.
-    The other rows are drawn by draw_layers. One Contour row alone is a special case. It is
-    drawn without a base image, on the grid of its own file. The figure has no grid lines.
+    The base row sets the frame of the figure and its rotation. A rotation turns only the
+    frame, so no pixel value changes. The other rows are drawn by draw_layers.
 
     Args:
         fig (matplotlib.figure.Figure): Figure to draw on. It is cleared first.
@@ -332,42 +378,70 @@ def draw_superimposition(fig, images, rows):
         None
 
     Raises:
-        ValueError: There is no row, the first row is not an Image row (unless it is the
-            only row), a row has wrong settings, check_layers refuses a row, or an Image row
-            has no sky area in common with the base.
+        ValueError: There is no row, the first row is not an Image row, a row has wrong
+            settings, check_layers refuses a row, or an Image row has no sky area in
+            common with the base.
     """
     check_layers(images, rows)
-    if len(rows) == 1 and rows[0].mode == MODE_CONTOUR:
-        _draw_contour_alone(fig, images, rows[0])
-        return
     base_row = _base_row(rows)
-    base_panel = rotated_source(images[base_row.source], base_row.rotation)
+    base = images[base_row.source]
+    # Only the WCS and the size of the turned image are used. The values drawn are not turned.
+    frame = rotated_source(base, base_row.rotation)
 
     fig.clear()
-    ax = fig.add_subplot(111, projection=base_panel["wcs"])
-    norm, shown = build_norm(base_panel["image"], base_row.scale)
-    base_im = ax.imshow(shown, origin="lower", cmap=base_row.cmap, norm=norm,
-                        alpha=base_row.alpha, interpolation="nearest", aspect="equal")
-    apply_wcs_grid(ax, base_panel["image"].shape, grid=False)
-    cbar = fig.colorbar(base_im, ax=ax, fraction=0.046, pad=0.04)
-    header = base_panel["header"]
-    unit_text = clean_flux_unit(header["BUNIT"]) if header is not None and "BUNIT" in header else ""
-    cbar.set_label(f"Flux / Intensity\n[{unit_text}]" if unit_text else "Flux / Intensity")
-
+    ax = fig.add_subplot(111, projection=frame["wcs"])
+    _add_colorbar(fig, ax, _draw_image(ax, base, base_row, frame), base["header"])
     draw_layers(ax, images, rows)
-    ax.set_title(base_panel["filename"] if len(rows) == 1 else f"Base: {base_panel['filename']}", fontsize=9)
+    _set_frame(ax, frame["image"].shape)
+    ax.set_title(base["filename"] if len(rows) == 1 else f"Base: {base['filename']}", fontsize=9)
+
+
+def draw_row_view(fig, images, rows, number):
+    """Draw one row alone, at the place that it has in the figure of all rows.
+
+    The frame is the grid of row 1, with its rotation, but the image of row 1 is not drawn.
+    View of row 1 draws only the base image.
+
+    Args:
+        fig (matplotlib.figure.Figure): Figure to draw on. It is cleared first.
+        images (dict): Image data, keyed by the source of a row, as draw_superimposition reads it.
+        rows (list): All SuperimpositionRow objects of the table.
+        number (int): Number of the row to draw, from 1.
+
+    Returns:
+        None
+
+    Raises:
+        ValueError: The row has wrong settings, or an Image row has no sky area in common with the base.
+    """
+    base_row = _base_row(rows)
+    if number == 1:
+        draw_superimposition(fig, images, [base_row])
+        return
+    row = rows[number - 1]
+    base = images[base_row.source]
+    frame = rotated_source(base, base_row.rotation)
+
+    fig.clear()
+    ax = fig.add_subplot(111, projection=frame["wcs"])
+    artist = _draw_layer(ax, images, base, frame, row, number)
+    if row.mode == MODE_IMAGE:
+        _add_colorbar(fig, ax, artist, images[row.source]["header"])
+    _set_frame(ax, frame["image"].shape)
+    ax.set_title(images[row.source]["filename"], fontsize=9)
 
 
 class SuperimpositionResultWindow(QWidget):
     """Window that shows one superimposition figure. The toolbar saves it as an image."""
 
-    def __init__(self, title, images, rows, parent=None):
+    def __init__(self, title, images, rows, number=None, parent=None):
         """Draw the rows and show them in a window with a toolbar.
 
         Args:
             title (str): Window title.
             images (dict): Image data, as draw_superimposition reads it.
-            rows (list): SuperimpositionRow objects to draw. The first one is the base image.
+            rows (list): SuperimpositionRow objects. The first one is the base image.
+            number (int): Number of the one row to draw, or None to draw all rows.
             parent (QWidget): Parent widget, or None.
 
         Returns:
@@ -379,7 +453,10 @@ class SuperimpositionResultWindow(QWidget):
         super().__init__(parent, Qt.Window)
         self.setWindowTitle(title)
         self.fig = Figure(figsize=(7, 6))
-        draw_superimposition(self.fig, images, rows)
+        if number is None:
+            draw_superimposition(self.fig, images, rows)
+        else:
+            draw_row_view(self.fig, images, rows, number)
         canvas = FigureCanvas(self.fig)
         layout = QVBoxLayout(self)
         layout.addWidget(NavigationToolbar(canvas, self))
@@ -394,12 +471,13 @@ class SuperimpositionWindow(QDialog):
 
     TITLE = "Batch Superimposition"
     INFO = ("+ Add FITS Files selects one or more 2D FITS files. Each file becomes an Image row. Row 1 is the base image. "
+            "Every other row is placed on row 1 by its sky coordinates (WCS), whatever the orientation of its file. "
+            "Each image keeps its own pixel size. "
             "Each next row goes on top of the rows above it. Drag the = of a row, or type a new number in the # column, to change the order. "
             "Change the Mode of a row to Contour to draw lines at sigma levels of its file instead "
-            "of a colormap. Alpha is the opacity of a layer. Rotation turns the image and its WCS together: "
-            "in row 1 it turns the whole figure. In other rows it is for View only, and Produce stops if "
-            "one of them is not 0. "
-            "Double-click View to show one row alone. The trash button removes "
+            "of a colormap. Alpha is the opacity of a layer. Rotation turns the whole figure. Set it in row 1, "
+            "and the other rows follow it. "
+            "Double-click View to show one row alone, at its place in the figure. The trash button removes "
             "a row. Produce shows all rows together.")
     BASE_IS_PANEL = False
 
@@ -418,6 +496,8 @@ class SuperimpositionWindow(QDialog):
         self.images = {}
         self.rows = []
         self.result_windows = []
+        # One rotation for the whole figure. It stays with the position of row 1 when rows move.
+        self.figure_rotation = 0.0
 
         layout = QVBoxLayout(self)
         info = QLabel(self.INFO)
@@ -588,6 +668,8 @@ class SuperimpositionWindow(QDialog):
                                 "Change row 2 to Image, or remove it first.")
             return
         self.rows.remove(row)
+        if not self.rows:
+            self.figure_rotation = 0.0
         self._purge_unused_images()
         self._rebuild_table()
 
@@ -668,21 +750,21 @@ class SuperimpositionWindow(QDialog):
                              "A lower value shows what is below.")
             alpha.valueChanged.connect(lambda v, r=row, n=alpha_name: setattr(r, n, v))
             self.table.setCellWidget(index, COL_ALPHA, alpha)
-            # The base panel of Pair Superimposition has its own Rotate button in the viewer.
-            if not (self.BASE_IS_PANEL and index == 0):
-                rotation = QDoubleSpinBox()
-                rotation.setRange(-360.0, 360.0)
-                rotation.setSingleStep(5.0)
-                rotation.setDecimals(1)
-                rotation.setSuffix(" °")
-                rotation.setValue(row.rotation)
-                rotation.setAlignment(Qt.AlignCenter)
-                rotation.setMinimumWidth(80)
-                rotation.setToolTip("Turns the image and its WCS together. A positive value is clockwise. "
-                                    "Rotation of row 1 turns the whole figure. For any other row, "
-                                    "it is for View only, and Produce stops if it is not 0.")
-                rotation.valueChanged.connect(lambda v, r=row: setattr(r, "rotation", v))
-                self.table.setCellWidget(index, COL_ROTATION, rotation)
+            rotation = QDoubleSpinBox()
+            rotation.setRange(-360.0, 360.0)
+            rotation.setSingleStep(5.0)
+            rotation.setDecimals(1)
+            rotation.setSuffix(" °")
+            rotation.setValue(self.figure_rotation)
+            rotation.setAlignment(Qt.AlignCenter)
+            rotation.setMinimumWidth(80)
+            if index == 0:
+                rotation.setToolTip("Turns the whole figure. A positive value is clockwise.")
+                rotation.valueChanged.connect(self._set_figure_rotation)
+            else:
+                rotation.setEnabled(False)
+                rotation.setToolTip("This row is placed on row 1 by its sky coordinates, so it turns with row 1.")
+            self.table.setCellWidget(index, COL_ROTATION, rotation)
             # The same blue underlined "View" cell as the rotational diagram table.
             view_item = QTableWidgetItem("View")
             view_item.setTextAlignment(Qt.AlignCenter)
@@ -690,7 +772,7 @@ class SuperimpositionWindow(QDialog):
             font = view_item.font()
             font.setUnderline(True)
             view_item.setFont(font)
-            view_item.setToolTip("Double-click to draw this row alone, without the other rows.")
+            view_item.setToolTip("Double-click to draw this row alone, at its place in the figure.")
             self.table.setItem(index, COL_VIEW, view_item)
             trash_btn = QPushButton()
             set_button_icon(trash_btn, "trash", size=18)
@@ -710,6 +792,30 @@ class SuperimpositionWindow(QDialog):
         for column in range(len(COLUMNS)):
             if any(self.table.cellWidget(r, column) is not None for r in range(len(self.rows))):
                 self.table.setColumnWidth(column, self.table.columnWidth(column) + 12)
+
+    def _set_figure_rotation(self, angle):
+        """Store a new rotation of the figure and show it in the cells of the other rows.
+
+        Args:
+            angle (float): Rotation in degrees. A positive value is clockwise.
+
+        Returns:
+            None
+        """
+        self.figure_rotation = angle
+        for index in range(1, self.table.rowCount()):
+            self.table.cellWidget(index, COL_ROTATION).setValue(angle)
+
+    def _placed_rows(self):
+        """Give the rows to draw, with the rotation of the figure on row 1.
+
+        Args:
+            None
+
+        Returns:
+            rows (list): SuperimpositionRow objects, from the base image to the top row.
+        """
+        return [replace(self.rows[0], rotation=self.figure_rotation)] + self.rows[1:]
 
     def _on_item_double_clicked(self, item):
         """Draw the row of a View cell after a double-click on it.
@@ -780,19 +886,20 @@ class SuperimpositionWindow(QDialog):
         row.scale = dialog.result_settings
         button.setText(row.scale.scale_label())
 
-    def _show_result(self, title, rows):
+    def _show_result(self, title, rows, number=None):
         """Draw rows in a new window. Show an error message if that fails.
 
         Args:
             title (str): Title of the new window.
-            rows (list): SuperimpositionRow objects to draw. The first one is the base image.
+            rows (list): SuperimpositionRow objects. The first one is the base image.
+            number (int): Number of the one row to draw, or None to draw all rows.
 
         Returns:
             None
         """
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            window = SuperimpositionResultWindow(title, self.images, rows)
+            window = SuperimpositionResultWindow(title, self.images, rows, number)
         except ValueError as error:
             QApplication.restoreOverrideCursor()
             QMessageBox.warning(self, "Superimposition Error", str(error))
@@ -806,7 +913,7 @@ class SuperimpositionWindow(QDialog):
         window.show()
 
     def _view(self, row):
-        """Show one row alone, in a new window. No other row and no base image is drawn.
+        """Show one row alone, in a new window, at its place in the figure of all rows.
 
         Args:
             row (SuperimpositionRow): Row to draw.
@@ -814,7 +921,8 @@ class SuperimpositionWindow(QDialog):
         Returns:
             None
         """
-        self._show_result(f"Superimposition: row {self.rows.index(row) + 1}", [row])
+        number = self.rows.index(row) + 1
+        self._show_result(f"Superimposition: row {number}", self._placed_rows(), number)
 
     def _produce(self):
         """Show all rows, from the base image to the top row.
@@ -828,7 +936,7 @@ class SuperimpositionWindow(QDialog):
         if not self.rows:
             QMessageBox.information(self, "No Rows", "Add at least one row first.")
             return
-        self._show_result("Superimposition: all rows", list(self.rows))
+        self._show_result("Superimposition: all rows", self._placed_rows())
 
 
 class PairSuperimpositionWindow(SuperimpositionWindow):
@@ -836,21 +944,23 @@ class PairSuperimpositionWindow(SuperimpositionWindow):
     and Produce draws the rows on the panel of the base row."""
 
     TITLE = "Pair Superimposition"
-    INFO = ("Row 1 is the base panel. Each next row goes on top of it. Source is the Left or the "
+    INFO = ("Row 1 is the base panel. Every other row is placed on it by its sky coordinates (WCS), whatever the "
+            "orientation of its image, and each image keeps its own pixel size. "
+            "Each next row goes on top of the rows above it. Source is the Left or the "
             "Right panel. Change the Mode of a row to Contour to draw lines instead of a colormap. Drag the = of a row, or type a new number in the # column, to change the order. "
-            "Double-click View to show one row alone in a new window. Alpha is the opacity of a layer. "
-            "Rotation of a row is for View only, and Produce stops if one is not 0. Turn the base panel with "
-            "its own Rotate button. "
+            "Double-click View to show one row alone, at its place in the figure. Alpha is the opacity of a layer. "
+            "To turn the figure, use the Rotate button of the base panel. "
             "Produce draws all rows on the base panel. "
             "Clear Superimposition removes them.")
     BASE_IS_PANEL = True
 
-    def __init__(self, panels, draw_on_panels, parent=None):
+    def __init__(self, read_panels, draw_on_panels, parent=None):
         """Build the window with two rows: the left panel as the base, and the right panel on top.
 
         Args:
-            panels (dict): The keys 'left' and 'right'. Each value is a dict with the keys
-                image, wcs, header and filename of that panel.
+            read_panels (callable): Returns the panels as they are now. The keys are 'left' and
+                'right', each with the image, wcs, header and filename of that panel. It raises
+                ValueError when a panel cannot be used.
             draw_on_panels (callable): Called with the images dict and the rows when the user
                 clicks Produce. It draws on the panel of the base row, and raises ValueError
                 for rows that cannot be drawn.
@@ -858,10 +968,16 @@ class PairSuperimpositionWindow(SuperimpositionWindow):
 
         Returns:
             None
+
+        Raises:
+            ValueError: A panel cannot be used.
         """
         super().__init__(parent)
-        self.images = dict(panels)
+        self.read_panels = read_panels
+        self.images = read_panels()
         self.draw_on_panels = draw_on_panels
+        # The Rotate button of the base panel turns the figure, so the table has no rotation.
+        self.table.setColumnHidden(COL_ROTATION, True)
         self.add_row_btn.setText("Add Row")
         self.add_row_btn.setToolTip("Add an Image row at the bottom for the Left or the Right panel.")
         self.produce_btn.setToolTip("Draw all rows on the panel of the base row.")
@@ -880,6 +996,51 @@ class PairSuperimpositionWindow(SuperimpositionWindow):
         """
         return f"{path.capitalize()}: {self.images[path]['filename']}"
 
+    def _reload_panels(self):
+        """Read the two panels again, because the user can rotate or load them while this window
+        is open. The Source cells then show the current file names.
+
+        Args:
+            None
+
+        Returns:
+            loaded (bool): False when a panel cannot be used. A message then says why.
+        """
+        try:
+            self.images = self.read_panels()
+        except ValueError as error:
+            QMessageBox.warning(self, "Superimposition Error", str(error))
+            return False
+        # Only the text changes. A new table would delete the button that the user clicked.
+        for index, row in enumerate(self.rows):
+            self.table.item(index, COL_SOURCE).setText(self._source_label(row.source))
+        return True
+
+    def _view(self, row):
+        """Show one row alone, from the panel as it is now.
+
+        Args:
+            row (SuperimpositionRow): Row to draw.
+
+        Returns:
+            None
+        """
+        if self._reload_panels():
+            super()._view(row)
+
+    def _edit_scale(self, row, button):
+        """Open the scale dialog with the image that the panel holds now.
+
+        Args:
+            row (SuperimpositionRow): Row to change.
+            button (QPushButton): Scale cell button. Its text shows the new scale.
+
+        Returns:
+            None
+        """
+        if self._reload_panels():
+            super()._edit_scale(row, button)
+
     def _add_row(self):
         """Ask for a panel and add an Image row at the bottom for it.
         The same panel can have more than one row, for example an Image row and a Contour row.
@@ -890,6 +1051,8 @@ class PairSuperimpositionWindow(SuperimpositionWindow):
         Returns:
             None
         """
+        if not self._reload_panels():
+            return
         names = [self._source_label(key) for key in ("left", "right")]
         choice, accepted = QInputDialog.getItem(self, "Add Row", "Panel for the new row:", names, 0, False)
         if not accepted:
@@ -921,12 +1084,7 @@ class PairSuperimpositionWindow(SuperimpositionWindow):
             QMessageBox.information(self, "No Rows", "Add at least one row first.")
             return
         rows = list(self.rows)
-        # Row 1 has no Rotation box here. It has a value only if the user moved a turned row to the top.
-        if rows[0].rotation:
-            QMessageBox.warning(self, "Superimposition Error",
-                                f"Row 1 has a rotation of {rows[0].rotation:g}\u00b0, and the base panel cannot use it. "
-                                "Move the row down, set it to 0\u00b0, and move it back. To turn the figure, use "
-                                "the Rotate button of the base panel.")
+        if not self._reload_panels():
             return
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:

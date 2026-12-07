@@ -3184,8 +3184,8 @@ def superimpose(rows, figsize=(7, 6)):
     (0.1 to 1, default 1.0 for row 1 and 0.5 for the others), 'rotation' (degrees, clockwise; it turns the whole
     figure for row 1, and it must be 0 for every other row), and, for a Contour row, 'color',
     'line_style', 'thickness', 'levels' (default '3, 5, 10'), 'sigma' (text, default '' for
-    automatic) and 'contour_alpha' (default 0.8). One Contour row alone is drawn on the grid of its
-    own file, with no base image.
+    automatic) and 'contour_alpha' (default 0.8). Every row after row 1 is placed on row 1 by its
+    sky coordinates, and each image keeps its own pixel size.
 
     Args:
         rows (list): The rows, from the base image to the top layer
@@ -3196,7 +3196,7 @@ def superimpose(rows, figsize=(7, 6)):
 
     Raises:
         ValueError: if there is no row, a row has no 'source' or an unknown key or mode, row 1 is
-            not an Image row (unless it is the only row), a file has no 2D image or no sky
+            not an Image row, a file has no 2D image or no sky
             coordinates, a row after row 1 has a rotation, the levels are wrong or outside the data of
             their image, or an Image row has no sky area in common with the base
         OSError: if a file cannot be read as FITS
