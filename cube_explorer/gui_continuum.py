@@ -144,12 +144,23 @@ class GuiContinuumMixin:
             else:
                 self.continuum_line_btn.setChecked(False)
         else:
-            if self.continuum_subtracted.get(tab, False):
-                self._restore_original_spectrum()
-                self.subtract_continuum_btn.setEnabled(False)
-                self.subtract_continuum_btn.setChecked(False)
-            else:
-                self._refresh_active_spectrum_tab()
+            # The continuum goes too, not only its line. A stored one is still the baseline of a fit.
+            self._drop_automatic_continuum()
+
+    def _has_automatic_continuum(self, tab):
+        """Check whether the continuum that a tab keeps now is from the automatic fit.
+        It does not depend on the state of a button.
+
+        Args:
+            tab (str): Spectrum tab, 'full', 'left' or 'right'
+
+        Returns:
+            has_automatic (bool): True if the stored curve is an automatic continuum.
+        """
+        curve = self.continuum_fitted.get(tab)
+        record = getattr(self, '_continuum_records', {}).get(tab)
+        return (curve is not None and record is not None and record['curve'] is curve
+                and record['params'] is not None)
 
     def _fit_and_display_continuum(self, params=None):
         """Fit an automatic continuum for the active tab and display it.
@@ -1023,10 +1034,10 @@ class GuiContinuumMixin:
                 "Your points stay. Add or remove points, then press Save Cubes to choose the file name.")
             return
 
-        # A custom subtraction that is already applied would only be undone by the button.
+        # A custom subtraction that is already applied goes, with its curve. No stored curve stays hidden.
         tab = self.active_spectrum_tab
         if self.continuum_subtracted.get(tab, False) and self.continuum_mode_applied.get(tab) == 'custom':
-            self._restore_from_custom_subtract()
+            self._discard_custom_continuum(tab)
         self.custom_subtract_btn.setChecked(True)
         self._activate_custom_continuum_subtraction(for_cubes=True)
 
@@ -1176,18 +1187,12 @@ class GuiContinuumMixin:
             QMessageBox.warning(self, "Spectral Resolution Held Flat", resolution_note)
         continuum_path, contsub_path = self._continuum_cube_paths
         message = f"Continuum cube:\n{continuum_path}\n\nContinuum-subtracted cube:\n{contsub_path}"
-        # Skipped-pixel warning and 10-slice / 3-anchor note: off for now.
-        # note = ("A pixel needs at least 10 valid slices for the automatic fit, or at least 3 valid anchors "
-        #         "for the custom fit. A pixel with only a few more valid slices than that, usually at the "
-        #         "edge of the field of view, still gets a continuum, but it can be unreliable.")
-        # if n_failed:
-        #     QMessageBox.warning(
-        #         self, "Saved With Skipped Pixels",
-        #         f"{message}\n\n{n_failed:,} pixels have data but got no continuum. "
-        #         f"They are NaN in both cubes.\n\n{note}")
-        # else:
-        #     QMessageBox.information(self, "Continuum Cubes Saved", f"{message}\n\n{note}")
-        QMessageBox.information(self, "Continuum Cubes Saved", message)
+        if n_failed:
+            QMessageBox.warning(
+                self, "Saved With Skipped Pixels",
+                f"{message}\n\n{n_failed:,} pixels have data but got no continuum. They are NaN in both cubes.")
+        else:
+            QMessageBox.information(self, "Continuum Cubes Saved", message)
 
     def _on_continuum_cubes_error(self, message):
         """Close the progress dialog and show why the save failed.

@@ -12,9 +12,10 @@ from astropy.units import Quantity
 from .file_dialogs import save_file_name
 from .gui_sizing import fit_to_screen
 from .result_text import gaussian_fit_report, multi_gaussian_fit_report, BASELINE_FITTED, BASELINE_STRAIGHT
-from .gaussian_fitter import fit_gaussian_to_line, GaussianFitResult, save_gaussian_fit, DEFAULT_DETECTION_SIGMA, MIN_FINITE_POINTS, MIN_NOISE_POINTS
+from .gaussian_fitter import fit_gaussian_to_line, GaussianFitResult, save_gaussian_fit, DEFAULT_DETECTION_SIGMA, MIN_FINITE_POINTS, MIN_NOISE_POINTS, mask_map_results
 from .gaussian_dialogs import GaussianMapWorker, GaussianMapResultsDialog, MultiGaussianFitWorker
-from .line_catalog import available_rest_line_species, collect_rest_line_candidates
+from .line_catalog import available_rest_line_species, collect_rest_line_candidates, nearest_line_in_range
+from .fit_file import fit_header_lines, single_fit_lines
 from .species_dialog import SpeciesDialog, RestLineDialog
 from .unit_converter import (
     clean_wave_unit, require_spectral_axis_medium, cube_wavelength_to_vacuum_um,
@@ -233,27 +234,7 @@ class GuiGaussianMixin:
             wavelength (float): Nearest line's wavelength, or None if no
                 loaded line falls within the range.
         """
-        if not hasattr(self, 'hitran_lines') or not self.hitran_lines:
-            return None
-
-        mid = (lam_min + lam_max) / 2.0
-        line_wavelengths = []
-        for row in self.hitran_lines:
-            try:
-                if 'lambda_micron' in row:
-                    lam = float(row['lambda_micron'])
-                elif 'wavelength' in row:
-                    lam = float(row['wavelength'])
-                else: continue
-                if lam_min <= lam <= lam_max:
-                    line_wavelengths.append(lam)
-            except (ValueError, KeyError):
-                continue
-
-        if not line_wavelengths: return None
-        line_wavelengths = np.array(line_wavelengths)
-        closest_idx = np.argmin(np.abs(line_wavelengths - mid))
-        return float(line_wavelengths[closest_idx])
+        return nearest_line_in_range(getattr(self, 'hitran_lines', None), lam_min, lam_max)
 
     def _fit_gaussian(self):
         """Fit a single Gaussian to the currently selected line boundaries.
@@ -384,9 +365,7 @@ class GuiGaussianMixin:
         text_edit.setFontFamily("Courier")
         layout.addWidget(text_edit)
 
-        window_line = f"Fit window: {result.x_data[0]:.6f} - {result.x_data[-1]:.6f}"
-        baseline_line = f"Baseline: {baseline_source}"
-        file_lines = [window_line, baseline_line, *continuum_lines]
+        file_lines = single_fit_lines(result, baseline_source, continuum_lines)
         save_fit_btn = QPushButton("Save Fit...")
         save_fit_btn.setToolTip("Save the spectrum, the fit and all fit numbers to a text file. Load Fit can read it again.")
         fit_markers = {'fit_left': left_x, 'peak': peak_x, 'fit_right': right_x,
@@ -826,11 +805,8 @@ class GuiGaussianMixin:
         return {
             'wave_unit': clean_wave_unit(getattr(self.cube_data, 'wave_unit', 'µm')),
             'flux_unit': getattr(self.cube_data, 'spectrum_flux_unit', None) or None,
-            'header_lines': [
-                f"Instrument: {getattr(self.cube_data, 'instrument', 'Unknown')}",
-                f"Spectrum tab: {self.active_spectrum_tab}",
-                *extra_lines,
-            ],
+            'header_lines': fit_header_lines(getattr(self.cube_data, 'instrument', 'Unknown'),
+                                             self.active_spectrum_tab, extra_lines),
         }
 
     def _save_gaussian_fit_curve(self, parent, entries, fit_input, default_name, extra_lines=(),
@@ -1036,20 +1012,7 @@ class GuiGaussianMixin:
         """
         if tab not in ("left", "right") or mask is None or results is None:
             return results
-        mask = np.asarray(mask, dtype=bool)
-        masked = {}
-        for key, value in results.items():
-            if isinstance(value, np.ndarray) and value.ndim >= 2 and value.shape[-2:] == mask.shape:
-                arr = value.copy()
-                if np.issubdtype(arr.dtype, np.bool_):
-                    arr[..., ~mask] = False
-                else:
-                    arr = arr.astype(float, copy=False)
-                    arr[..., ~mask] = np.nan
-                masked[key] = arr
-            else:
-                masked[key] = value
-        return masked
+        return mask_map_results(results, mask)
 
     def _on_gaussian_map_complete(self, results):
         """Cache the completed Gaussian map fit and show its results.

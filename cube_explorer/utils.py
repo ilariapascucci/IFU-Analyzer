@@ -845,25 +845,28 @@ def contour_levels(image, levels_text, sigma_text):
     return sorted(levels)
 
 
-def levels_inside_data(image, levels):
-    """Split contour levels into the ones that have a line and the ones that have none.
+def check_levels_inside_data(image, levels):
+    """Stop when a contour level has no line, so no contour tool draws only a part of the levels.
 
     A level has a line only when it is between the lowest and the highest finite pixel.
-    Astropy fails on a contour set with no level inside the data.
 
     Args:
         image (numpy.ndarray): 2D array of pixel values, with at least one finite pixel.
         levels (list): Pixel values, as contour_levels gives them.
 
     Returns:
-        inside (list): The levels between the lowest and the highest finite pixel.
-        skipped (str): The other levels as text, for example '1.000e-05, 2.500e+03'. It is
-            empty when no level is skipped.
+        None
+
+    Raises:
+        ValueError: if a level is outside the data. The message gives those levels and the data range.
     """
     finite = image[np.isfinite(image)]
-    inside = [level for level in levels if finite.min() < level < finite.max()]
-    skipped = ", ".join(f"{level:.3e}" for level in levels if level not in inside)
-    return inside, skipped
+    low, high = finite.min(), finite.max()
+    outside = [level for level in levels if not low < level < high]
+    if outside:
+        listed = ", ".join(f"{level:.3e}" for level in outside)
+        raise ValueError(f"No contour is possible at {listed}. These levels are outside the data of the "
+                         f"image, which goes from {low:.3e} to {high:.3e}.")
 
 
 def viewer_wcs(header):

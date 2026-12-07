@@ -5,13 +5,15 @@ Introduction
 What is IFU Analyzer?
 =====================
 
-**IFU Analyzer** is a comprehensive, interactive Python application designed for visualizing and analyzing three-dimensional spectroscopic data cubes from Integral Field Unit (IFU) instruments. It provides an intuitive graphical interface combined with powerful analysis tools.
+**IFU Analyzer** is an interactive Python application. It shows and analyzes three-dimensional
+spectroscopic data cubes from Integral Field Unit (IFU) instruments. It has a graphical interface and a
+Python API.
 
-The application supports data from multiple instruments:
+The application reads data from these instruments:
 
-- **MUSE** (Multi Unit Spectroscopic Explorer) - VLT optical spectroscopy
-- **MIRI** (Mid-Infrared Instrument) - JWST mid-infrared spectroscopy
-- **NIRSpec** (Near-Infrared Spectrograph) - JWST near-infrared spectroscopy
+- **MUSE** (Multi Unit Spectroscopic Explorer): VLT optical spectroscopy
+- **MIRI** (Mid-Infrared Instrument): JWST mid-infrared spectroscopy
+- **NIRSpec** (Near-Infrared Spectrograph): JWST near-infrared spectroscopy
 
 Key Capabilities
 ================
@@ -19,73 +21,76 @@ Key Capabilities
 Interactive Visualization
 -------------------------
 
-- **3D Spectral Data Cube Exploration**: Load and navigate through 3D FITS data cubes with wavelength slicing
-- **Multiple Wavelength Views**: Explore data across different wavelength ranges interactively
-- **Real-time Updates**: Spectra update instantly as you select regions or pixels
-- **Advanced Color Controls**: Apply linear, logarithmic, and power-law scaling (with an adjustable gamma), an absolute or percentile color range, and customizable colormaps
-- **2D Imaging**: A viewer that shows two 2D images side by side
-- **Spectrum Files**: Open one spectrum, with no cube, from a text, CSV, or 1D FITS file (such as a JWST x1d file)
-- **Multiple Selection Tools**: Point, rectangular, elliptical, and free-form selection
+- **3D data cubes**: Load a 3D FITS cube and move through its wavelengths
+- **Two slices**: Compare two wavelengths side by side
+- **Live spectra**: The spectrum changes when you select a region or a pixel
+- **Color controls**: Linear, logarithmic, and power scales (with an adjustable gamma), an absolute or
+  percentile color range, and a choice of colormaps
+- **2D images**: A viewer shows two 2D images side by side
+- **Spectrum files**: Open one spectrum, with no cube, from a text, CSV, or 1D FITS file (such as a JWST
+  x1d file)
+- **Selection tools**: Point, rectangle, ellipse, and freehand
 
 Spectral Analysis
 -----------------
 
-- **Gaussian Line Fitting**:
+- **Gaussian line fitting**:
 
-  - Fit one spectrum, with the fit drawn over the data and its quality numbers
-  - Fit every pixel of a cube, with maps of area, amplitude, center, width, and fit quality
-  - Velocity maps from the line centers
+  - Fit one spectrum. The application draws the fit over the data and gives its quality numbers
+  - Fit every pixel of a cube. The result is maps of area, amplitude, center, width, and fit quality
+  - Make velocity maps from the line centers
 
-- **Multi-Gaussian Fitting**: Fit many lines at once, with contaminating lines
+- **Multi-Gaussian fitting**: Fit many lines at the same time, with contaminating lines
 
-- **Spectral Processing**:
+- **Spectral processing**:
 
-  - Region-based spectral extraction
-  - Continuum subtraction, automatic or from your own points
-  - Spectral line identification with the HITRAN database or your own line lists
-  - Doppler shift
+  - Extract the spectrum of a region
+  - Subtract the continuum, automatically or from your own points
+  - Identify lines with the HITRAN database or your own line lists
+  - Apply a Doppler shift
 
-- **Rovibrational Flux Mapping** (any target species):
+- **Rovibrational flux maps** (any target species):
 
-  - Simultaneous multi-line Gaussian fitting per pixel, with shared local continuum
-  - Contaminating-line exclusion and a fixed 3σ detection threshold
-  - Full-cube flux and detection maps in CGS units
+  - Fit many lines at each pixel, with a shared local continuum
+  - Exclude contaminating lines. The detection threshold is fixed at 3σ
+  - Make flux and detection maps of the full cube in CGS units
 
-- **Rotational Diagram Fitting** (H2 and CO):
+- **Rotational diagrams** (H2 and CO):
 
-  - 1- and 2-temperature excitation fits from HITRAN or user-supplied line fluxes
-  - Ortho-to-para ratio (OPR) fitting alongside temperature, for H2
-  - Bayesian censored regression for datasets containing upper limits
-  - Temperature maps, with a fit at every pixel
+  - Fit one or two temperatures, from HITRAN data or your own line fluxes
+  - Fit the ortho-to-para ratio (OPR) of H2 with the temperature
+  - Use Bayesian censored regression when the data has upper limits
+  - Make temperature maps, with a fit at every pixel
 
 - **Python API**: Run the analysis from your own scripts and notebooks
 
 Data Management
 ---------------
 
-- **Instrument-Aware FITS Support**: Automatic instrument detection and header handling for MUSE, MIRI, and NIRSpec cubes
-- **Memory-Efficient Processing**: Handle large data cubes efficiently
-- **Coordinate and Unit Conversion**: Conversion between pixel and RA/DEC coordinates, and from native cube flux units to CGS
+- **Instrument detection**: The application finds the instrument of a MUSE, MIRI, or NIRSpec cube and reads
+  its header
+- **Large cubes**: The application is designed to work with large data cubes
+- **Coordinates and units**: Convert between pixels and RA/Dec, and from the original cube flux units to
+  CGS units
 
-Export & Output
----------------
+Export and Output
+-----------------
 
-- **Spectra Export**: Save displayed spectra as tab-delimited text files
-- **Automatic Metadata**: Instrument detection and header preservation during export
-- **Multiple Output Formats**: Spectra as text files, maps as FITS files, and plots as PNG, JPEG, or PDF
-  (the save icon in the toolbar of a plot)
+- **Spectra**: Tab-delimited text files
+- **Maps**: FITS files. The application keeps the header data in the exported files
+- **Plots**: PNG, JPEG, or PDF files. Use the save icon in the toolbar of a plot
 
 Project Status
 ==============
 
-IFU Analyzer is actively developed. The current version (0.1.0) includes all core functionality for:
+IFU Analyzer is in active development. The current version (0.1.0) includes:
 
 - Interactive data visualization
 - Gaussian line fitting
 - Continuum subtraction
-- Flux extraction (any target species)
-- Rotational diagram temperature fitting
-- 2D FITS dual image viewer
+- Flux maps (any target species)
+- Rotational diagram temperature fits
+- A viewer for two 2D FITS images
 - Spectral analysis tools
 
-Future versions will expand functionality based on user feedback and research requirements.
+Future versions will add functions that users and research work need.

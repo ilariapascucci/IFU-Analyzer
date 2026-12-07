@@ -134,7 +134,7 @@ class ContinuumParametersDialog(QDialog):
         This tool automatically fits the continuum baseline of your spectrum using a 4-step process:<br>
         <ol>
         <li><b>Median Filtering</b> - Smooths noise while preserving baseline trends</li>
-        <li><b>Peak Detection & Masking</b> - Identifies and excludes emission/absorption lines</li>
+        <li><b>Peak Detection & Masking</b> - Identifies and excludes emission lines. Mask absorption features yourself</li>
         <li><b>Iterative Sigma Clipping</b> - Removes outliers and refines the continuum fit</li>
         <li><b>Spline Smoothing</b> - Creates a smooth, continuous continuum curve</li>
         </ol>
@@ -184,7 +184,7 @@ class ContinuumParametersDialog(QDialog):
             max_val=5.0,
             step=0.1,
             description=(
-                "<b>What it does:</b> Sets the detection threshold for emission/absorption lines.<br>"
+                "<b>What it does:</b> Sets the detection threshold for emission lines.<br>"
                 "<b>Effect:</b> Lower values = more sensitive (detects weaker lines)<br>"
                 "<b>Typical range:</b> 1.5-3.0 σ<br>"
                 "<b>Recommendation:</b> Use 2.0 for normal data, 3.0 for noisy data, 1.5 for clean data"
@@ -239,7 +239,7 @@ class ContinuumParametersDialog(QDialog):
             step=1,
             description=(
                 "<b>What it does:</b> Number of pixels on each side of a peak to exclude from continuum fit.<br>"
-                "<b>Effect:</b> Excludes the wings of emission/absorption lines<br>"
+                "<b>Effect:</b> Excludes the wings of emission lines<br>"
                 "<b>Typical range:</b> 2-10 pixels<br>"
                 "<b>Recommendation:</b> Use 3 for narrow lines, 5-10 for broad lines"
             )

@@ -40,6 +40,8 @@ Spectra and Regions
 
 .. autofunction:: cube_explorer.api.save_spectrum
 
+.. autofunction:: cube_explorer.api.save_slice
+
 .. autofunction:: cube_explorer.api.slice_stats
 
 Regions:
@@ -89,6 +91,8 @@ Gaussian Line Fitting
 
 .. autofunction:: cube_explorer.api.fit_gaussian
 
+.. autofunction:: cube_explorer.api.import_lines
+
 .. autofunction:: cube_explorer.api.fit_multi_gaussian
 
 .. autofunction:: cube_explorer.api.fit_report
@@ -99,6 +103,8 @@ Full-Cube Fitting
 .. autofunction:: cube_explorer.api.fit_gaussian_map
 
 .. autofunction:: cube_explorer.api.pixel_report
+
+.. autofunction:: cube_explorer.api.save_pixel_fit
 
 .. autofunction:: cube_explorer.api.map_statistics
 
@@ -138,9 +144,9 @@ buttons of the rotational diagram window.
 
 .. autofunction:: cube_explorer.api.save_line_fluxes
 
-.. autofunction:: cube_explorer.api.run_fit
+.. autofunction:: cube_explorer.api.save_line_fit
 
-.. autofunction:: cube_explorer.api.rotational_diagram
+.. autofunction:: cube_explorer.api.run_fit
 
 .. autofunction:: cube_explorer.api.diagram_report
 
@@ -153,10 +159,6 @@ These functions fit the rotational diagram at the pixels of one cube, or of seve
 with different pixel scales. Each line is a pair of a cube and a line, so a line from the same cube
 repeats that cube in the pairs. The user guide page :doc:`../user_guide/rotational_diagram`
 has worked examples.
-
-All the steps in one call:
-
-.. autofunction:: cube_explorer.api.create_rotational_diagram_map
 
 .. autofunction:: cube_explorer.api.fit_summed_spectrum
 

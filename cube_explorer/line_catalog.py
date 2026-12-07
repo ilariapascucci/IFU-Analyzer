@@ -384,6 +384,10 @@ COMMON_HITRAN_QUERIES = [
 ]
 
 
+# HAPI's words for a request that has no line. Other errors, for example no connection, mean lines are missing.
+_HITRAN_NO_DATA = "Failed to retrieve data for given parameters"
+
+
 def get_available_isotopologues(molecule):
     """List the isotopologue numbers HITRAN has data for a given molecule
     (e.g. CO -> [1, 2, 3, 4, 5, 6]). Used to support isotopologue=None
@@ -427,8 +431,8 @@ def fetch_hitran_data(wavelength_min, wavelength_max, molecule, isotopologue=1, 
 
     Returns:
         result (tuple): (rows, meta) -- list of line-data dicts, and a meta
-            dict. meta has 'error' and 'message' when the fetch failed, and
-            only 'message' when HITRAN does not know the molecule.
+            dict. meta has 'error' and 'message' when the fetch failed, only 'message' when HITRAN
+            does not know the molecule, and 'missing_isotopologues' when the list is incomplete.
     """
     if isotopologue is None:
         iso_list = get_available_isotopologues(molecule)
@@ -436,6 +440,7 @@ def fetch_hitran_data(wavelength_min, wavelength_max, molecule, isotopologue=1, 
             return [], {'message': f"Molecule '{molecule}' not found in HITRAN"}
         combined_rows = []
         errors = []
+        missing = []
         for iso_num in iso_list:
             rows, meta = _fetch_hitran_data_single_iso(
                 wavelength_min, wavelength_max, molecule, iso_num,
@@ -443,12 +448,22 @@ def fetch_hitran_data(wavelength_min, wavelength_max, molecule, isotopologue=1, 
             )
             combined_rows.extend(rows)
             if meta.get('error'):
-                errors.append(meta.get('message', 'unknown error'))
+                message = meta.get('message', 'unknown error')
+                errors.append(message)
+                if _HITRAN_NO_DATA not in message:
+                    missing.append(iso_num)
         combined_rows.sort(key=lambda r: r['wavelength'])
         # Only surface as a fetch failure if EVERY isotopologue failed -- some
         # succeeding means real (if incomplete) data came back.
         if not combined_rows and errors:
             return combined_rows, {'error': True, 'message': '; '.join(errors)}
+        # The list is incomplete, so the caller must tell the user which isotopologues are not in it.
+        if missing:
+            numbers = ', '.join(str(i) for i in missing)
+            return combined_rows, {
+                'missing_isotopologues': missing,
+                'message': f"The lines of {molecule} isotopologue(s) {numbers} could not be fetched, so they are "
+                           f"not in the list. Check your internet connection and fetch again."}
         return combined_rows, {}
 
     return _fetch_hitran_data_single_iso(
@@ -1411,6 +1426,54 @@ def line_list_species(path):
     return names
 
 
+def nearest_line_in_range(lines, lam_min, lam_max):
+    """Find the loaded line closest to the middle of a wavelength range. The Gaussian map
+    starts the center of its fits there. The window and the API both use this function.
+
+    Args:
+        lines (list): Line dicts with 'wavelength' or 'lambda_micron', or None.
+        lam_min (float): Lower end of the range.
+        lam_max (float): Upper end of the range.
+
+    Returns:
+        wavelength (float): Wavelength of that line, or None if no line is in the range.
+    """
+    middle = (lam_min + lam_max) / 2.0
+    inside = []
+    for row in lines or []:
+        try:
+            wavelength = float(row['lambda_micron'] if 'lambda_micron' in row else row['wavelength'])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if lam_min <= wavelength <= lam_max:
+            inside.append(wavelength)
+    return min(inside, key=lambda value: abs(value - middle)) if inside else None
+
+
+def multiple_species_message(rows, wavelength_min, wavelength_max):
+    """Say why imported detection lines with more than one species cannot be used.
+    The velocity shift of the multi-Gaussian fit is estimated from all the lines together.
+
+    Args:
+        rows (list): Imported line dicts in the range, each with 'species'.
+        wavelength_min (float): Lower end of the range, in um.
+        wavelength_max (float): Upper end of the range, in um.
+
+    Returns:
+        message (str): The explanation, or None if the lines have one species.
+    """
+    species = sorted({row['species'] for row in rows})
+    if len(species) <= 1:
+        return None
+    return ("This file has more than one species within the current wavelength "
+            f"range: {', '.join(species)}.\n\n"
+            "Detection lines must be a single species at a time -- the multi-Gaussian "
+            "fit's velocity-shift estimate is pooled across every selected detection "
+            "line, which only makes sense for one species. Split this into one file "
+            "per species, or use \"Contam. Lines\" instead if some of these are meant "
+            "to be excluded from the fit rather than detected.")
+
+
 def collect_rest_line_candidates(molecule, wavelength_min, wavelength_max):
     """Collect the built-in lines of one species in a wavelength range.
     The sources are HITRAN (local pack, cache, or online) and the LST catalog.
@@ -1438,6 +1501,8 @@ def collect_rest_line_candidates(molecule, wavelength_min, wavelength_max):
         rows.extend(hitran_rows)
         if meta.get('error'):
             notes.append(f"HITRAN gave no {molecule} data: {meta.get('message', 'unknown error')}")
+        elif meta.get('missing_isotopologues'):
+            notes.append(meta['message'])
     try:
         lst_rows = _lst_lines(molecule, wavelength_min, wavelength_max)
         if lst_rows is None:

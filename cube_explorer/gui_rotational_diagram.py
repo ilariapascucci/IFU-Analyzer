@@ -35,11 +35,11 @@ from . import region_io
 from .region_selector import mask_from_saved_region
 from .rotational_diagram_h2_fitter import (
     rotational_diagram as rotational_diagram_h2,
-    get_gu, compute_line_fluxes_collective, OPR_GRID_MIN, OPR_GRID_MAX, OPR_GRID_STEPS,
+    get_gu, compute_line_fluxes_collective, OPR_GRID_MIN, OPR_GRID_MAX, OPR_GRID_STEPS, MIN_LINES_2T,
 )
 from .rotational_diagram_general_fitter import rotational_diagram as rotational_diagram_general
 from .flux_map_extractor import DISPLAY_CROP_SIGMA_MULTIPLIER, gaussian
-from .gaussian_fitter import save_spectrum_and_fit, DEFAULT_DETECTION_SIGMA
+from .gaussian_fitter import DEFAULT_DETECTION_SIGMA
 from .rotational_diagram_map import (
     _line_keys, build_imported_map_payload, add_imported_maps, _peek_header, _has_real_error,
     resolve_min_lines,
@@ -52,6 +52,7 @@ from .rotational_diagram_map_dialogs import (
 from .result_text import rotational_diagram_text
 
 from .fits_export import build_line_map_header, write_fits_product
+from .table_export import save_line_fluxes_csv, line_fit_data, save_line_fit_file
 from .visualization import draw_line_flux_map, draw_rot_diagram
 from .convolve_reproject import convolve_reproject_maps, convolution_preview
 from .utils import make_2d_wcs
@@ -68,6 +69,52 @@ MOLECULE_ISOTOPOLOGUES = {
     'H2': {'labels': ['H₂', 'HD', 'D₂'], 'range': (1, 3)},
     'CO': {'labels': ['¹²C¹⁶O', '¹³C¹⁶O', '¹²C¹⁸O', '¹²C¹⁷O', '¹³C¹⁸O'], 'range': (1, 5)},
 }
+
+# A table cell shows a rounded number. This role keeps the full number behind it.
+_EXACT_ROLE = Qt.UserRole + 5
+
+
+def _set_number(item, value):
+    """Show a number in a table cell with 5 digits, and keep the full number with it.
+    The fit and Save Fluxes use the full number while the cell shows this text.
+
+    Args:
+        item (QTableWidgetItem): Cell to write.
+        value (float): Number to show.
+
+    Returns:
+        None
+    """
+    text = f"{value:.4e}"
+    table = item.tableWidget()
+    # The data change must not run the cell handlers, which would read the cell before it has its text.
+    was_blocked = table.blockSignals(True) if table is not None else False
+    item.setData(_EXACT_ROLE, (text, float(value)))
+    if table is not None:
+        table.blockSignals(was_blocked)
+    item.setText(text)
+
+
+def _cell_number(item, text=None):
+    """Read the number of a table cell. A number that the application wrote comes back in full.
+    A number that the user typed is the typed number.
+
+    Args:
+        item (QTableWidgetItem): Cell to read.
+        text (str): Text to read in place of the cell text, for a hidden upper-limit value.
+
+    Returns:
+        value (float): The number.
+
+    Raises:
+        ValueError: The text is not a number.
+    """
+    text = (item.text() if text is None else text).strip()
+    exact = item.data(_EXACT_ROLE)
+    if exact and exact[0] == text:
+        return float(exact[1])
+    return float(text)
+
 
 class HitranFetchThread(QThread):
     """Background thread for fetching HITRAN data"""
@@ -1479,7 +1526,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
                 return
             
             try:
-                flux = float(flux_item.text())
+                flux = _cell_number(flux_item)
             except ValueError:
                 return
             
@@ -1515,7 +1562,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
                     try:
                         pct = float(current_text)
                         flux_error = flux * (pct / 100.0)
-                        flux_error_item.setText(f"{flux_error:.4e}")
+                        _set_number(flux_error_item, flux_error)
                     except ValueError:
                         pass
         finally:
@@ -1580,7 +1627,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         except ValueError:
             return
         if other_item is flux_error_item:
-            other_item.setText(f"{flux * (source / 100.0):.4e}")
+            _set_number(other_item, flux * (source / 100.0))
         else:
             other_item.setText(f"{(source / flux) * 100:.1f}")
 
@@ -1753,7 +1800,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             # Flux may have changed while the row was an upper limit
             if was_upper_limit:
                 try:
-                    self._recompute_other_error(row, float(self.lines_table.item(row, 6).text()))
+                    self._recompute_other_error(row, _cell_number(self.lines_table.item(row, 6)))
                 except ValueError:
                     pass
 
@@ -2242,7 +2289,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
                     # Column 7: Flux Error (absolute value); editing it fills column 8
                     error_item = self.lines_table.item(row, 7)
                     if error_item:
-                        error_item.setText(f"{line_data['flux_error']:.4e}")
+                        _set_number(error_item, line_data['flux_error'])
 
                 # Must run after the error/pct text above is set, so the stash
                 # below has the real value to hide, not a blank cell.
@@ -2377,12 +2424,18 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
                               else error_item.text()) or ""
                 error_text = error_text.strip()
 
+            try:
+                flux = _cell_number(flux_item)
+                error = _cell_number(error_item, error_text) if error_text else None
+            except ValueError:
+                QMessageBox.warning(self, "Save Failed", f"Row {row + 1} has a value that is not a number.")
+                return
             rows_to_save.append({
                 "species": self.hitran_lines[row].get("species", "Unknown"),
                 "wavelength": self.hitran_lines[row]["wavelength"],
-                "flux": flux_text,
-                "flux_error": error_text,
-                "upper_limit": "1" if is_upper_limit else "0",
+                "flux": flux,
+                "flux_error": error,
+                "upper_limit": is_upper_limit,
             })
 
         if not rows_to_save:
@@ -2401,11 +2454,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             file_path += ".csv"
 
         try:
-            with open(file_path, "w", newline="") as f:
-                writer = csv.DictWriter(
-                    f, fieldnames=["species", "wavelength", "flux", "flux_error", "upper_limit"])
-                writer.writeheader()
-                writer.writerows(rows_to_save)
+            save_line_fluxes_csv(file_path, rows_to_save)
         except Exception as e:
             QMessageBox.critical(self, "Save Failed", f"Could not save fluxes:\n{e}")
             return
@@ -2656,13 +2705,16 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             # Flux always gets the real fitted value now [UL Flux (col 10) carries the ceiling instead].
             flux_item = self.lines_table.item(row, 6)
             if flux_item:
-                flux_item.setText(f"{flux_integrated:.4e}")
+                _set_number(flux_item, flux_integrated)
 
             # Error is always the real curve_fit value, written regardless of
             # upper-limit status; sync_flux_error_flag() stashes/blanks it below.
             error_item = self.lines_table.item(row, 7)
             if error_item:
-                error_item.setText(f"{flux_error:.4e}" if flux_error is not None else "")
+                if flux_error is not None:
+                    _set_number(error_item, flux_error)
+                else:
+                    error_item.setText("")
 
             pct_item = self.lines_table.item(row, 8)
             if pct_item:
@@ -2675,7 +2727,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             # UL Flux: always filled in, detection or not
             ul_flux_item = self.lines_table.item(row, 10)
             if ul_flux_item:
-                ul_flux_item.setText(f"{F_ul_cgs:.4e}")
+                _set_number(ul_flux_item, F_ul_cgs)
 
             # Auto-check upper limit if detected. Blocked signals skip on_line_selected();
             # sync_flux_error_flag() runs right after, so the stash-and-blank still applies.
@@ -2707,7 +2759,10 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             # Restoring an Upper Limit stash can rebuild the error from the rounded percent.
             # A detection always shows the real fit value, so write it back.
             if error_item and pct_item and not is_upper_limit:
-                error_item.setText(f"{flux_error:.4e}" if flux_error is not None else "")
+                if flux_error is not None:
+                    _set_number(error_item, flux_error)
+                else:
+                    error_item.setText("")
                 pct_item.setText(f"{(flux_error / flux_integrated) * 100:.1f}"
                                  if flux_error is not None and flux_integrated > 0 else "")
                 pct_item.setData(Qt.UserRole + 1, False)
@@ -2729,28 +2784,9 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
 
             # Stash this line's fit plot data and turn the Fit cell into a real
             # link, only once real data exists so it's never a dead link.
-            if all(result.get(k) is not None for k in ("x_data", "y_data", "baseline", "y_fit")):
-                self._line_fit_plot_data[row] = {
-                    "wavelength": wl,
-                    "x_data": result["x_data"],
-                    "y_data": result["y_data"],
-                    "baseline": result["baseline"],
-                    "y_fit": result["y_fit"],
-                    "y_fit_own": result.get("y_fit_own"),
-                    "center": result.get("center"),
-                    "sigma": result.get("sigma"),
-                    "fwhm": result.get("fwhm"),
-                    "r_squared": result.get("r_squared"),
-                    "amplitude": result.get("amplitude"),
-                    "flux_cgs": result.get("flux_cgs"),
-                    "flux_error_cgs": result.get("flux_error_cgs"),
-                    "is_upper_limit": result.get("is_upper_limit"),
-                    # Full spectrum this fit came from, so the fit dialog can
-                    # show real context instead of just the fit's own narrow window.
-                    "full_wavelength": wavelength,
-                    "full_spectrum": spectrum,
-                    "bunit": bunit,
-                }
+            fit_data = line_fit_data(wl, result, wavelength, spectrum, bunit)
+            if fit_data is not None:
+                self._line_fit_plot_data[row] = fit_data
                 fit_item = self.lines_table.item(row, 14)
                 if fit_item:
                     fit_item.setText("View")
@@ -2917,26 +2953,6 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             Returns:
                 None
             """
-            y_fit_own = data.get('y_fit_own')
-            model = data['y_fit'] if y_fit_own is None else y_fit_own
-            y_fit = np.asarray(model, dtype=float) + global_continuum
-            crop_half_width = DISPLAY_CROP_SIGMA_MULTIPLIER * abs(data['sigma'])
-            lo = max(float(x.min()), data['center'] - crop_half_width)
-            hi = min(float(x.max()), data['center'] + crop_half_width)
-
-            if full_wave is not None and full_spec is not None:
-                wavelength = np.asarray(full_wave, dtype=float)
-                spectrum = np.asarray(full_spec, dtype=float)
-                fit = np.full(len(wavelength), np.nan)
-                inside = (wavelength >= lo) & (wavelength <= hi)
-                fit[inside] = np.interp(wavelength[inside], x, y_fit)
-                coverage = "Full spectrum. The fit is NaN outside its own window."
-            else:
-                wavelength = x
-                spectrum = np.asarray(data['y_data'], dtype=float)
-                fit = np.where((x >= lo) & (x <= hi), y_fit, np.nan)
-                coverage = "Fit window only. This line has no full spectrum."
-
             path, _ = save_file_name(
                 dlg, "Save Fit", f"line_{data['wavelength']:.4f}_fit.txt", "Text files (*.txt)")
             if not path:
@@ -2944,23 +2960,8 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             if not os.path.splitext(path)[1]:
                 path += ".txt"
 
-            header = [f"Line: {data['wavelength']:.6f} um"]
-            if data.get('flux_cgs') is not None:
-                flux_line = f"Flux: {data['flux_cgs']:.3e}"
-                if data.get('flux_error_cgs') is not None:
-                    flux_line += f" +/- {data['flux_error_cgs']:.3e}"
-                header.append(flux_line + f" {cgs_flux_label()}" + (" (upper limit)" if data.get('is_upper_limit') else ""))
-            if data.get('r_squared') is not None:
-                header.append(f"R2: {data['r_squared']:.4f}")
-            if data.get('fwhm') is not None:
-                header.append(f"FWHM: {data['fwhm']:.4g} um")
-            header.append(f"Curve: this line's own Gaussian, within {DISPLAY_CROP_SIGMA_MULTIPLIER:g} sigma of its center")
-            header.append(coverage)
             try:
-                save_spectrum_and_fit(
-                    path, wavelength, spectrum, fit,
-                    "Line fit export from IFU Analyzer (Calculate Fluxes)",
-                    wave_unit="um", flux_unit=data.get('bunit'), header_lines=header)
+                save_line_fit_file(path, data)
             except Exception as e:
                 QMessageBox.critical(dlg, "Error", f"Failed to save the file:\n{e}")
                 return
@@ -3152,7 +3153,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
 
         Args:
             result (dict): Output of calculate_maps,
-                or create_rotational_diagram_map.
+                or run_map.
             prune (bool): True resets the rows that are not in result. False
                 keeps them, for a run that only used some of the lines.
 
@@ -3214,7 +3215,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
 
         Args:
             result (dict): Output of convolve_reproject_maps or
-                create_rotational_diagram_map.
+                run_map.
             prune (bool): True resets the rows that are not in result. False
                 keeps them, for a run that only used some of the lines.
 
@@ -3507,7 +3508,9 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             flux_val = global_fit.get('area') if global_fit else None
         else:
             flux_val = line.get('flux', '')
-        flux_item = QTableWidgetItem(f"{flux_val:.4e}" if flux_val else "")
+        flux_item = QTableWidgetItem("")
+        if flux_val:
+            _set_number(flux_item, flux_val)
         if not flux_val and not imported:
             flux_item.setBackground(unmatched_bg)
             flux_item.setToolTip("Flux is required for the fit -- enter it manually or use Calculate Fluxes.")
@@ -3515,7 +3518,10 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
 
         # Flux Error (editable) -- same source as Flux above.
         ferr_val = global_fit.get('area_error') if global_fit else None
-        self.lines_table.setItem(row, 7, QTableWidgetItem(f"{ferr_val:.4e}" if ferr_val else ""))
+        ferr_item = QTableWidgetItem("")
+        if ferr_val:
+            _set_number(ferr_item, ferr_val)
+        self.lines_table.setItem(row, 7, ferr_item)
 
         # Error % (editable) -- blank when a real ERR extension is already
         # in use, else pre-filled with the percent chosen on import.
@@ -3753,9 +3759,14 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         region_active = self._rot_map_region_sky is not None
         region_reason = "Not available while a region is active. Click Delete Region to use the maps."
 
-        self.run_fit_btn.setEnabled(checked_count >= 2 and fit_data_ready)
-        if checked_count < 2:
-            self._set_gated_tooltip(self.run_fit_btn, "Select at least 2 lines -- a line fit needs 2+ points.")
+        fit2t = self.fit_mode.currentText() == "2T"
+        fit_lines_needed = MIN_LINES_2T if fit2t else 2
+        self.run_fit_btn.setEnabled(checked_count >= fit_lines_needed and fit_data_ready)
+        if checked_count < fit_lines_needed:
+            self._set_gated_tooltip(
+                self.run_fit_btn,
+                f"Select at least {MIN_LINES_2T} lines. A 2T fit has 4 free parameters." if fit2t
+                else "Select at least 2 lines -- a line fit needs 2+ points.")
         elif not fit_data_ready:
             self._set_gated_tooltip(
                 self.run_fit_btn,
@@ -3764,7 +3775,6 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             self._set_gated_tooltip(self.run_fit_btn, "")
         # 1T needs 3 detections/pixel to constrain its slope, 2T needs 5 --
         # fewer total checked lines than that can never reach the threshold.
-        fit2t = self.fit_mode.currentText() == "2T"
         min_lines_needed = resolve_min_lines(None, fit2t)
         self.run_map_btn.setEnabled(checked_count >= min_lines_needed and convolved_covers and not region_active)
         if region_active:
@@ -3937,7 +3947,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
                 return
 
             try:
-                flux = float(flux_text)
+                flux = _cell_number(self.lines_table.item(row, flux_col))
             except ValueError:
                 QMessageBox.warning(self, "Error", f"Invalid flux at row {row+1}")
                 return
@@ -3958,7 +3968,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
 
             if error_text:
                 try:
-                    flux_error = float(error_text)
+                    flux_error = _cell_number(error_item, error_text)
                 except ValueError:
                     QMessageBox.warning(self, "Error", f"Invalid flux error at row {row+1}")
                     return
@@ -4260,7 +4270,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         self._rot_map_fit_kwargs = fit_kwargs
 
         # Reuses _on_rot_map_complete/_on_rot_map_error as-is -- they only
-        # care that the result dict matches create_rotational_diagram_map's
+        # care that the result dict matches run_map's
         # shape, not how it was computed.
         self.rot_map_worker = CombineMapsWorker(convolved_result, cubes_and_lines,
                                                 region_masks=None,  # Run Map always uses the whole cube.

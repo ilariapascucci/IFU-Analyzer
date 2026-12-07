@@ -16,18 +16,37 @@ from astropy.coordinates import SkyCoord
 
 from . import region_io
 from .convolve_reproject import map_description
+from .flux_map_extractor import DISPLAY_CROP_SIGMA_MULTIPLIER
+from .gaussian_fitter import save_spectrum_and_fit
+from .unit_converter import cgs_flux_label
 from .line_catalog import fetch_hitran_data, match_nearest_hitran_line
 from .region_selector import mask_from_saved_region, mask_from_shape_coords
 from .rotational_diagram_h2_fitter import model_1T, model_2T
-from .utils import make_2d_wcs
+from .utils import make_2d_wcs, viewer_wcs
+
+
+def _region_target(cube_data):
+    """
+    Give the header, image shape and file name that a region is placed on. This is a cube, or a 2D
+    image as load_image gives it, for the 2D viewer.
+
+    Args:
+        cube_data (CubeData or dict): Loaded cube, or a dict with 'image' and 'header'
+
+    Returns:
+        target (tuple): (header, (height, width), filename or None)
+    """
+    if isinstance(cube_data, dict):
+        return cube_data["header"], tuple(cube_data["image"].shape), cube_data.get("filename")
+    return cube_data.header, (cube_data.cube.shape[1], cube_data.cube.shape[2]), getattr(cube_data, "filename", None)
 
 
 def _celestial_wcs(cube_data):
     """
-    Give the 2D celestial WCS of a cube.
+    Give the 2D celestial WCS of a cube or a 2D image.
 
     Args:
-        cube_data (CubeData): Loaded cube
+        cube_data (CubeData or dict): Loaded cube, or a 2D image as load_image gives it
 
     Returns:
         wcs2d (astropy.wcs.WCS): The 2D celestial WCS
@@ -35,9 +54,11 @@ def _celestial_wcs(cube_data):
     Raises:
         ValueError: if the cube header has no usable celestial WCS
     """
-    wcs2d = make_2d_wcs(cube_data.header)
+    header, _shape, filename = _region_target(cube_data)
+    # The 2D viewer places regions with the WCS that it shows the image with.
+    wcs2d = viewer_wcs(header)[0] if isinstance(cube_data, dict) else make_2d_wcs(header)
     if wcs2d is None or not getattr(wcs2d, "has_celestial", False):
-        name = getattr(cube_data, "filename", None) or "This cube"
+        name = filename or "This cube"
         raise ValueError(f"{name} has no usable celestial WCS, so a region cannot be placed on it.")
     return wcs2d
 
@@ -93,7 +114,7 @@ def save_region_file(path, shape, coords, cube_data, verts=None, source_desc=Non
     result = region_io.region_shape_to_sky(shape, coords, _celestial_wcs(cube_data),
                                            lasso_verts=None if verts is None else np.asarray(verts, dtype=float))
     if source_desc is None:
-        source_desc = getattr(cube_data, "filename", None) or ""
+        source_desc = os.path.basename(_region_target(cube_data)[2] or "")
     region_io.write_region_wcs_txt(
         path, shape, source_desc, result["pixel_points"], result["sky_points"],
         result.get("sky_center"), result.get("sky_axis_x"), result.get("sky_axis_y"))
@@ -119,8 +140,112 @@ def load_region_file(path, cube_data):
         OSError: if the file cannot be opened
     """
     saved = region_io.read_region_wcs_txt(path)
-    target_shape = (cube_data.cube.shape[1], cube_data.cube.shape[2])
+    target_shape = _region_target(cube_data)[1]
     return mask_from_saved_region(saved, _celestial_wcs(cube_data), target_shape)
+
+
+def line_fit_data(wavelength_um, result, full_wavelength, full_spectrum, bunit):
+    """
+    Collect what the fit view of one line needs, from the result of Calculate Fluxes.
+    The window and calculate_fluxes both use this function.
+
+    Args:
+        wavelength_um (float): Rest wavelength of the line
+        result (dict): The result of the line from compute_line_fluxes_collective
+        full_wavelength (array): Wavelengths of the spectrum that the fit was made on
+        full_spectrum (array): That spectrum
+        bunit (str): Flux unit of the spectrum
+
+    Returns:
+        data (dict): The fit of the line, or None if the result has no curve
+    """
+    if any(result.get(key) is None for key in ("x_data", "y_data", "baseline", "y_fit")):
+        return None
+    keys = ("x_data", "y_data", "baseline", "y_fit", "y_fit_own", "center", "sigma", "fwhm", "r_squared",
+            "amplitude", "flux_cgs", "flux_error_cgs", "is_upper_limit")
+    data = {key: result.get(key) for key in keys}
+    data.update(wavelength=wavelength_um, full_wavelength=full_wavelength, full_spectrum=full_spectrum, bunit=bunit)
+    return data
+
+
+def save_line_fit_file(path, data):
+    """
+    Save the fit of one line of Calculate Fluxes to a text file. This is Save Fit in the fit view of a
+    line in the rotational-diagram window.
+
+    Args:
+        path (str): Path of the text file to write
+        data (dict): The fit of the line, from line_fit_data
+
+    Returns:
+        None
+
+    Raises:
+        OSError: if the file cannot be written
+    """
+    x = np.asarray(data["x_data"])
+    y_fit_own = data.get("y_fit_own")
+    model = data["y_fit"] if y_fit_own is None else y_fit_own
+    y_fit = np.asarray(model, dtype=float) + np.asarray(data["baseline"])
+    crop_half_width = DISPLAY_CROP_SIGMA_MULTIPLIER * abs(data["sigma"])
+    low = max(float(x.min()), data["center"] - crop_half_width)
+    high = min(float(x.max()), data["center"] + crop_half_width)
+
+    if data.get("full_wavelength") is not None and data.get("full_spectrum") is not None:
+        wavelength = np.asarray(data["full_wavelength"], dtype=float)
+        spectrum = np.asarray(data["full_spectrum"], dtype=float)
+        fit = np.full(len(wavelength), np.nan)
+        inside = (wavelength >= low) & (wavelength <= high)
+        fit[inside] = np.interp(wavelength[inside], x, y_fit)
+        coverage = "Full spectrum. The fit is NaN outside its own window."
+    else:
+        wavelength = x
+        spectrum = np.asarray(data["y_data"], dtype=float)
+        fit = np.where((x >= low) & (x <= high), y_fit, np.nan)
+        coverage = "Fit window only. This line has no full spectrum."
+
+    header = [f"Line: {data['wavelength']:.6f} um"]
+    if data.get("flux_cgs") is not None:
+        flux_line = f"Flux: {data['flux_cgs']:.3e}"
+        if data.get("flux_error_cgs") is not None:
+            flux_line += f" +/- {data['flux_error_cgs']:.3e}"
+        header.append(flux_line + f" {cgs_flux_label()}" + (" (upper limit)" if data.get("is_upper_limit") else ""))
+    if data.get("r_squared") is not None:
+        header.append(f"R2: {data['r_squared']:.4f}")
+    if data.get("fwhm") is not None:
+        header.append(f"FWHM: {data['fwhm']:.4g} um")
+    header.append(f"Curve: this line's own Gaussian, within {DISPLAY_CROP_SIGMA_MULTIPLIER:g} sigma of its center")
+    header.append(coverage)
+    save_spectrum_and_fit(path, wavelength, spectrum, fit, "Line fit export from IFU Analyzer (Calculate Fluxes)",
+                          wave_unit="um", flux_unit=data.get("bunit"), header_lines=header)
+
+
+def save_pixel_fit_file(path, wavelength, spectrum, fit, x, y, lam_min, lam_max, wave_unit, flux_unit):
+    """
+    Save the spectrum and the fit of one pixel of a Gaussian map to a text file. This is Save Fit in the
+    window of a pixel.
+
+    Args:
+        path (str): Path of the text file to write
+        wavelength (array): Wavelengths of the cube
+        spectrum (array): Spectrum of the pixel, in the flux unit of the cube
+        fit (array): The fit on the same wavelengths, NaN where there is none
+        x (int): Pixel x
+        y (int): Pixel y
+        lam_min (float): Lower end of the fit window
+        lam_max (float): Upper end of the fit window
+        wave_unit (str): Wavelength unit text
+        flux_unit (str): Flux unit text
+
+    Returns:
+        None
+
+    Raises:
+        OSError: if the file cannot be written
+    """
+    save_spectrum_and_fit(path, wavelength, spectrum, fit, "Pixel Gaussian fit export from IFU Analyzer",
+                          wave_unit=wave_unit, flux_unit=flux_unit,
+                          header_lines=[f"Pixel: x={x}, y={y}", f"Fit window: {lam_min:.6f} - {lam_max:.6f}"])
 
 
 _FLUX_COLUMNS = ["species", "wavelength", "flux", "flux_error", "upper_limit"]
@@ -180,7 +305,7 @@ def load_line_fluxes_csv(path):
         lines (list): One dict for each valid row, in the order of the file: 'species', 'wavelength',
             'hitran_matched', 'transition', and, when HITRAN matched, 'a_coeff', 'e_upper', 'Gp',
             'j_lower', 'branch'. Also 'flux', 'flux_error' and 'upper_limit' when the file gives them.
-            Each dict is a line for the (cube, line) pairs of fit_summed_spectrum and create_rotational_diagram_map.
+            Each dict is a line for the (cube, line) pairs of fit_summed_spectrum and calculate_maps.
 
     Raises:
         ValueError: if the file is empty, has no species or wavelength column, has no valid row,
@@ -340,19 +465,19 @@ def save_rotational_fit_csv(path, results, header_text=None):
 
 
 def contour_segments(cset):
-    """Read the lines of a matplotlib contour set, as the vertices of each level.
+    """Read the lines of a matplotlib contour set, as the vertices of each line.
 
-    The vertices of one level are in the order that matplotlib gives them, one line after the other.
+    A level can have several separate lines. Each line is one tuple, in the order of the levels.
     A level with no line is left out.
 
     Args:
         cset (matplotlib.contour.QuadContourSet): Contour set made by ax.contour.
 
     Returns:
-        segments (list): One (level, vertices) tuple for each level that has a line. level is a float
-            and vertices is an (N, 2) array of (x, y) pixel positions.
+        segments (list): One (level, vertices) tuple for each line. level is a float and vertices is
+            an (N, 2) array of (x, y) pixel positions.
     """
-    return [(float(level), np.concatenate(segs)) for level, segs in zip(cset.levels, cset.allsegs) if len(segs)]
+    return [(float(level), line) for level, lines in zip(cset.levels, cset.allsegs) for line in lines if len(line)]
 
 
 def image_contour_segments(image, levels, source_wcs=None, target_wcs=None):
@@ -379,40 +504,47 @@ def image_contour_segments(image, levels, source_wcs=None, target_wcs=None):
     return contour_segments(ax.contour(image, levels=levels, transform=ax.get_transform(source_wcs)))
 
 
-def contour_file_source_lines(path):
-    """Read the lines of a contour file that say which image the levels come from.
-    These are the lines "# Image:", "# Map:" and "# Level unit:". A file can have none of them.
+# A file with this line marks where each contour line ends. Older files do not have it.
+_CONTOUR_BREAK_NOTE = "# A blank line separates two contour lines."
+
+
+def contour_source_lines(image_name, header=None):
+    """Make the header lines of a contour file that say which image the levels come from.
+    These are the lines "# Image:", "# Map:" and "# Level unit:".
 
     Args:
-        path (str): Path of a file that save_contour_file wrote.
+        image_name (str): Name of the image that the levels come from. None gives no lines.
+        header (astropy.io.fits.Header): Header of that image, for the map name and the unit
+            of the levels, or None.
 
     Returns:
-        lines (list): The lines of the file header that start with one of those words, each
-            without a line break at the end.
-
-    Raises:
-        OSError: The file cannot be read.
+        lines (list): The lines, each without a line break at the end.
     """
-    with open(path, encoding='utf-8', errors='replace') as f:
-        return [line.rstrip("\r\n") for line in f if line.startswith(("# Image:", "# Map:", "# Level unit:"))]
+    if not image_name:
+        return []
+    lines = [f"# Image: {image_name}"]
+    description = map_description(header, True) if header is not None else ''
+    if description:
+        lines.append(f"# Map: {description}")
+    unit = str(header.get('BUNIT', '')).strip() if header is not None else ''
+    if unit:
+        lines.append(f"# Level unit: {unit}")
+    return lines
 
 
-def save_contour_file(path, segments, wcs, image_name=None, header=None, source_lines=None):
+def save_contour_file(path, groups, wcs):
     """Save contour lines to a text file, as pixel positions and as RA and Dec in degrees.
 
     This is the file that Save Contour writes in the 2D viewer. The pixel positions are positions
-    on the image that the lines are drawn on, so the wcs must be the WCS of that image.
+    on the image that the lines are drawn on, so the wcs must be the WCS of that image. A blank
+    line separates two contour lines. If all groups have the same source lines, they are written
+    once at the top. If not, each group has its own source lines before its rows.
 
     Args:
         path (str): Path of the text file to write.
-        segments (list): (level, vertices) tuples, as contour_segments gives them.
+        groups (list): (source_lines, segments) tuples. source_lines comes from
+            contour_source_lines, and segments from contour_segments.
         wcs (astropy.wcs.WCS): WCS of the image that the lines are drawn on, or None.
-        image_name (str): Name of the image that the levels come from, for the header of the file.
-            None leaves out the lines about that image.
-        header (astropy.io.fits.Header): Header of the image that the levels come from, for the map
-            name and the unit of the levels in the file header, or None.
-        source_lines (list): Header lines about the image, from contour_file_source_lines. If it is
-            not None, these lines are written as they are, and image_name and header are not used.
 
     Returns:
         has_sky (bool): True if the file has RA and Dec. False if the columns are empty, because the
@@ -421,35 +553,37 @@ def save_contour_file(path, segments, wcs, image_name=None, header=None, source_
     Raises:
         OSError: The file cannot be written.
     """
+    # A group with no rows would give its source lines to the group below.
+    groups = [group for group in groups if group[1]]
+    shared = len({tuple(source_lines) for source_lines, _ in groups}) == 1
     rows = ["# IFU Analyzer 2D - Contour Export\n"]
-    if source_lines is not None:
-        rows.extend(f"{line}\n" for line in source_lines)
-    elif image_name:
-        rows.append(f"# Image: {image_name}\n")
-        description = map_description(header, True) if header is not None else ''
-        if description:
-            rows.append(f"# Map: {description}\n")
-        unit = str(header.get('BUNIT', '')).strip() if header is not None else ''
-        if unit:
-            rows.append(f"# Level unit: {unit}\n")
-    rows.append("# level, x_pixel, y_pixel, RA_deg, Dec_deg\n")
+    if shared:
+        rows.extend(f"{line}\n" for line in groups[0][0])
+    column_line = "# level, x_pixel, y_pixel, RA_deg, Dec_deg\n"
+    rows += [f"{_CONTOUR_BREAK_NOTE}\n", column_line]
 
     has_sky = wcs is not None and wcs.has_celestial
-    for level, vertices in segments:
-        x_pix, y_pix = vertices[:, 0], vertices[:, 1]
-        ra = dec = None
-        if has_sky:
-            try:
-                sky = wcs.pixel_to_world(x_pix, y_pix)
-                ra, dec = sky.ra.deg, sky.dec.deg
-            except Exception:
-                has_sky = False
-        for index, (x, y) in enumerate(zip(x_pix, y_pix)):
-            ra_str = dec_str = ''
-            if ra is not None:
-                ra_str = f"{ra[index]:.8f}"
-                dec_str = f"{dec[index]:.8f}"
-            rows.append(f"{level:.6e}, {x:.4f}, {y:.4f}, {ra_str}, {dec_str}\n")
+    for source_lines, segments in groups:
+        for number, (level, vertices) in enumerate(segments):
+            if rows[-1] != column_line:
+                rows.append("\n")
+            if number == 0 and not shared:
+                # A group with no known image says so, or its rows would join the group above.
+                rows.extend(f"{line}\n" for line in source_lines or ["# Image: unknown"])
+            x_pix, y_pix = vertices[:, 0], vertices[:, 1]
+            ra = dec = None
+            if has_sky:
+                try:
+                    sky = wcs.pixel_to_world(x_pix, y_pix)
+                    ra, dec = sky.ra.deg, sky.dec.deg
+                except Exception:
+                    has_sky = False
+            for index, (x, y) in enumerate(zip(x_pix, y_pix)):
+                ra_str = dec_str = ''
+                if ra is not None:
+                    ra_str = f"{ra[index]:.8f}"
+                    dec_str = f"{dec[index]:.8f}"
+                rows.append(f"{level:.6e}, {x:.4f}, {y:.4f}, {ra_str}, {dec_str}\n")
 
     with open(path, 'w', encoding='utf-8') as f:
         f.writelines(rows)
@@ -506,7 +640,7 @@ def read_contour_file(path, wcs):
 
     This is Load Contour in the 2D viewer. The RA and Dec of the file are turned into pixel
     positions with the WCS. A file with no RA and Dec, or no WCS, gives the saved pixel positions.
-    A jump of more than 5 pixels between two points starts a new line.
+    The lines are the ones of read_contour_groups.
 
     Args:
         path (str): Path of a file that save_contour_file wrote.
@@ -523,44 +657,43 @@ def read_contour_file(path, wcs):
         ValueError: The file has no rows with a level, an x and a y position.
         OSError: The file cannot be read.
     """
-    segments, use_sky = read_contour_segments(path, wcs)
-    x_plot, y_plot = contour_line_arrays(segments)
+    groups, use_sky = read_contour_groups(path, wcs)
+    x_plot, y_plot = contour_line_arrays([segment for _, segments in groups for segment in segments])
     return x_plot, y_plot, use_sky
 
 
 def contour_line_arrays(segments):
-    """Join the segments of a contour into one line for plotting.
-    A jump of more than 5 pixels between two points starts a new line, and the arrays have NaN there.
+    """Join the lines of a contour into one pair of arrays for plotting. NaN separates two lines,
+    so no stroke goes from one line to the next.
 
     Args:
-        segments (list): The (level, vertices) tuples of contour_segments, or of read_contour_segments.
+        segments (list): The (level, vertices) tuples of contour_segments, or of one group of
+            read_contour_groups.
 
     Returns:
         x_plot (numpy.ndarray): x pixel positions, with NaN between the lines.
         y_plot (numpy.ndarray): y pixel positions, with NaN between the lines.
     """
-    vertices = np.concatenate([points for _, points in segments])
-    x_pts, y_pts = vertices[:, 0], vertices[:, 1]
-    dist = np.sqrt(np.diff(x_pts)**2 + np.diff(y_pts)**2)
-    break_indices = np.where(dist > 5.0)[0] + 1
-
-    x_plot = np.insert(x_pts, break_indices, np.nan)
-    y_plot = np.insert(y_pts, break_indices, np.nan)
-    return x_plot, y_plot
+    parts = []
+    for _, points in segments:
+        parts += [points, np.full((1, 2), np.nan)]
+    vertices = np.concatenate(parts[:-1])
+    return vertices[:, 0], vertices[:, 1]
 
 
-def read_contour_segments(path, wcs):
-    """Read a contour file and give its lines with their levels, in the pixel positions of another image.
-    The rows of one level that follow each other make one segment. This is what Save Contour needs
-    to write a loaded contour again, and it is the same positions as read_contour_file gives.
+def read_contour_groups(path, wcs):
+    """Read a contour file and give its lines with their levels and their source lines.
+    A group is the rows after one set of "# Image:", "# Map:" and "# Level unit:" lines. A segment
+    is one contour line. A new level or a blank line starts a new one. An older file does not
+    mark its lines, so there a jump of more than 5 pixels also starts a new line.
 
     Args:
         path (str): Path of a file that save_contour_file wrote.
         wcs (astropy.wcs.WCS): WCS of the image that the lines go on, or None.
 
     Returns:
-        segments (list): The (level, vertices) tuples of contour_segments. vertices is an (N, 2) array
-            of (x, y) pixel positions.
+        groups (list): (source_lines, segments) tuples, which save_contour_file can write again.
+            The vertices are (N, 2) arrays of (x, y) pixel positions.
         used_sky (bool): True if the positions come from RA and Dec. See read_contour_file.
 
     Raises:
@@ -568,9 +701,37 @@ def read_contour_segments(path, wcs):
         OSError: The file cannot be read.
     """
     levels, x_pts, y_pts, use_sky = _read_contour_rows(path, wcs)
-    # A NaN level (no number in the file) is equal to the NaN level next to it.
-    same_level = (levels[1:] == levels[:-1]) | (np.isnan(levels[1:]) & np.isnan(levels[:-1]))
-    bounds = np.concatenate(([0], np.where(~same_level)[0] + 1, [len(levels)]))
-    segments = [(float(levels[start]), np.column_stack((x_pts[start:stop], y_pts[start:stop])))
-                for start, stop in zip(bounds[:-1], bounds[1:])]
-    return segments, use_sky
+
+    # The row numbers where groups and lines start. genfromtxt skips empty and comment lines.
+    starts, labels, row_count = [0], [[]], 0
+    breaks, marked = set(), False
+    with open(path, encoding='utf-8', errors='replace') as f:
+        for line in f:
+            if line.startswith(("# Image:", "# Map:", "# Level unit:")):
+                if row_count > starts[-1]:
+                    starts.append(row_count)
+                    labels.append([])
+                labels[-1].append(line.rstrip("\r\n"))
+            elif line.rstrip() == _CONTOUR_BREAK_NOTE:
+                marked = True
+            elif not line.strip():
+                breaks.add(row_count)
+            elif line.split('#', 1)[0].strip():
+                row_count += 1
+
+    groups = []
+    for source_lines, first, last in zip(labels, starts, starts[1:] + [len(levels)]):
+        part = levels[first:last]
+        if part.size == 0:
+            continue
+        # A NaN level (no number in the file) is equal to the NaN level next to it.
+        same_level = (part[1:] == part[:-1]) | (np.isnan(part[1:]) & np.isnan(part[:-1]))
+        if marked:
+            new_line = np.array([row in breaks for row in range(first + 1, last)], dtype=bool)
+        else:
+            new_line = np.hypot(np.diff(x_pts[first:last]), np.diff(y_pts[first:last])) > 5.0
+        bounds = first + np.concatenate(([0], np.where(~same_level | new_line)[0] + 1, [len(part)]))
+        segments = [(float(levels[start]), np.column_stack((x_pts[start:stop], y_pts[start:stop])))
+                    for start, stop in zip(bounds[:-1], bounds[1:])]
+        groups.append((source_lines, segments))
+    return groups, use_sky

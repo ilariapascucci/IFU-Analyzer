@@ -22,7 +22,7 @@ The notebook has lines that start with ``check(...)``. They stop the notebook if
 Setup of the Examples
 ~~~~~~~~~~~~~~~~~~~~~
 
-Every example in the guide uses the names that the first cell of the notebook defines. ``api`` is ``cube_explorer.api``. ``DATA`` is the folder ``docs_data/`` with the sample cubes, lines and maps. ``miri_cube("ch1-long")`` gives the path of a sample cube, ``area_map("S5")`` gives the path of a saved map, and ``out("name.txt")`` gives the path of a file in the folder where the examples write their files. Change ``OUT`` to any folder.
+Every example in the guide uses the names that the first cell of the notebook defines. ``api`` is ``cube_explorer.api``. ``DATA`` is the folder ``docs_data/`` with the sample cubes, lines and maps. ``out("name.txt")`` gives the path of a file in the folder where the examples write their files. Change ``OUT`` to any folder.
 
 .. literalinclude:: ../_snippets/setup.py
    :language: python
@@ -51,7 +51,7 @@ Create a Plot
 .. literalinclude:: ../_snippets/plot_spectrum.py
    :language: python
 
-``plot`` has the display options of the main window. ``normalize`` is the **Normalize** check box, ``lines`` is **Show Lines**, and ``contam_lines`` draws contaminating lines in black.
+``normalize=True`` is the **Normalize** check box of the main window: it divides the spectrum by its peak.
 
 .. literalinclude:: ../_snippets/plot_options.py
    :language: python
@@ -60,7 +60,7 @@ Create a Plot
 Fetch HITRAN Molecular Lines
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``fetch_hitran_lines`` gives the lines of one molecule in a wavelength range, from the lines that come with the program or from HITRAN. ``find_rest_lines`` lists the lines that can set zero velocity. For specific vibrational levels, use ``v_upper`` and ``v_lower``, as the HITRAN dialog does.
+``fetch_hitran_lines`` gives the lines of one molecule in a wavelength range, from the lines that come with the program or from HITRAN. For specific vibrational levels, use ``v_upper`` and ``v_lower``, as the HITRAN dialog does.
 
 .. literalinclude:: ../_snippets/fetch_hitran_lines.py
    :language: python
@@ -69,7 +69,8 @@ Fetch HITRAN Molecular Lines
 Fit Continuum
 ~~~~~~~~~~~~~
 
-``fit_auto_continuum`` is the automatic continuum of the GUI. It gives the continuum with the unit of the spectrum, so the subtraction works.
+``fit_auto_continuum`` is the automatic continuum of the GUI. It gives the continuum with the unit of the spectrum, so the subtraction works. This example uses the NIRSpec
+G395H cube and a mask file.
 
 .. literalinclude:: ../_snippets/continuum_auto.py
    :language: python
@@ -91,7 +92,7 @@ The other workflows have their own pages, and each page ends with the code of it
    * - A Gaussian map and a velocity map
      - :doc:`gaussian_fitting_cube`
    * - The Multi-Gaussian fit and the flux map
-     - :doc:`flux_extraction`
+     - :doc:`multi_gaussian_fit`, :doc:`flux_map`
    * - The rotational diagram and its map
      - :doc:`rotational_diagram`
 
@@ -108,9 +109,8 @@ Complete Example
 5. Gaussian map and velocity map
 6. Multi-Gaussian fit and flux map of the CO lines
 7. Rotational diagram from line fluxes
-8. Fluxes from the cubes: Calculate Fluxes, Run Fit and the summed spectrum
-9. Rotational diagram map (Run Map)
-10. 2D images (rotate, contours, convolution and superimposition)
+8. Rotational diagram map (Run Map)
+9. 2D images (rotate, contours, convolution and superimposition)
 
 The whole notebook takes about 10 minutes.
 
@@ -146,4 +146,4 @@ The map functions use several processes. On Windows and macOS, put the code of y
 For Detailed Documentation
 ---------------------------
 
-Every function of the API has a docstring with its arguments and an example. In Python, ``help(api.fetch_hitran_lines)`` shows the docstring of one function. The same text is on the :doc:`../reference/api` page.
+Every function of the API has a docstring that describes its arguments and results. In Python, ``help(api.fetch_hitran_lines)`` shows the docstring of one function. The same text is on the :doc:`../reference/api` page.

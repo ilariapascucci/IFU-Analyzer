@@ -2,43 +2,97 @@
 Exporting Data
 ==============
 
-Save your analysis results in various formats for further processing and publication.
+This page tells you what you can save, and which button writes it.
 
-Export Options Overview
-=======================
-
-IFU Analyzer provides several export capabilities:
-
-============================== ==================== ================================================
-What to Export                 Format               Purpose
-============================== ==================== ================================================
-**Spectrum**                   Text (.txt, .csv)    Further analysis
-**Slice**                      FITS                 One slice, only the region if one is drawn
-**Region**                     Text                 The sky coordinates of a region, for reuse on
-                                                    another cube (:doc:`selecting_regions`)
-**Fits**                       Text                 A Gaussian or Multi-Gaussian fit, to read or
-                                                    load again
-**Continuum cubes**            FITS                 The continuum and the continuum-subtracted cube
-**Gaussian Fit Maps**          FITS                 Imaging analysis tools
-**Flux Map**                   FITS                 The flux map and the detection map
-**Rotational diagram**         CSV, FITS and PNG    Line fluxes, and the temperature maps
-**2D viewer images**           FITS, text, ZIP      Rotated images, contours, and matched images
-**Visualization**              PNG, JPEG, PDF       Slices and other 2D data
-============================== ==================== ================================================
-
-Exporting Spectra
+What You Can Save
 =================
 
-**Text Format**
+.. list-table::
+   :header-rows: 1
+   :widths: 24 34 14 28
 
-Export the displayed spectrum as tab-delimited text:
+   * - Result
+     - Button
+     - File
+     - Details
+   * - Spectrum
+     - **Save Spectrum**
+     - Text
+     - `Spectrum Files`_
+   * - Slice
+     - **Save** (disk icon) beside the slice
+     - FITS
+     - :doc:`selecting_regions`
+   * - Region
+     - **Region** menu, **Save Region...**
+     - Text
+     - :doc:`selecting_regions`
+   * - 1D line fit
+     - **Save Fit...**, **Save Parameters...**
+     - Text
+     - :doc:`gaussian_fitting_1d`
+   * - Multi-Gaussian fit
+     - **Save Fit...**, **Save Parameters...**
+     - Text
+     - :doc:`multi_gaussian_fit`
+   * - Fit of one pixel of a Gaussian map
+     - **Save Fit...** in the pixel window
+     - Text
+     - :doc:`gaussian_fitting_cube`
+   * - Continuum masks
+     - **Save Masks**
+     - Text
+     - :doc:`continuum_subtraction`
+   * - Custom continuum points
+     - **Save Points**
+     - Text
+     - :doc:`continuum_subtraction`
+   * - Continuum cubes
+     - **Save Cubes**
+     - Two FITS
+     - :doc:`continuum_subtraction`
+   * - Gaussian maps
+     - **Export as FITS**
+     - FITS
+     - :doc:`gaussian_fitting_cube`
+   * - Flux Map
+     - **Export as FITS**
+     - FITS
+     - `Flux Map Files`_
+   * - Line fluxes
+     - **Save Fluxes**
+     - CSV
+     - :doc:`rotational_diagram`
+   * - Rotational diagram fit
+     - **Save Fit**
+     - CSV
+     - :doc:`rotational_diagram`
+   * - Rotational diagram maps
+     - **Save Maps**
+     - ZIP (FITS and PNG)
+     - :doc:`rotational_diagram`
+   * - Image of the 2D viewer
+     - **Save FITS**
+     - FITS
+     - :doc:`2d_viewer`
+   * - Contours
+     - **Save Contour...**
+     - Text or CSV
+     - :doc:`2d_viewer`
+   * - Convolved maps
+     - **Pair Convolution**, **Batch Convolution**
+     - FITS, ZIP
+     - :doc:`2d_viewer`
 
-1. Select the tab (Full, Left Region, or Right Region) that you want to save
-2. Click **Save Spectrum**, in the control row above the spectrum plot
-3. Specify a filename with a .txt or .csv extension
-4. The file starts with header lines that give the source file, the instrument, the tab, the
-   spaxels of the sum, the units, the wavelength shift and the continuum. Then the
-   tab-separated columns follow:
+Spectrum Files
+==============
+
+1. Select the tab (**Full**, **Left Region**, or **Right Region**)
+2. Click **Save Spectrum** above the spectrum plot
+3. Type a file name
+
+The file starts with header lines about the source file, the tab, the pixels of the sum, the units, the
+wavelength shift, and the continuum. Then the columns follow, separated by tabs:
 
 .. code-block:: text
 
@@ -59,91 +113,58 @@ Export the displayed spectrum as tab-delimited text:
    6.5312002098e+00    -1.396657e-03    nan    nan    -1.396657e-03
    ...
 
-The **continuum** and **subtracted** columns hold values only after you fit a continuum for
-that tab (:doc:`continuum_subtraction`). Without a continuum, they are NaN. The **plotted** column
-is the spectrum as the plot shows it, with the subtraction and the normalization that are on.
-A spectrum that was loaded with flux errors also has an error column. **Load Spectrum** reads the
-file back (:doc:`loading_data`).
+- **continuum** and **subtracted** have values only if the tab has a continuum. Without one, they are ``nan``
+- **plotted** is the spectrum as the plot shows it, with the subtraction and the normalization that are on
+- A spectrum that you loaded with flux errors also has an error column
 
-Exporting Slices and Regions
-============================
+**Load Spectrum** reads the file again (:doc:`1d_spectrum`).
 
-Each slice has its own buttons in its side column.
-
-- **Save** (the disk icon): the current slice as a standalone 2D FITS file. If a region or pixel
-  is selected on that slice, everything outside it is set to NaN
-- **Region** menu, **Save Region...** and **Import Region...**: a region as RA/Dec sky coordinates
-  in a text file, and the way back (:doc:`selecting_regions`)
-
-Exporting Fits
+Flux Map Files
 ==============
 
-**Save Fit...** and **Save Parameters...** in the fit results windows write a Gaussian or
-Multi-Gaussian fit to text files. **Load Fit** and **Load Fits** show a saved fit again
-(:doc:`gaussian_fitting_1d`, :doc:`flux_extraction`).
+**Export as FITS** in the Flux Map window writes all the maps to one file. The map that the window shows does
+not change the file.
 
-Exporting Continuum Cubes
-=========================
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
 
-The **Pixel-by-Pixel** window of the **Continuum Fit** group writes two FITS cubes:
-``<name>_continuum.fits`` and ``<name>_contsub.fits``
-(:doc:`continuum_subtraction`).
+   * - HDU
+     - Content
+   * - Primary
+     - The flux map of the target lines
+   * - ``DETECTION``
+     - The number of target lines that each pixel detected
+   * - ``CONTAM_FLUX``
+     - The flux of the contaminating lines
+   * - ``CONTAM_DETECTION``
+     - The number of contaminating lines that each pixel detected
 
-Exporting Gaussian Fit Maps
-============================
+Pictures
+========
 
-**Export Gaussian Fitting Results**
+Each plot has a toolbar. Click its **Save** icon to save the plot as a picture, for example PNG or PDF. This
+includes the picture of **Batch Superimposition**.
 
-Save maps created from pixel-by-pixel cube fitting:
-
-1. In the "Gaussian Parameter Maps" window, select the map in the **Parameter** dropdown
-2. Click **Export as FITS**
-3. Specify filename
-
-Each map is a single-slice FITS file. The **Residuals** map is saved as a 3D cube
-(:doc:`gaussian_fitting_cube`).
-
-Exporting Flux Maps and Rotational Diagrams
-===========================================
-
-- **Flux Map:** in the results window, click **Export as FITS** to save the map that is
-  displayed (:doc:`flux_extraction`).
-- **Rotational diagram:** **Save Fluxes** writes the line table as a CSV file, and
-  **Import from CSV** reads it back. **Save Maps** writes the maps as FITS and PNG files in one
-  ZIP file (:doc:`rotational_diagram`).
-
-Exporting from the 2D Viewer
-============================
-
-- **Save FITS** (on each panel): the image, with its updated WCS header, for example after a rotation
-- **Save Contour...** in the contour menu of a panel: the contours as a text or CSV file
-- **Pair Convolution** and **Batch Convolution**: the matched images as a FITS file, or as one ZIP
-  file for a batch (:doc:`2d_viewer`)
-
-**Image Export Formats**
-
-Export intensity map as image:
-
-1. Display desired map/wavelength
-2. Click on the **Save** icon under every visualization
+The **Save** (disk icon) button beside a slice is different: it writes the data of the slice as a FITS file.
 
 Using the API
 =============
 
-Every export above has a function with the name of its button. The code on this page comes from the notebook
-``notebooks/api_tutorial.ipynb``, which runs on the sample data in ``docs_data/``. The page
-:doc:`api_tutorial` explains the first lines that every example needs. ``cube``, ``flux`` and ``region`` are
-the results of the examples of :doc:`loading_data` and :doc:`selecting_regions`. The files go to the folder
-that ``out(...)`` gives.
+Each export has a function. The code on this page comes from the notebook ``notebooks/api_tutorial.ipynb``,
+which runs on the sample data in ``docs_data/``. The page :doc:`api_tutorial` explains the first lines that
+every example needs. ``cube``, ``flux``, and ``region`` are the results of the examples of :doc:`loading_data`
+and :doc:`selecting_regions`. The files go to the folder that ``out(...)`` gives.
 
 **Spectrum**
 
-``save_spectrum`` is **Save Spectrum**. It writes the kind of file that the example above shows, and
-``load_spectrum`` reads it back. A spectrum file can have a column with the flux error, and ``plot`` draws it
-with ``error_bars=True``, as the **Error bars** check box does.
+``save_spectrum`` is **Save Spectrum**, and ``load_spectrum`` reads the file again:
 
 .. literalinclude:: ../_snippets/save_spectrum.py
    :language: python
+
+A spectrum file can have a column with the flux error, and ``plot`` draws it with ``error_bars=True``. This
+example uses a MIRI x1d file of V4046 Sgr, which has the errors of the pipeline:
 
 .. literalinclude:: ../_snippets/spectrum_error.py
    :language: python
@@ -155,9 +176,16 @@ with ``error_bars=True``, as the **Error bars** check box does.
 .. literalinclude:: ../_snippets/save_region.py
    :language: python
 
-**The other exports**
+**Slice**
 
-Each of these has its example on the page of its tool:
+``save_slice`` is the **Save** (disk icon) button beside a slice.
+
+.. literalinclude:: ../_snippets/save_slice.py
+   :language: python
+
+**The Other Exports**
+
+The page of each tool has the examples:
 
 .. list-table::
    :header-rows: 1
@@ -166,15 +194,21 @@ Each of these has its example on the page of its tool:
    * - Button
      - Function
      - Example
-   * - **Save Cubes** (Pixel-by-Pixel)
-     - ``save_continuum_cubes``
+   * - **Save Masks**, **Save Points**, **Save Cubes**
+     - ``save_continuum_masks``, ``save_continuum_points``, ``save_continuum_cubes``
      - :doc:`continuum_subtraction`
    * - **Export as FITS** (Gaussian maps)
      - ``save_gaussian_map``, ``save_gaussian_maps``, ``export_residual_cube``
      - :doc:`gaussian_fitting_cube`
    * - **Export as FITS** (Flux Map)
      - ``save_flux_map``
-     - :doc:`flux_extraction`
+     - :doc:`flux_map`
+   * - **Save Fit...** (pixel of a Gaussian map)
+     - ``save_pixel_fit``
+     - :doc:`gaussian_fitting_cube`
+   * - **Save Fit...** (one line of Calculate Fluxes)
+     - ``save_line_fit``
+     - :doc:`rotational_diagram`
    * - **Save Fluxes**, **Save Fit**, **Save Maps**
      - ``save_line_fluxes``, ``save_rotational_fit``, ``save_rotational_diagram_map_fits``, ``save_line_maps``
      - :doc:`rotational_diagram`

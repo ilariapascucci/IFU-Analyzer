@@ -2,64 +2,54 @@
 FAQ
 ===
 
-Frequently Asked Questions about IFU Analyzer.
-
 Getting Started
 ===============
 
-**Q: I just installed IFU Analyzer. Where do I start?**
+**I installed IFU Analyzer. Where do I start?**
 
-A: Follow these steps:
+1. Start the application: ``ifu-analyzer`` after a pip installation, or ``python main.py`` from a copy of the
+   repository (:doc:`installation`)
+2. Click **Load Cube**, and select your cube or a sample cube in ``docs_data/cubes/``
+3. Follow the :doc:`user_guide/index`
 
-1. See :doc:`installation` for setup
-2. Use the sample cubes in ``docs_data/cubes/`` (or your own FITS cube)
-3. Launch the application: ``ifu-analyzer`` after a pip installation, or ``python main.py`` from a copy of
-   the repository
-4. Click **Load Cube** to load your first data cube
-5. Explore the interface and refer to :doc:`user_guide/index` for tutorials
+**Which data can I use?**
 
-**Q: What FITS data can I use?**
+Data from MUSE, MIRI, and NIRSpec:
 
-A: MUSE, MIRI, and NIRSpec data:
+- 3D cubes in the main window (:doc:`user_guide/loading_data`)
+- One spectrum from a text file or a 1D FITS table (:doc:`user_guide/1d_spectrum`)
+- 2D images in the 2D viewer (:doc:`user_guide/2d_viewer`)
 
-- 3D cubes in the main window, with wavelength keywords in the header
-- 2D images in the 2D viewer
-- A valid sky coordinate system for the RA and Dec tools
+The RA and Dec tools need complete sky coordinates in the header.
 
-Data & Files
-============
+Data and Files
+==============
 
-**Q: Where do I find example data?**
+**Where do I find example data?**
 
-A: The repository includes JWST cubes of HH 30 (MIRI and NIRSpec) in ``docs_data/cubes/``, with line lists
-and saved results. ``docs_data/README.md`` describes them. A pip installation does not include them: clone
-the repository or download it to get them. For other targets, use your own data or public archive data.
+The repository has JWST cubes of HH 30 (MIRI and NIRSpec) in ``docs_data/cubes/``, with line lists and saved
+results. ``docs_data/README.md`` describes them. A pip installation does not include them: download or clone the
+repository.
 
-**Q: How large can cubes be?**
+**How large can a cube be?**
 
-A: Practically limited by your computer's RAM.
+The memory of your computer sets the limit.
 
-**Q: I get an error opening a file. What's wrong?**
+**Why does my cube not open?**
 
-A: Try:
+The error message gives the reason. Frequent causes:
 
-1. Verify file is valid FITS
-2. Check FITS header is valid
+- The application cannot find the instrument in the header. It reads MUSE, MIRI, and NIRSpec files
+- The file holds a 2D image, not a cube. Open it in the 2D viewer
 
-**Q: Why is cube fitting so slow?**
+**Why is the fit of a whole cube slow?**
 
-A: Large cubes are slow because:
+The application fits each pixel. To make it faster, use a narrower fit window, or fewer lines for a flux map.
+The application already uses several processor cores.
 
-- Many pixels to process
-- Complex fitting at each pixel
-- Solution: Use a narrower fit window, or fewer lines for a flux map. The program already uses several
-  cores
+Problems
+========
 
-Still Cannot Find Answer?
-===========================
-
-1. Check the FAQ section or documentation guides
-2. Check related user guide sections
-3. Try online documentation
-4. File an issue on project repository
-5. Contact development team
+If this guide does not answer your question, open an issue on the
+`GitHub repository <https://github.com/ilariapascucci/IFU-Analyzer/issues>`_. Include the error message and the
+steps that cause it.

@@ -62,6 +62,9 @@ _PYMC_RANDOM_SEED = 42  # PyMC random seed for deterministic approach
 # Empirically (K swept 1e-3 to 1e6): <~100 doesn't enforce it, >~1e5 breaks the sampler; 1e3 is mid-plateau.
 UL_BARRIER_K = 1e3
 
+# Fewest lines that a 2T fit needs. It has 4 free parameters, so 4 points or fewer do not test it.
+MIN_LINES_2T = 5
+
 # curve_fit upper bound on T (K), from rotational_diagram_OPRimplement.ipynb.
 # Arbitrary, no theory behind the value; other modules import this rather than repeat it.
 T_CAP = 10000
@@ -847,11 +850,14 @@ def fit_excitation_diagram(E_arr, y_arr, y_err, is_ul_mask, dropped_detections, 
         results (dict): Fit results ("1T" and/or "2T" keys, plus "_plot_data")
 
     Raises:
-        ValueError: if there are fewer than 2 points, a detection has a zero error,
-            or the upper limits leave fewer than 2 detections
+        ValueError: if there are fewer than 2 points (fewer than MIN_LINES_2T for 2T), a detection
+            has a zero error, or the upper limits leave fewer than 2 detections
     """
     if len(E_arr) < 2:
         raise ValueError("Need at least 2 points")
+    if fit2T and len(E_arr) < MIN_LINES_2T:
+        raise ValueError(f"A 2T fit has 4 free parameters, so it needs at least {MIN_LINES_2T} lines. "
+                         f"{len(E_arr)} line(s) are in this fit.")
 
     # Check if we have enough detections for PyMC (at least 2 detections required)
     n_detections = np.sum(~is_ul_mask)
@@ -1136,6 +1142,12 @@ def rotational_diagram(fluxes, flux_errors, molecular_data=None, OPR=None, fit_o
             chi2_list.append(_compute_chi2(E_try, y_try, y_err_try, ul_try, use_2T=fit2T))
 
         chi2_arr = np.array(chi2_list)
+
+        # With too few detections no OPR value gets a fit, and there is no best value.
+        if not np.any(np.isfinite(chi2_arr)):
+            needed = 5 if fit2T else 3
+            raise ValueError(f"Fit OPR could not fit any OPR value. A {'2T' if fit2T else '1T'} fit with Fit OPR "
+                             f"needs at least {needed} detections. Upper limits do not count.")
 
         best_idx = np.argmin(chi2_arr)
         best_opr = opr_grid[best_idx]

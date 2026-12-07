@@ -21,10 +21,9 @@ from .unit_converter import extract_units, pixel_solid_angle
 from .utils import safe_worker_count, detect_instrument, get_pixel_size_arcsec, make_2d_wcs, wcs_footprints_overlap
 from .line_catalog import dedupe_colocated_lines as _dedupe_colocated
 from .gaussian_fitter import DEFAULT_DETECTION_SIGMA
-from .convolve_reproject import convolve_reproject_maps
 from .fits_export import build_2d_export_header, build_line_map_header, write_fits_product
 from .rotational_diagram_h2_fitter import (
-    compute_line_fluxes_collective, get_gu, require_distance, T_CAP as T_CAP_H2,
+    compute_line_fluxes_collective, get_gu, require_distance, T_CAP as T_CAP_H2, MIN_LINES_2T,
     rotational_diagram as rotational_diagram_h2,
 )
 from .rotational_diagram_general_fitter import (
@@ -44,9 +43,8 @@ ORIGINAL_PX_NONE = 0           # no fit: empty spectrum, failed fit, or outside 
 ORIGINAL_PX_UL = 1             # fit succeeded but is below the n-sigma floor
 ORIGINAL_PX_DETECTION = 2      # fit succeeded and is at or above the n-sigma floor
 
-# Fewest detected lines a fit needs. A 2T fit has 4 free parameters, a 1T fit has 2.
+# Fewest detected lines a 1T map fit needs. The 2T number, MIN_LINES_2T, is in the fitter.
 MIN_LINES_1T = 3
-MIN_LINES_2T = 5
 
 
 def resolve_min_lines(min_lines, fit2t):
@@ -58,8 +56,13 @@ def resolve_min_lines(min_lines, fit2t):
 
     Returns:
         int: min_lines when it is given, otherwise MIN_LINES_2T for 2T and MIN_LINES_1T for 1T.
+
+    Raises:
+        ValueError: if min_lines is below MIN_LINES_2T for a 2T fit.
     """
     if min_lines is not None:
+        if fit2t and min_lines < MIN_LINES_2T:
+            raise ValueError(f"A 2T fit needs at least {MIN_LINES_2T} lines, so min_lines cannot be {min_lines}.")
         return min_lines
     return MIN_LINES_2T if fit2t else MIN_LINES_1T
 
@@ -878,7 +881,7 @@ def run_map(convolved_result, molecule="H2", isotopologue=1, opr=None, fit_opr=F
         min_lines (int, optional): Fewest detections a pixel needs for a fit. None gives 3 for 1T and 5 for 2T
         region_fit (dict): Output of fit_summed_spectrum. This stage has no cube
             access to compute it itself -- the caller supplies it (see
-            create_rotational_diagram_map), or leaves it None to omit
+            run_map), or leaves it None to omit
             it from the result (e.g. a quick what-if re-combination)
         progress_callback (callable): progress_callback(done_pixels, total_pixels)
         cancel_flag (object): Object with a `.cancelled` attribute, or None
@@ -992,7 +995,7 @@ def run_map(convolved_result, molecule="H2", isotopologue=1, opr=None, fit_opr=F
         # Same arrays, same order as kept_lines, under the public name the
         # single-cube path also uses -- already convolved/reprojected here.
         "line_flux_maps": flux_maps, "line_flux_error_maps": err_maps,
-        # Passthrough so a caller that only ever calls create_rotational_diagram_map
+        # Passthrough so a caller that only ever calls run_map
         # (never touching the staged functions directly) can still populate a
         # pre-convolution view of each line's map, with its own cube's real
         # original WCS/shape/scale (not the common dst_wcs -- wrong resolution
@@ -1008,144 +1011,6 @@ def run_map(convolved_result, molecule="H2", isotopologue=1, opr=None, fit_opr=F
     }
 
 
-def create_rotational_diagram_map(cubes_and_lines, imported_lines=None, molecule="H2",
-                                  isotopologue=1, opr=None, fit_opr=False, opr_grid=None,
-                                  dist_pc=None, r_au=None, min_lines=None,
-                                  dedup_tol_um=1e-5, n_jobs=None, contam_lines=None,
-                                  region_fit=None, progress_callback=None,
-                                  cancel_flag=None, region_masks=None,
-                                  imported_region_masks=None, n_sigma=DEFAULT_DETECTION_SIGMA, fit2t=False):
-    """
-    Fit a rotational diagram at every pixel of a common grid: Calculate Maps, Convolve Maps and
-    Run Map in one call. Each line is fit on the grid of its own cube, every map is convolved onto
-    the grid of the line with the longest wavelength, and a diagram is fit at every pixel. A line can
-    also come from a map that was made before (a loaded map). The chain is
-    calculate_maps -> add_imported_maps -> convolve_reproject_maps -> run_map.
-
-    Args:
-        cubes_and_lines (list): (CubeData, line_dict) pairs, one per line. Lines from the same
-            cube repeat that cube in the pairs. Can be empty (only loaded maps)
-        imported_lines (list): Line dicts from a loaded map ('imported_map' payload), or None
-        molecule (str): Species name; 'H2' uses the OPR-capable fitter
-        isotopologue (int): HITRAN isotopologue number, non-H2 only
-        opr (float): Fixed ortho-para ratio (H2 only), or None for the fitter default
-        fit_opr (bool): Grid-search OPR at every pixel, H2 only
-        opr_grid (array): OPR grid for the search, or None
-        dist_pc (float): Source distance in parsecs. Required, no default is assumed
-        r_au (float): Emitting radius in AU, or None (total-molecules mode). A map does not use
-            the value: with a radius, N is per cm^2 of each pixel's own area
-        min_lines (int, optional): Fewest detections a pixel needs for a fit. None gives 3 for 1T and 5 for 2T
-        dedup_tol_um (float): Co-located-line merge tolerance in microns
-        n_jobs (int): Worker processes for each original-grid extraction. None uses the CPU cores
-            (at most 8), and the available memory can lower any value.
-        contam_lines (pd.DataFrame): Contaminating lines, or None
-        region_fit (dict): Output of fit_summed_spectrum, reused if the caller already ran it, or None to run it here
-        progress_callback (callable): progress_callback(done_units, total_units)
-        cancel_flag (object): Object with a `.cancelled` attribute, or None
-        region_masks (dict): {CubeData: boolean mask (ny, nx)}, restricting which pixels get fit
-            for that cube, and which pixels the summed fit of region_fit uses. None fits every pixel.
-        imported_region_masks (dict): {id(line): boolean mask}, restricting which pixels of a loaded
-            map count toward region_fit. None sums the whole map.
-        n_sigma (float): Detection threshold in noise sigmas, 3.0 by default.
-            Applies to the fits of the cube lines only (the convolved maps get no second
-            test, and a loaded map is used as it is)
-        fit2t (bool): Report the two-temperature fit instead of 1T, at every pixel
-
-    Returns:
-        result (dict): 'T', 'T_err' (2D float32), 'Ncol', 'Ncol_err' (2D float64, component
-            1), 'T2', 'T2_err' (2D float32), 'Ncol2', 'Ncol2_err' (2D float64, 2T's T2
-            component, all-NaN when fit2t is False), 'fit2t', 'n_lines',
-            'status' (2D int), plus 'dst_wcs', 'molecule', 'dist_pc', 'r_au',
-            'opr', 'min_lines', 't_cap', 'worst_pix_arcsec', 'kept_lines',
-            'dropped_lines', 'region_fit'
-
-    Raises:
-        ValueError: if neither a cube line nor a loaded map is given,
-            a cube/imported map has no readable celestial WCS/pixel scale,
-            or two inputs share no sky coverage
-        ValueError: if dist_pc is missing or not above 0
-    """
-    dist_pc = require_distance(dist_pc, "dist_pc")
-    min_lines = resolve_min_lines(min_lines, fit2t)
-    imported_lines = list(imported_lines or [])
-    if not cubes_and_lines and not imported_lines:
-        raise ValueError("Need at least one cube-backed or imported line.")
-
-    total_original = sum(c.cube.shape[1] * c.cube.shape[2] for c, _ in cubes_and_lines)
-
-    # Cheap peek at the final common-grid size (both sources), so
-    # progress_callback's total is accurate from the start.
-    wcses_peek, shapes_peek, scales_peek, wavelengths_peek = [], [], [], []
-    for c, line in cubes_and_lines:
-        wcses_peek.append(make_2d_wcs(c.header))
-        shapes_peek.append((c.cube.shape[1], c.cube.shape[2]))
-        scales_peek.append(get_pixel_size_arcsec(c.header))
-        wavelengths_peek.append(line["wavelength"])
-    for line in imported_lines:
-        imp = line["imported_map"]
-        wcses_peek.append(imp["wcs"])
-        shapes_peek.append(imp["shape"])
-        scales_peek.append(imp["pix_arcsec"])
-        wavelengths_peek.append(line["wavelength"])
-    if any(w is None for w in wcses_peek) or any(s is None for s in scales_peek):
-        raise ValueError("Could not read a celestial WCS/pixel scale from every line.")
-    # Reference grid = longest-wavelength line's own shape (the
-    # convention convolve_reproject_maps uses for real).
-    ref_idx_peek = int(np.argmax(wavelengths_peek))
-    dst_shape_peek = shapes_peek[ref_idx_peek]
-    total_units = total_original + dst_shape_peek[0] * dst_shape_peek[1]
-
-    def _original_progress(done, _total):
-        """
-        Forward calculate_maps's own progress onto the combined total.
-
-        Args:
-            done (int): Original-grid extraction pixels done so far
-            _total (int): calculate_maps's own total, unused
-
-        Returns:
-            None
-        """
-        if progress_callback is not None:
-            progress_callback(done, total_units)
-
-    def _combine_progress(done, _total):
-        """
-        Forward run_map's own progress onto the combined total.
-
-        Args:
-            done (int): Common-grid pixels done so far
-            _total (int): run_map's own total, unused
-
-        Returns:
-            None
-        """
-        if progress_callback is not None:
-            progress_callback(total_original + done, total_units)
-
-    calculated = None
-    if cubes_and_lines:
-        calculated = calculate_maps(
-            cubes_and_lines, contam_lines=contam_lines, n_jobs=n_jobs, dedup_tol_um=dedup_tol_um,
-            progress_callback=_original_progress, cancel_flag=cancel_flag, region_masks=region_masks,
-            n_sigma=n_sigma)
-    merged = add_imported_maps(calculated, imported_lines, dedup_tol_um=dedup_tol_um)
-    convolved = convolve_reproject_maps(merged)
-
-    if region_fit is None:
-        region_fit = fit_summed_spectrum(
-            cubes_and_lines, imported_lines, molecule=molecule, isotopologue=isotopologue,
-            opr=opr, fit_opr=fit_opr, opr_grid=opr_grid, dist_pc=dist_pc, r_au=r_au,
-            min_lines=min_lines, dedup_tol_um=dedup_tol_um, contam_lines=contam_lines,
-            region_masks=region_masks, imported_region_masks=imported_region_masks, fit2t=fit2t,
-        )
-
-    return run_map(
-        convolved, molecule=molecule, isotopologue=isotopologue, opr=opr, fit_opr=fit_opr,
-        opr_grid=opr_grid, dist_pc=dist_pc, r_au=r_au, min_lines=min_lines, region_fit=region_fit,
-        progress_callback=_combine_progress, cancel_flag=cancel_flag, fit2t=fit2t)
-
-
 def fit_map_pixel(result, x, y, molecule="H2", isotopologue=1, opr=None,
                     fit_opr=False, opr_grid=None, dist_pc=None, r_au=None,
                     min_lines=None, fit2t=False):
@@ -1155,7 +1020,7 @@ def fit_map_pixel(result, x, y, molecule="H2", isotopologue=1, opr=None,
     on its neighbours on the original grid, so it can't be looked up alone.
 
     Args:
-        result (dict): Output of create_rotational_diagram_map
+        result (dict): Output of run_map
         x (int): Spatial x index on the common grid
         y (int): Spatial y index on the common grid
         molecule (str): Species name; 'H2' uses the OPR-capable fitter
@@ -1230,7 +1095,7 @@ def save_rotational_diagram_map_fits(result, output_path):
     Write the map result to a multi-extension FITS file.
 
     Args:
-        result (dict): Output of create_rotational_diagram_map or run_map
+        result (dict): Output of run_map
         output_path (str): Destination path
 
     Returns:

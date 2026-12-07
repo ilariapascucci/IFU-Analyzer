@@ -29,9 +29,8 @@ DEFAULT_DETECTION_SIGMA = 3.0
 OUTLIER_CLIP_SIGMA = 3.0
 # Fewest finite points that a noise window needs for a noise estimate. Below it the estimate is None.
 MIN_NOISE_POINTS = 4
-# Fewest points that a fit window needs for the three-parameter Gaussian fit.
-MIN_FIT_WINDOW_POINTS = 4
-# Fewest finite points that one pixel needs for a Gaussian fit. Below it the pixel gets an upper limit.
+# Fewest finite points that a Gaussian fit needs, in the GUI and the API. A window with fewer
+# gives no fit, and a map pixel with fewer gets an upper limit.
 MIN_FINITE_POINTS = 5
 
 
@@ -826,7 +825,8 @@ def fit_gaussian_to_line(x1: float, x2: float,
             is the baseline. A continuum with no value where the flux has data fails the fit
 
     Returns:
-        fit (GaussianFitResult): Fit result; on failure, success is False and message explains why
+        fit (GaussianFitResult): Fit result; on failure, success is False and message explains why.
+            A window with fewer than 5 finite points is a failure
     """
     result = _fit_gaussian_to_line(x1, x2, spectrum_x, spectrum_y, peak_x, noise_min=noise_min,
                                    noise_max=noise_max, header=header, wave_unit=wave_unit,
@@ -888,10 +888,10 @@ def _fit_gaussian_to_line(x1: float, x2: float,
     y_data = spectrum_y[mask]
     
     # Validation checks
-    if len(x_data) < MIN_FIT_WINDOW_POINTS:
+    if np.count_nonzero(np.isfinite(y_data)) < MIN_FINITE_POINTS:
         return _invalid_selection(
             x_data, y_data,
-            f"Error: Not enough points in selected region (need at least {MIN_FIT_WINDOW_POINTS})"
+            f"Error: Not enough finite points in selected region (need at least {MIN_FINITE_POINTS})"
         )
 
     # Reject peak outside boundaries
@@ -1501,7 +1501,7 @@ def _fit_summed_spectrum(cube, wave_mask, x_data, x1, x2, x_range, lambda_0_orig
         #NBedit: Using sum instead of mean to preserve total flux for better peak detection
         total_spectrum = np.nansum(cube[wave_mask, :, :], axis=(1, 2))
         finite_mask_total = np.isfinite(total_spectrum) & np.isfinite(x_data)
-        if np.count_nonzero(finite_mask_total) >= MIN_FIT_WINDOW_POINTS:
+        if np.count_nonzero(finite_mask_total) >= MIN_FINITE_POINTS:
             x_total = x_data[finite_mask_total]
             y_total = total_spectrum[finite_mask_total]
             # STEP 1 GLOBAL: Extract baseline from total spectrum endpoints
@@ -1572,6 +1572,33 @@ def _fit_summed_spectrum(cube, wave_mask, x_data, x1, x2, x_range, lambda_0_orig
         global_guess = None
         global_fit_info = None
     return global_guess, global_fit_info
+
+
+def mask_map_results(results, mask):
+    """Copy Gaussian map results and empty every map outside a region. The whole cube is
+    still fitted. A boolean map gets False there, and every other map gets NaN.
+
+    Args:
+        results (dict): Results of fit_gaussians_per_pixel.
+        mask (numpy.ndarray): 2D boolean mask of the region.
+
+    Returns:
+        masked (dict): The results with the maps masked.
+    """
+    mask = np.asarray(mask, dtype=bool)
+    masked = {}
+    for key, value in results.items():
+        if isinstance(value, np.ndarray) and value.ndim >= 2 and value.shape[-2:] == mask.shape:
+            array = value.copy()
+            if np.issubdtype(array.dtype, np.bool_):
+                array[..., ~mask] = False
+            else:
+                array = array.astype(float, copy=False)
+                array[..., ~mask] = np.nan
+            masked[key] = array
+        else:
+            masked[key] = value
+    return masked
 
 
 def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
@@ -1666,8 +1693,8 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
     wave_mask = (wavelength_values >= lam_min_orig) & (wavelength_values <= lam_max_orig)
     x_data = wavelength_values[wave_mask]
     
-    if len(x_data) < MIN_FIT_WINDOW_POINTS:
-        raise ValueError(f"Not enough wavelength points in range [{lam_min}, {lam_max}] (need at least {MIN_FIT_WINDOW_POINTS})")
+    if len(x_data) < MIN_FINITE_POINTS:
+        raise ValueError(f"Not enough wavelength points in range [{lam_min}, {lam_max}] (need at least {MIN_FINITE_POINTS})")
     
     # Initialize output maps
     amplitude_map = np.full((n_y, n_x), np.nan)

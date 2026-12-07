@@ -165,6 +165,36 @@ def _line_row(entry, wavelength):
                _chunk_model_text(result.chunk_model), _text(result.message)])
 
 
+def fit_header_lines(instrument, tab, extra_lines=()):
+    """Make the comment lines that every Gaussian fit and parameter file starts with.
+    The window and the API both use this function, so their files are the same.
+
+    Args:
+        instrument (str): Instrument of the spectrum, or None.
+        tab (str): Spectrum tab: 'full', 'left' or 'right'.
+        extra_lines (list): More comment lines, without "#".
+
+    Returns:
+        lines (list): The lines, without "#".
+    """
+    return [f"Instrument: {instrument or 'Unknown'}", f"Spectrum tab: {tab}", *extra_lines]
+
+
+def single_fit_lines(result, baseline_source, continuum_lines=()):
+    """Make the comment lines about a single-line fit: the fitted samples and the baseline.
+
+    Args:
+        result (GaussianFitResult): The fit.
+        baseline_source (str): Words that say what the baseline was.
+        continuum_lines (list): Lines about the fitted continuum, if there is one.
+
+    Returns:
+        lines (list): The lines, without "#".
+    """
+    return [f"Fit window: {result.x_data[0]:.6f} - {result.x_data[-1]:.6f}", f"Baseline: {baseline_source}",
+            *continuum_lines]
+
+
 def write_fit_file(path, wavelength, spectrum, entries, fit_type, wave_unit=None, flux_unit=None,
                    header_lines=(), markers=None):
     """Save a Gaussian fit to a text file that read_fit_file can read again.

@@ -32,10 +32,13 @@ from .gui import CollapsibleButtonGroup, build_group_bar
 from .gui_sizing import fit_to_screen, ResponsiveButtonColumn
 from .visualization import SlicePlotter, apply_wcs_grid, hide_wcs_grid
 from .scale_dialog import ScaleSettings, build_norm
-from .superimposition_dialog import SuperimpositionWindow, PairSuperimpositionWindow, draw_layers
-from .table_export import (
-    contour_file_source_lines, contour_line_arrays, contour_segments, read_contour_segments, save_contour_file,
+from .superimposition_dialog import (
+    SuperimpositionWindow, PairSuperimpositionWindow, check_layers, draw_layers,
 )
+from .table_export import (
+    contour_line_arrays, contour_segments, contour_source_lines, read_contour_groups, save_contour_file,
+)
+from .map_export import save_image_region
 from .region_selector import RegionSelector
 from .gui_region_selection import RegionSelectionMixin
 from .gui_mixins import DualPanelViewMixin, confirm_convolution_preview
@@ -43,13 +46,10 @@ from .icon_loader import set_button_icon
 from .utils import (
     detect_instrument, detect_instrument_from_header, psf_fwhm_arcsec, get_pixel_size_arcsec, make_2d_wcs,
     is_per_pixel_flux_unit, wcs_footprints_overlap, rotate_image_with_header,
-    select_2d_image, CubeFileError, viewer_wcs, contour_levels, levels_inside_data,
+    select_2d_image, CubeFileError, viewer_wcs, contour_levels, check_levels_inside_data,
 )
 from .unit_converter import clean_flux_unit, is_per_solid_angle_unit, has_sky_keywords, sky_wcs_problem
-from .fits_export import (
-    build_2d_export_header, build_resample_header, build_coverage_extension, write_fits_product,
-    _LINE_KEYWORDS,
-)
+from .fits_export import build_resample_header, build_coverage_extension, write_fits_product
 from .convolve_reproject import (
     EmptyConvolutionError,
     convolution_flux_totals,
@@ -289,8 +289,9 @@ class BatchMatchResolutionDialog(QDialog):
         
         layout = QVBoxLayout(self)
         
-        info_lbl = QLabel("Select multiple 2D FITS files. The app will find the worst resolution and largest\n"
-                          "sky footprint among them, convolve all images to match, and package them in a ZIP.")
+        info_lbl = QLabel("Select two or more 2D FITS files. Each image is convolved to the PSF\n"
+                          "of the longest-wavelength file and put on the grid of that file.\n"
+                          "All results go into one ZIP file.")
         layout.addWidget(info_lbl)
         
         self.list_widget = QListWidget()
@@ -613,10 +614,6 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         self.last_contour_right_img = None
         self.last_contour_right_wcs = None
         self.last_contour_right_level = None
-
-        # (file name, header) of the image that each active contour was made from
-        self.last_contour_left_source = None
-        self.last_contour_right_source = None
 
     def _init_ui(self):
         """Build every UI section in order.
@@ -1128,16 +1125,11 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         except ValueError as error:
             QMessageBox.warning(self, "Invalid Input", str(error))
             return
-        inside, skipped = levels_inside_data(source_img, band_levels)
-        if not inside:
-            QMessageBox.warning(self, "No Contour",
-                                "Every level is outside the data range of the source image.")
+        try:
+            check_levels_inside_data(source_img, band_levels)
+        except ValueError as error:
+            QMessageBox.warning(self, "No Contour", str(error))
             return
-        if skipped:
-            QMessageBox.information(self, "Levels Skipped",
-                                    f"No contour is drawn at {skipped}. "
-                                    "The level is outside the data range of the source image.")
-        band_levels = inside
 
         ax = target_plotter.ax
         if not hasattr(target_plotter, 'contours'):
@@ -1145,24 +1137,24 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
 
         # Track for save/clear
         source_side = target if source == 'self' else ('right' if target == 'left' else 'left')
-        source_info = (self.filename_left if source_side == 'left' else self.filename_right,
-                       self.header_left if source_side == 'left' else self.header_right)
+        source_lines = contour_source_lines(self.filename_left if source_side == 'left' else self.filename_right,
+                                            self.header_left if source_side == 'left' else self.header_right)
         if target == 'left':
             self.last_contour_left_img   = source_img
             self.last_contour_left_wcs   = source_wcs
             self.last_contour_left_level = band_levels[0]
-            self.last_contour_left_source = source_info
         else:
             self.last_contour_right_img   = source_img
             self.last_contour_right_wcs   = source_wcs
             self.last_contour_right_level = band_levels[0]
-            self.last_contour_right_source = source_info
 
         try:
             kwargs = {'levels': band_levels, 'alpha': 0.8}
             if source == 'other':
                 kwargs['transform'] = ax.get_transform(source_wcs)
             cset = ax.contour(source_img, colors=[color], linewidths=1.5, **kwargs)
+            # Save Contour writes these lines with the levels of this set.
+            cset.source_lines = source_lines
             
             target_plotter.contours.append(cset)
             target_plotter.current_contour = cset
@@ -1210,29 +1202,27 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             self.slice1_canvas.draw()
             self.last_contour_left_img = None
             self.last_contour_left_level = None
-            self.last_contour_left_source = None
         else:
             self.slice2_canvas.draw()
             self.last_contour_right_img = None
             self.last_contour_right_level = None
-            self.last_contour_right_source = None
 
     def _save_contour_txt(self, target):
-        """Write a panel's active contour's coordinates to a text/CSV file.
+        """Write the coordinates of every contour set on a panel to a text/CSV file.
 
         Args:
-            target (str): Panel whose contour to save, 'left' or 'right'.
+            target (str): Panel whose contours to save, 'left' or 'right'.
 
         Returns:
             None
         """
         plotter = self.slice1_plotter if target == 'left' else self.slice2_plotter
         wcs_obj = self.wcs_left       if target == 'left' else self.wcs_right
-        cset    = getattr(plotter, 'current_contour', None)
+        csets   = getattr(plotter, 'contours', [])
 
-        if cset is None:
+        if not csets:
             QMessageBox.warning(self, "No Contour",
-                                f"No active contour found on the {target} panel.")
+                                f"No contour found on the {target} panel.")
             return
 
         fname, _ = save_file_name(
@@ -1244,13 +1234,10 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             fname += '.txt'
 
         try:
-            source = self.last_contour_left_source if target == 'left' else self.last_contour_right_source
-            image_name = source[0] if source is not None else None
-            source_header = source[1] if source is not None else None
             # The lines are in the pixel positions of this panel, also a contour from the other image.
             # A loaded contour has the lines about its image from the file that it was loaded from.
-            has_sky = save_contour_file(fname, contour_segments(cset), wcs_obj, image_name, source_header,
-                                        source_lines=getattr(cset, 'source_lines', None))
+            groups = [(cset.source_lines, contour_segments(cset)) for cset in csets]
+            has_sky = save_contour_file(fname, groups, wcs_obj)
 
             message = f"Contour coordinates saved to:\n{fname}"
             if not has_sky:
@@ -1305,8 +1292,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             return
 
         try:
-            segments, used_sky = read_contour_segments(fname, target_wcs)
-            x_plot, y_plot = contour_line_arrays(segments)
+            groups, used_sky = read_contour_groups(fname, target_wcs)
             if not used_sky:
                 QMessageBox.warning(
                     self, "No WCS Alignment",
@@ -1319,8 +1305,6 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
 
             if not hasattr(target_plotter, 'contours'):
                 target_plotter.contours = []
-            
-            contour_line, = ax.plot(x_plot, y_plot, color=color, linewidth=1.5, alpha=0.8, zorder=10)
             
             class DummyContourSet:
                 def __init__(self, line, segments, source_lines):
@@ -1340,12 +1324,13 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
                     self.allsegs = [[points] for _, points in segments]
                     self.source_lines = source_lines
 
-            source_lines = contour_file_source_lines(fname)
-            target_plotter.contours.append(DummyContourSet(contour_line, segments, source_lines))
-            target_plotter.current_contour = DummyContourSet(contour_line, segments, source_lines)
-            # Without this, Save Contour names the image of an older contour.
-            if target == 'left': self.last_contour_left_source = None
-            else:                 self.last_contour_right_source = None
+            # Each group of the file is one set, so Save Contour keeps its image lines.
+            for source_lines, segments in groups:
+                x_plot, y_plot = contour_line_arrays(segments)
+                contour_line, = ax.plot(x_plot, y_plot, color=color, linewidth=1.5, alpha=0.8, zorder=10)
+                contour_set = DummyContourSet(contour_line, segments, source_lines)
+                target_plotter.contours.append(contour_set)
+                target_plotter.current_contour = contour_set
 
             if target == 'left': self.slice1_canvas.draw()
             else: self.slice2_canvas.draw()
@@ -1432,7 +1417,20 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             panels (list): Names of the panels, 'left' or 'right', that have a superimposed layer.
         """
         return [side for side, plotter in (("left", self.slice1_plotter), ("right", self.slice2_plotter))
-                if self._superimposition_artists(plotter)]
+                if self._superimposition_artists(plotter) or self._faded_base_images(plotter)]
+
+    def _faded_base_images(self, plotter):
+        """Find the panel image that Pair Superimposition made transparent.
+
+        Args:
+            plotter (SlicePlotter): Panel plotter to search.
+
+        Returns:
+            artists (list): The images that carry the opacity to give back.
+        """
+        if plotter.ax is None:
+            return []
+        return [artist for artist in plotter.ax.images if hasattr(artist, "_alpha_before_superimposition")]
 
     def _update_clear_superimposition_button(self):
         """Turn Clear Superimposition on when a panel shows a superimposed layer, and off when none does.
@@ -1459,6 +1457,9 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             plotter = self.slice1_plotter if side == "left" else self.slice2_plotter
             for artist in self._superimposition_artists(plotter):
                 artist.remove()
+            for artist in self._faded_base_images(plotter):
+                artist.set_alpha(artist._alpha_before_superimposition)
+                del artist._alpha_before_superimposition
         return sides
 
     def _clear_superimposition(self):
@@ -1487,13 +1488,15 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             rows (list): SuperimpositionRow objects. The source of row 1 names the base panel.
 
         Returns:
-            notes (list): Messages about rows that drew nothing, as text.
+            None
 
         Raises:
             ValueError: There is no row, row 1 is not an Image row, or a row cannot be drawn.
         """
         if not rows:
             raise ValueError("There is no row to draw.")
+        # Checked before anything changes, so a refused Produce keeps the earlier layers.
+        check_layers(images, rows, "To turn the whole figure, use the Rotate button of the base panel.")
         side = rows[0].source
         plotter = self.slice1_plotter if side == "left" else self.slice2_plotter
         canvas = self.slice1_canvas if side == "left" else self.slice2_canvas
@@ -1501,8 +1504,9 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         self._remove_superimposition_layers()
         xlim, ylim = ax.get_xlim(), ax.get_ylim()
         before = set(ax.images) | set(ax.collections)
+        base_images = list(ax.images)
         try:
-            notes, artists = draw_layers(ax, images, rows)
+            artists = draw_layers(ax, images, rows)
         except Exception:
             for artist in (set(ax.images) | set(ax.collections)) - before:
                 artist.remove()
@@ -1511,11 +1515,16 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             raise
         for artist in artists:
             artist._is_superimposition = True
+        if rows[0].alpha < 1.0:
+            for artist in base_images:
+                artist._alpha_before_superimposition = artist.get_alpha()
+                artist.set_alpha(rows[0].alpha)
+        # The white grid lines hide the colors of a superimposition. The Grid button brings them back.
+        (self.grid_btn_l if side == "left" else self.grid_btn_r).setChecked(False)
         ax.set_xlim(xlim)
         ax.set_ylim(ylim)
         canvas.draw()
         self._update_clear_superimposition_button()
-        return notes
 
     def _make_source_label(self):
         """Make the line above a panel that names its instrument, map and file.
@@ -2233,21 +2242,8 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         if not path.lower().endswith(".fits"):
             path += ".fits"
 
-        # Keep a floating-point image at its own precision; NaN needs a float type.
-        image = np.asarray(image)
-        out_dtype = image.dtype if np.issubdtype(image.dtype, np.floating) else np.float32
-        out_image = image.astype(out_dtype, copy=True)
-        if mask is not None:
-            out_image[~mask] = np.nan
         try:
-            source_desc = _map_description(header, True)
-            desc = f"Slice of {source_desc}" if source_desc else "Slice"
-            extra = {"DESC": desc + (" (region only)" if mask is not None else "")}
-            for kw in ("BUNIT",) + _LINE_KEYWORDS:
-                if header is not None and kw in header:
-                    extra[kw] = header[kw]
-            out_header = build_2d_export_header(header, out_image.shape, extra=extra)
-            write_fits_product(path, out_image, out_header)
+            save_image_region(path, image, header, mask)
         except Exception as e:
             QMessageBox.critical(self, "Export Failed", f"Could not export slice:\n{e}")
             return

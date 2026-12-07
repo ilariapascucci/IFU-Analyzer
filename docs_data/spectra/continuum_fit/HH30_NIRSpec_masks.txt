@@ -1,0 +1,5 @@
+# IFU Analyzer continuum masks, format 1
+# Wavelength unit: um
+# Wavelength shift factor: 1
+# Columns: low, high
+4.072694121693976	4.205044597253943

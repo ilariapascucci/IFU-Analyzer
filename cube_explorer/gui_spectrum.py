@@ -511,13 +511,15 @@ class GuiSpectrumMixin:
                     continue
             line.set_visible(False)
 
-        # Continuum-fit preview: only the ACTIVE tab's own fitted continuum ever shows. The
-        # automatic one shows while its "Fit Continuum" toggle is on; a custom one, once fitted.
+        # Continuum-fit preview: only the ACTIVE tab's own fitted continuum ever shows. All three
+        # tabs share the "Fit Continuum" button, so it is down only if this tab has an automatic one.
         continuum_fit = self.continuum_fitted.get(tab)
+        has_automatic = self._has_automatic_continuum(tab)
         line_btn = getattr(self, 'continuum_line_btn', None)
+        if line_btn is not None:
+            line_btn.setChecked(has_automatic)
         # Once subtracted, the continuum is the zero line, so its own curve is hidden.
-        continuum_shown = (((line_btn is not None and line_btn.isChecked())
-                            or self.continuum_mode_applied.get(tab) == 'custom')
+        continuum_shown = ((has_automatic or self.continuum_mode_applied.get(tab) == 'custom')
                            and not self.continuum_subtracted.get(tab, False))
         if continuum_shown and continuum_fit is not None:
             x_t = tab_x(tab)

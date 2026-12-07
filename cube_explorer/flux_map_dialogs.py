@@ -18,8 +18,8 @@ from .file_dialogs import save_file_name
 from .gui_sizing import fit_to_screen
 from .fits_export import build_2d_export_header, build_line_map_header, write_fits_product
 from .scale_dialog import ScaleSettings
-from .visualization import flux_map_view, flux_map_percentile_mask, draw_flux_map
-from .result_text import flux_map_statistics_text
+from .visualization import flux_map_view, flux_map_percentile_mask, draw_flux_map, draw_flux_pixel_spectrum
+from .result_text import flux_map_statistics_text, flux_pixel_summary
 from .gui_mixins import CancellableWorker, MapResultsDialogMixin, make_selectable, show_text_dialog
 from .unit_converter import flux_map_units
 from .line_catalog import target_species_label
@@ -340,11 +340,8 @@ class FluxMapResultsDialog(MapResultsDialogMixin, QDialog):
                 # Info
                 flux_val = self.flux_map[y, x] if 0 <= x < self.flux_map.shape[1] and 0 <= y < self.flux_map.shape[0] else 0
                 n_lines = self.detection_map[y, x] if 0 <= x < self.detection_map.shape[1] and 0 <= y < self.detection_map.shape[0] else 0
-                info = QLabel(
-                    f"<b>Pixel ({x}, {y})</b> | "
-                    f"{self.species_label} Flux: {flux_val:.4e} {self.flux_unit_label} | "
-                    f"Lines Detected: {n_lines}"
-                )
+                head, details = flux_pixel_summary(x, y, self.species_label, flux_val, self.flux_unit_label, n_lines)
+                info = QLabel(f"<b>{head}</b> | {details}")
                 info.setStyleSheet("background-color: #f0f0f0; padding: 4px; border-radius: 3px;")
                 make_selectable(info)
                 layout.addWidget(info)
@@ -356,59 +353,8 @@ class FluxMapResultsDialog(MapResultsDialogMixin, QDialog):
                 # Create canvas FIRST so figure has a canvas for events
                 canvas = FigureCanvasQTAgg(fig)
                 
-                # Plot spectrum
-                ax.plot(self.wavelength, spectrum, 'k-', label='Spectrum', linewidth=1.2, alpha=0.8)
-
-                # Plot the actual fitted continuum trend, not just its mean; a
-                # flat mean line would mislead once drawn across the full spectrum.
-                continuum_curve = result.get('continuum_curve')
-                if continuum_curve is not None and len(continuum_curve) > 0:
-                    ax.plot(continuum_curve['wave'], continuum_curve['continuum'], color='orange',
-                            linestyle='--', linewidth=1.8, label='Continuum', alpha=0.8)
-                
-                # Grayed out if deselected via the species dialog before the map
-                # was computed; this only displays that exclusion, not a control.
-                detected = result.get('detected_lines')
-                if detected is not None:
-                    try:
-                        import pandas as pd
-                        if isinstance(detected, pd.DataFrame) and len(detected) > 0:
-                            detected_target = detected[
-                                (detected['disposition'] == 1) &
-                                (detected['line'] >= self.wave_range[0]) &
-                                (detected['line'] <= self.wave_range[1])
-                            ]
-                            for idx, line_row in detected_target.iterrows():
-                                line_wave = float(line_row['line'])
-                                is_excluded = any(abs(line_wave - ew) < 0.001 for ew in self.excluded_wavelengths)
-                                color = 'gray' if is_excluded else 'red'
-                                alpha = 0.3 if is_excluded else 0.5
-                                ax.axvline(line_wave, color=color, alpha=alpha, linewidth=1.5,
-                                           label=f'{self.species_label} Lines' if idx == detected_target.index[0] else '')
-                    except Exception as e:
-                        print(f"DEBUG: Error marking lines: {e}")
-                        pass  # Silently skip line marking if it fails
-                
-                # Zoom to the fitted wavelength range so it fills the plot instead of being a
-                # sliver inside the full cube bandpass, and rescale y to that window too
-                if self.wave_range:
-                    pad = 0.02 * (self.wave_range[1] - self.wave_range[0])
-                    xlo, xhi = self.wave_range[0] - pad, self.wave_range[1] + pad
-                    ax.set_xlim(xlo, xhi)
-                    wave_arr = np.asarray(getattr(self.wavelength, 'value', self.wavelength))
-                    visible = (wave_arr >= xlo) & (wave_arr <= xhi)
-                    y_visible = np.asarray(spectrum)[visible]
-                    y_visible = y_visible[np.isfinite(y_visible)]
-                    if len(y_visible) > 0:
-                        ylo, yhi = np.nanmin(y_visible), np.nanmax(y_visible)
-                        ypad = 0.1 * (yhi - ylo) if yhi > ylo else 1.0
-                        ax.set_ylim(ylo - ypad, yhi + ypad)
-
-                ax.set_xlabel('Wavelength (μm)')
-                ax.set_ylabel(f'Flux ({self.bunit_label})')
-                ax.set_title(f'Pixel ({x}, {y}) Spectrum', fontweight='bold')
-                ax.grid(True, alpha=0.3)
-                ax.legend()
+                draw_flux_pixel_spectrum(ax, self.wavelength, spectrum, result, self.wave_range,
+                                         self.excluded_wavelengths, self.species_label, self.bunit_label, x, y)
                 
                 canvas.draw()
 

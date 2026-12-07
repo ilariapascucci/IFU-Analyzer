@@ -104,10 +104,7 @@ class GuiFluxMapMixin:
                 self.flux_map_params_cache.get('wave_max') == wave_max and
                 self.flux_map_params_cache.get('continuum_params') == self.flux_map_continuum_params
             )
-            selection_match = (
-                hasattr(self, 'flux_map_hitran_cache') and
-                len(self.flux_map_hitran_cache) == len(getattr(self, 'plotted_lines', None) or [])
-            )
+            selection_match = getattr(self, 'flux_map_hitran_cache', None) == self._flux_map_selection()
             
             if params_match and selection_match:
                 reply = QMessageBox.question(
@@ -287,6 +284,24 @@ class GuiFluxMapMixin:
         self.flux_map_progress.setValue(current)
         self.flux_map_progress.setLabelText(f"Extracting flux: {current}/{total} pixels")
     
+    def _flux_map_selection(self):
+        """Describe the lines that a Flux Map uses now, so that a saved map is offered only for the same lines.
+        It gives each checked line and each deselected wavelength, not only their number.
+
+        Args:
+            None
+
+        Returns:
+            selection (tuple): (lines, excluded). lines holds a (wavelength, species, is contaminant) tuple
+                for each checked line, in order of wavelength. excluded holds the deselected wavelengths.
+        """
+        lines = sorted(
+            (float(SpeciesDialog.get_row_wavelength(row)), str(row.get('species', '')), row.get('source') == 'Contaminant')
+            for row in (getattr(self, 'plotted_lines', None) or [])
+            if SpeciesDialog.get_row_wavelength(row) is not None)
+        excluded = sorted(getattr(self, 'flux_map_excluded_wavelengths', set()))
+        return tuple(lines), tuple(excluded)
+
     def _on_flux_map_complete(self, result):
         """Cache the completed flux map and show its results dialog.
 
@@ -301,9 +316,8 @@ class GuiFluxMapMixin:
         if resolution_note:
             QMessageBox.warning(self, "Spectral Resolution Held Flat", resolution_note)
         self.flux_map_result_cache = result
-        # Snapshot of what was actually selected (self.plotted_lines), not the full fetched
-        # catalog -- matches what the cache-validity check below now compares against.
-        self.flux_map_hitran_cache = list(getattr(self, 'plotted_lines', None) or [])
+        # The lines of this map. The cache check compares them with the lines that are selected then.
+        self.flux_map_hitran_cache = self._flux_map_selection()
         self.flux_map_params_cache = {
             'wave_min': float(self.min_wave_input.text()),
             'wave_max': float(self.max_wave_input.text()),

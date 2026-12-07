@@ -43,11 +43,12 @@ from .icon_loader import set_button_icon
 from .line_catalog import (
     get_available_molecules, hitran_gui_interface, line_list_format, line_list_species,
     load_contaminating_lines_catalog, load_custom_line_catalog, load_line_list, contaminating_line_rows,
+    multiple_species_message,
 )
 from .transition_patterns import TRANSITION_PATTERNS
 from .molecule_transition_filters import apply_transition_filter
 from .species_dialog import SpeciesDialog
-from .unit_converter import slice_sum_text, convert_wavelength, clean_flux_unit, doppler_velocity_to_wavelength_factor, extract_value_from_quantity, has_sky_keywords, sky_wcs_problem
+from .unit_converter import slice_sum_text, convert_wavelength, clean_flux_unit, doppler_velocity_to_wavelength_factor, extract_value_from_quantity, has_sky_keywords, sky_wcs_problem, wave_range_um
 
 
 # Qt value for "no maximum size" on a widget.
@@ -746,7 +747,7 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
         self.contam_lines = None
         self.mark_contam_btn.setChecked(False)
 
-        # The maps of the old cube. The Flux Map offers its cache when the range and the line count match.
+        # The maps of the old cube. The Flux Map offers its cache when the range and the lines match.
         for name in ("flux_map_result_cache", "flux_map_params_cache", "flux_map_hitran_cache",
                      "flux_map_wavelength", "flux_map_catalog", "flux_map_contam_catalog", "flux_map_wave_min",
                      "flux_map_wave_max", "flux_map_excluded_wavelengths", "flux_map_continuum_params",
@@ -1763,19 +1764,16 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
         Returns:
             None
         """
-        wavelength = np.asarray(extract_value_from_quantity(self.cube_data.wavelength), dtype=float)
-        wavelength = wavelength[np.isfinite(wavelength)]
-        if wavelength.size == 0:
-            return
         try:
-            low = convert_wavelength(float(wavelength.min()), self.cube_data.wave_unit, "um")
-            high = convert_wavelength(float(wavelength.max()), self.cube_data.wave_unit, "um")
+            wave_range = wave_range_um(self.cube_data.wavelength, self.cube_data.wave_unit)
         except ValueError:
             # A velocity axis has no micron range; the boxes keep their defaults.
             print(f"[INFO] Min/Max wavelength unchanged: the spectral axis is in {self.cube_data.wave_unit}.")
             return
-        self.min_wave_input.setValue(low)
-        self.max_wave_input.setValue(high)
+        if wave_range is None:
+            return
+        self.min_wave_input.setValue(wave_range[0])
+        self.max_wave_input.setValue(wave_range[1])
 
     def _open_new_window(self):
         """Open a new independent CubeExplorer window.
@@ -3134,16 +3132,9 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
         """
         if not hasattr(self, 'cube_data') or self.cube_data is None:
             return 0.0
-        from .flux_map_extractor import _line_sigma
-        wave = np.asarray(extract_value_from_quantity(self.cube_data.wavelength), dtype=float)
-        header = getattr(self.cube_data, 'header', None)
-        edge_sigmas = [
-            _line_sigma(float(np.nanmin(wave)), header, self.cube_data.wave_unit),
-            _line_sigma(float(np.nanmax(wave)), header, self.cube_data.wave_unit),
-        ]
-        # Same 4x-sigma padding fit_hitran_lines_collective() uses, so "close
-        # enough to matter" means the same thing in both places.
-        return 4 * max(edge_sigmas)
+        from .flux_map_extractor import line_range_edge_pad
+        return line_range_edge_pad(extract_value_from_quantity(self.cube_data.wavelength),
+                                   getattr(self.cube_data, 'header', None), self.cube_data.wave_unit)
 
     def _reset_lines_state(self):
         """Clear plotted markers, the multi-Gaussian fit, and the
@@ -3259,6 +3250,9 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
                 else:
                     QMessageBox.information(self, "No Matches", "No HITRAN lines found in this range.")
                 return
+
+            if fetch_meta.get('missing_isotopologues'):
+                QMessageBox.warning(self, "Incomplete HITRAN Lines", fetch_meta['message'])
 
             # Optional transition filter. Every molecule-specific rule lives in
             # transition_patterns.py + molecule_transition_filters.py.
@@ -3383,20 +3377,10 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
                 )
                 return
 
-            distinct_species = sorted({r['species'] for r in rows})
-            # Detection must be single-species: the fit's shared velocity shift
-            # (from these lines' peaks) is only meaningful for one species at a time.
-            if len(distinct_species) > 1:
-                QMessageBox.critical(
-                    self, "Multiple Species Found",
-                    "This file has more than one species within the current wavelength "
-                    f"range: {', '.join(distinct_species)}.\n\n"
-                    "Detection lines must be a single species at a time -- the multi-Gaussian "
-                    "fit's velocity-shift estimate is pooled across every selected detection "
-                    "line, which only makes sense for one species. Split this into one file "
-                    "per species, or use \"Contam. Lines\" instead if some of these are meant "
-                    "to be excluded from the fit rather than detected."
-                )
+            # Detection lines are one species at a time, as import_lines of the API requires too.
+            species_message = multiple_species_message(rows, wavelength_min, wavelength_max)
+            if species_message:
+                QMessageBox.critical(self, "Multiple Species Found", species_message)
                 return
 
             print(

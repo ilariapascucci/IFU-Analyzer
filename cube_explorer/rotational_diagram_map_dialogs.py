@@ -384,7 +384,7 @@ class RotDiagMapResultsDialog(QDialog):
     Map viewer for a rotational diagram map, with per-pixel diagram on click.
 
     Args:
-        result (dict): Output of create_rotational_diagram_map or run_map
+        result (dict): Output of run_map
         fit_kwargs (dict): molecule/isotopologue/opr/... for fit_map_pixel
         parent (QWidget): Parent widget
 
@@ -396,7 +396,7 @@ class RotDiagMapResultsDialog(QDialog):
         """Store the map result and build the viewer UI.
 
         Args:
-            result (dict): Output of create_rotational_diagram_map or run_map.
+            result (dict): Output of run_map.
             fit_kwargs (dict): molecule/isotopologue/opr/... for fit_map_pixel.
             parent (QWidget): Parent widget.
 

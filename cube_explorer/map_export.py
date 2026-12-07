@@ -11,8 +11,9 @@ import zipfile
 import astropy.units as u
 import numpy as np
 
-from .fits_export import (_ascii_safe, build_2d_export_header, build_line_map_header, set_instrument_keywords,
+from .fits_export import (_LINE_KEYWORDS, _ascii_safe, build_2d_export_header, build_line_map_header, set_instrument_keywords,
                           write_fits_product)
+from .convolve_reproject import map_description
 from .gaussian_fitter import fit_status_map, gaussian_map_velocity
 from .line_catalog import fetch_hitran_data, match_nearest_hitran_line
 from .unit_converter import CGS_FLUX_NAME, gaussian_map_unit_labels
@@ -330,7 +331,7 @@ def _line_map_groups(result, molecule):
 
     Args:
         result (dict): Result of calculate_maps, convolve_maps,
-            or create_rotational_diagram_map
+            or run_map
         molecule (str): Species name for the file names and headers. None uses result["molecule"], or "H2".
 
     Returns:
@@ -410,16 +411,67 @@ def _line_map_fits_bytes(entry):
     return buffer.getvalue()
 
 
+def save_image_region(path, image, header, mask=None):
+    """
+    Save a 2D image to a FITS file, as the Save (disk) button of a 2D viewer panel does. Pixels
+    outside a region become NaN.
+
+    Args:
+        path (str): Path of the FITS file to write
+        image (numpy.ndarray): 2D array of pixel values
+        header (astropy.io.fits.Header): Header of the image
+        mask (numpy.ndarray): Boolean mask of the region, or None for the whole image
+
+    Returns:
+        None
+
+    Raises:
+        OSError: if the file cannot be written
+    """
+    image = np.asarray(image)
+    out_dtype = image.dtype if np.issubdtype(image.dtype, np.floating) else np.float32
+    out_image = image.astype(out_dtype, copy=True)
+    if mask is not None:
+        out_image[~mask] = np.nan
+    source_desc = map_description(header, True) if header is not None else ""
+    desc = f"Slice of {source_desc}" if source_desc else "Slice"
+    extra = {"DESC": desc + (" (region only)" if mask is not None else "")}
+    for keyword in ("BUNIT",) + _LINE_KEYWORDS:
+        if header is not None and keyword in header:
+            extra[keyword] = header[keyword]
+    write_fits_product(path, out_image, build_2d_export_header(header, out_image.shape, extra=extra))
+
+
+def _line_map_png_bytes(entry):
+    """
+    Draw one line map as a PNG, as Save Maps does for a map with the default colormap and scale.
+
+    Args:
+        entry (dict): One entry of _line_map_groups
+
+    Returns:
+        data (bytes): The raw bytes of the PNG file
+    """
+    from matplotlib.figure import Figure
+    from .visualization import draw_line_flux_map
+
+    figure = Figure(figsize=(7, 5.5))
+    draw_line_flux_map(figure, entry["flux_map"], entry["wavelength"], None, None)
+    buffer = io.BytesIO()
+    figure.savefig(buffer, format="png", dpi=150)
+    return buffer.getvalue()
+
+
 def save_line_maps(result, output_path, molecule=None):
     """
     Save the flux map of every line in a rotational-diagram result.
-    This is the Save Maps button of the rotational-diagram window, without the PNG files.
-    The original maps go in "Flux Maps/fits" and the convolved maps in "Convolved Maps/fits".
-    Each file is named <species>_<flux or convolved>_<wavelength>um.fits.
+    This is the Save Maps button of the rotational-diagram window. The original maps go in
+    "Flux Maps" and the convolved maps in "Convolved Maps", each with a fits and a png folder.
+    Each file is named <species>_<flux or convolved>_<wavelength>um.
 
     Args:
         result (dict): Result of calculate_maps (original maps), convolve_maps
-            (convolved maps), or create_rotational_diagram_map (both)
+            (convolved maps), or run_map (both)
         output_path (str): A folder, or a path that ends in .zip to write one zip file.
             The folder is made if it does not exist.
         molecule (str): Species name for the file names and headers. None uses the one in the result, or "H2".
@@ -442,15 +494,16 @@ def save_line_maps(result, output_path, molecule=None):
         for folder, tag, entries in groups:
             for entry in sorted(entries, key=lambda e: e["wavelength"]):
                 stem = f"{entry['molecule']}_{tag}_{entry['wavelength']:.4f}um"
-                data = _line_map_fits_bytes(entry)
-                relative = f"{folder}/fits/{stem}.fits"
-                if use_zip:
-                    archive.writestr(relative, data)
-                else:
-                    path = os.path.join(output_path, *relative.split("/"))
-                    os.makedirs(os.path.dirname(path), exist_ok=True)
-                    with open(path, "wb") as f:
-                        f.write(data)
+                files = ((f"{folder}/fits/{stem}.fits", _line_map_fits_bytes(entry)),
+                         (f"{folder}/png/{stem}.png", _line_map_png_bytes(entry)))
+                for relative, data in files:
+                    if use_zip:
+                        archive.writestr(relative, data)
+                    else:
+                        path = os.path.join(output_path, *relative.split("/"))
+                        os.makedirs(os.path.dirname(path), exist_ok=True)
+                        with open(path, "wb") as f:
+                            f.write(data)
             counts[folder] = len(entries)
     finally:
         if archive is not None:

@@ -446,6 +446,24 @@ def rotational_diagram_text(results, r_au, dist_pc):
 
 # ---------------- The Show Statistics texts of the map windows ----------------
 
+def flux_pixel_summary(x, y, species_label, flux_value, flux_unit_label, n_lines):
+    """Give the header of the window of a clicked pixel of a flux map.
+
+    Args:
+        x (int): Pixel x.
+        y (int): Pixel y.
+        species_label (str): Species of the target lines.
+        flux_value (float): Flux of the pixel in the map.
+        flux_unit_label (str): Unit of the flux.
+        n_lines (int): Number of lines detected in the pixel.
+
+    Returns:
+        tuple: (head, details). The window shows head in bold, then details.
+    """
+    return (f"Pixel ({x}, {y})",
+            f"{species_label} Flux: {flux_value:.4e} {flux_unit_label} | Lines Detected: {n_lines}")
+
+
 def flux_map_statistics_text(species_label, flux_unit_label, flux_map, detection_map, contam_flux_map=None,
                              contam_detection_map=None):
     """Build the text of the Statistics window of a flux map: the flux, the number of lines detected, and the same
@@ -607,7 +625,7 @@ def rot_diagram_map_statistics_text(result, r_au, dist_pc, min_lines):
     spread of the temperature and the column density over the fitted pixels, and how many pixels have each status.
 
     Args:
-        result (dict): The result of run_map or create_rotational_diagram_map.
+        result (dict): The result of run_map.
         r_au (float): Emitting radius in au, or None.
         dist_pc (float): Distance in pc.
         min_lines (int): The fewest detected lines that a pixel needs.

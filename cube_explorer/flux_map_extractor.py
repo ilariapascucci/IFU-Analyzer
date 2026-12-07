@@ -1119,6 +1119,56 @@ def _line_sigma(wl, header, wave_unit):
     return (wl / R) / gaussian_sigma_to_fwhm
 
 
+def line_range_edge_pad(wavelength, header, wave_unit):
+    """Give the margin around a wavelength range in which a contaminating line still matters.
+    It is 4 line sigmas, the padding of the fit chunks, so a line just outside the range that
+    bleeds into a line at the edge stays in the fit.
+
+    Args:
+        wavelength (array): Wavelengths of the whole spectrum or cube.
+        header (astropy.io.fits.Header): FITS header that gives the resolution (MIRI or NIRSpec).
+        wave_unit (str): Unit of the wavelengths, for example 'um'.
+
+    Returns:
+        pad (float): The margin, in the unit of the wavelengths.
+
+    Raises:
+        ValueError: The header or the unit does not give the spectral resolution.
+    """
+    wave = np.asarray(wavelength, dtype=float)
+    return 4 * max(_line_sigma(float(np.nanmin(wave)), header, wave_unit),
+                   _line_sigma(float(np.nanmax(wave)), header, wave_unit))
+
+
+def contaminants_in_range(contam_lines, wave_min, wave_max, wavelength, header, wave_unit):
+    """Keep the contaminating lines near a wavelength range, as Contam. Lines in the window does.
+    A line from the file stays if it is in the range or within line_range_edge_pad of it. A line
+    that the user marked on the spectrum (origin 'manual') always stays.
+
+    Args:
+        contam_lines (pandas.DataFrame): Lines with the column line_wave_um, or None.
+        wave_min (float): Lower end of the range, as the λ min box gives it.
+        wave_max (float): Upper end of the range, as the λ max box gives it.
+        wavelength (array): Wavelengths of the whole spectrum or cube.
+        header (astropy.io.fits.Header): FITS header that gives the resolution.
+        wave_unit (str): Unit of the wavelengths.
+
+    Returns:
+        kept (pandas.DataFrame): The lines that stay, or None if contam_lines is None or none stay.
+
+    Raises:
+        ValueError: The header or the unit does not give the spectral resolution.
+    """
+    if contam_lines is None or len(contam_lines) == 0:
+        return None
+    pad = line_range_edge_pad(wavelength, header, wave_unit)
+    keep = contam_lines['line_wave_um'].astype(float).between(wave_min - pad, wave_max + pad)
+    if 'origin' in contam_lines.columns:
+        keep = keep | (contam_lines['origin'] == 'manual')
+    kept = contam_lines[keep].reset_index(drop=True)
+    return kept if len(kept) else None
+
+
 
 def _trough_is_elevated(center_a, center_b, xwave, y_corrected, noise_std):
     """

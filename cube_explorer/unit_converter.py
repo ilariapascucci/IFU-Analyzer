@@ -1005,3 +1005,26 @@ def column_unit(r_au):
         unit (str): "cm⁻²" or "molecules"
     """
     return "molecules" if r_au is None else "cm⁻²"
+
+
+def wave_range_um(wavelength, wave_unit):
+    """Give the wavelength range of a spectrum in um, as the λ min and λ max boxes show it.
+    The boxes keep 6 decimals, so the numbers are rounded the same way. The window fills its
+    boxes with this function, and the API uses it when no range is given.
+
+    Args:
+        wavelength (array): Wavelengths of the spectrum or cube.
+        wave_unit (str): Unit of the wavelengths, for example 'um' or 'Angstrom'.
+
+    Returns:
+        wave_range (tuple): (low, high) in um, or None if there is no finite wavelength.
+
+    Raises:
+        ValueError: The unit is not a wavelength, for example a velocity.
+    """
+    values = np.asarray(extract_value_from_quantity(wavelength), dtype=float)
+    values = values[np.isfinite(values)]
+    if values.size == 0:
+        return None
+    return (round(convert_wavelength(float(values.min()), wave_unit, "um"), 6),
+            round(convert_wavelength(float(values.max()), wave_unit, "um"), 6))

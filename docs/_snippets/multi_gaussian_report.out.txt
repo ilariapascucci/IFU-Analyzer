@@ -21,10 +21,10 @@ Line 2: CO
   Transition:            v=1->0, J=41->40
   A coeff:               2.1280e+01 s⁻¹
 ...
-Contam 10: H2 (not one of the 74 target lines; shown in grey on the plot)
-  Center (λ):            5.059141 µm
-  Amplitude:             3.3962e-04 Jy
-  Integrated Area:       4.7222e-17 ± 5.6098e-17 erg s⁻¹ cm⁻²  [FLAG: error exceeds area]
+  Sigma (σ):             0.000880263 µm
+  FWHM:                  0.00207286 µm
+  Integrated Area:       2.2449e-16 ± 4.3690e-17 erg s⁻¹ cm⁻²
+  R²:                    0.9324
   ────────────────────────────────────────────────────────────
 
 OVERALL:
@@ -32,4 +32,4 @@ OVERALL:
   Total Integrated Flux: 3.4304e-14 ± 5.5811e-16 erg s⁻¹ cm⁻²
   Mean R²:               0.9775
   Lines with R² >= 0.5:  74/74
-  Total Contaminant Flux: 3.4276e-15 erg s⁻¹ cm⁻²
+  Total Contaminant Flux: 2.4270e-15 erg s⁻¹ cm⁻²

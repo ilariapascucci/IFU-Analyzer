@@ -19,6 +19,7 @@ from .gui_sizing import fit_to_screen
 from .visualization import draw_pixel_fit
 from .result_text import pixel_fit_text
 from .unit_converter import extract_value_from_quantity
+from .table_export import save_pixel_fit_file
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QWidget, QMessageBox
@@ -28,7 +29,7 @@ from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT
 from matplotlib.figure import Figure
 
 from .gaussian_fitter import (
-    compute_line_free_noise_std, save_spectrum_and_fit, DEFAULT_DETECTION_SIGMA, MIN_NOISE_POINTS,
+    compute_line_free_noise_std, DEFAULT_DETECTION_SIGMA, MIN_NOISE_POINTS,
 )
 
 
@@ -188,12 +189,8 @@ class PixelFitDialog(QDialog):
         fit = np.full(len(self.wavelength), np.nan)
         fit[self.wave_mask] = self.saved_fit
         try:
-            save_spectrum_and_fit(
-                path, self.wavelength, self.cube[:, self.row, self.col], fit,
-                "Pixel Gaussian fit export from IFU Analyzer",
-                wave_unit=self.wave_unit, flux_unit=self.flux_unit,
-                header_lines=[f"Pixel: x={self.col}, y={self.row}",
-                              f"Fit window: {self.lam_min:.6f} - {self.lam_max:.6f}"])
+            save_pixel_fit_file(path, self.wavelength, self.cube[:, self.row, self.col], fit, self.col, self.row,
+                                self.lam_min, self.lam_max, self.wave_unit, self.flux_unit)
         except Exception as e:
             QMessageBox.critical(self, "Error", f"Failed to save the file:\n{e}")
             return

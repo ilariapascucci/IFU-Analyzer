@@ -5,28 +5,28 @@ Installation
 Prerequisites
 =============
 
-Before installing IFU Analyzer, you need:
+Before you install IFU Analyzer, you need:
 
 - **Python**: 3.13
-- **Conda**: Installs Python 3.13 for you, in a separate environment. If you do not have it, install
+- **Conda**: Conda installs Python 3.13 for you in a separate environment. If you do not have Conda, install
   Miniconda
-- **Git**: To install with pip, or to clone the repository and get updates
-- **Operating System**: Windows, macOS, or Linux
+- **Git**: Git installs the application with pip, or clones the repository and gets updates
+- **Operating system**: Windows, macOS, or Linux
 
 Two Ways to Install
 ===================
 
-- **pip**: to run the program, and to use the API from your own scripts and notebooks
-- **A copy of the repository**: if you also want the sample cubes and the documentation
+- **pip**: Use this to run the application, and to use the API from your own scripts and notebooks
+- **A copy of the repository**: Use this if you also want the sample cubes and the documentation
 
-**Important**: IFU Analyzer requires specific versions of packages. Install it in its own Conda
-environment, so that these versions do not change your other projects.
+**Important**: IFU Analyzer needs specific versions of its packages. Install it in its own Conda
+environment. Then these versions do not change your other projects.
 
 Install with pip
 ================
 
-Git must be on your computer (see *Download the Repository* below). Create a new environment, then
-install:
+Git must be on your computer (see *Download the Repository* below). Create a new environment, then install
+the application:
 
 .. code-block:: bash
 
@@ -40,7 +40,7 @@ Start the application:
 
    ifu-analyzer
 
-The command works in any folder, but only in the environment where you installed the program. In each new
+The command works in any folder, but only in the environment where you installed the application. In each new
 terminal, activate that environment first. If you do not, the terminal does not find the command:
 
 .. code-block:: bash
@@ -48,25 +48,25 @@ terminal, activate that environment first. If you do not, the terminal does not 
    conda activate ifu-analyzer
    ifu-analyzer
 
-You can also use the API in this environment, from any folder: ``from cube_explorer import api`` works in
-``python`` and in your scripts. To use it in a notebook, first run ``pip install ipykernel`` in the
-environment, then select the ``ifu-analyzer`` environment as the kernel of the notebook. A pip installation
+You can also use the API in this environment, from any folder. ``from cube_explorer import api`` works in
+``python`` and in your scripts. To use the API in a notebook, first run ``pip install ipykernel`` in the
+environment. Then select the ``ifu-analyzer`` environment as the kernel of the notebook. A pip installation
 does not include the sample cubes or the documentation.
 
-The program does not tell you when there is a new version, and it does not update itself. To update, activate
-the environment and run both commands. The first gets the newest code, and the second gets
-any library whose version changed. ``pip install --upgrade`` alone can keep the old code without a
-message, when the version number of the program did not change.
+The application does not tell you about new versions, and it does not update itself. To update, activate the
+environment and run these two commands. The first command gets the newest code. The second command updates
+each library whose required version changed. ``pip install --upgrade`` alone can keep the old code without a
+message, if the version number of the application did not change.
 
 .. code-block:: bash
 
    pip install --upgrade --force-reinstall --no-deps git+https://github.com/ilariapascucci/IFU-Analyzer
    pip install git+https://github.com/ilariapascucci/IFU-Analyzer
 
-To see which version you have, for example when you report a problem, run ``pip show ifu-analyzer`` in the
+To see your version, for example when you report a problem, run ``pip show ifu-analyzer`` in the
 environment.
 
-To remove the program, delete the environment. Downloaded HITRAN lines stay in the folder
+To remove the application, delete the environment. The downloaded HITRAN lines stay in the folder
 ``.ifu-analyzer`` in your home folder until you delete it. The folder is hidden on macOS and Linux. In the
 macOS Finder, press Command+Shift+Period to see it.
 
@@ -76,27 +76,27 @@ Install from a Copy of the Repository
 1. Download the Repository
 ---------------------------
 
-Option A: Using Git (recommended, because it lets you get updates)
+Option A: Use Git. This is recommended, because Git lets you get updates.
 
-1. Install Git, if it is not on your computer yet:
+1. If Git is not on your computer, install it:
 
    - **macOS:** ``brew install git``
    - **Windows:** download the installer from https://git-scm.com
    - **Linux:** use your package manager, for example ``sudo apt install git``
 
-2. Go to the folder where you want the ``IFU-Analyzer`` folder to be created. Then clone the repository:
+2. Go to the folder where you want the ``IFU-Analyzer`` folder. Then clone the repository:
 
    .. code-block:: bash
 
       git clone https://github.com/ilariapascucci/IFU-Analyzer.git
       cd IFU-Analyzer
 
-Option B: Download ZIP file
+Option B: Download a ZIP file.
 
 - Go to https://github.com/ilariapascucci/IFU-Analyzer
-- Click "Code" → "Download ZIP"
+- Click "Code", then "Download ZIP"
 - Extract the ZIP file
-- Open a terminal/command prompt in the extracted folder
+- Open a terminal or command prompt in the extracted folder
 
 A ZIP download cannot update itself. To get a newer version, download the ZIP file again.
 
@@ -112,26 +112,26 @@ Conda installs Python 3.13 for you. You do not need to change the Python on your
    conda activate ifu-analyzer
 
 
-3. Install Required Packages
-------------------------------
+3. Install the Required Packages
+--------------------------------
 
-From the IFU-Analyzer folder, in that environment, run:
+In that environment, go to the IFU-Analyzer folder and run:
 
 .. code-block:: bash
 
    pip install -r requirements.txt
 
-This installs all dependencies needed to run IFU Analyzer. It can take several minutes.
+This command installs all the packages that IFU Analyzer needs. It can take several minutes.
 
 
-4. Launch the Application
+4. Start the Application
 --------------------------
 
 .. code-block:: bash
 
    python main.py
 
-A window should open. You're ready to use IFU Analyzer!
+The main window opens.
 
 
 Updating IFU Analyzer
@@ -139,7 +139,7 @@ Updating IFU Analyzer
 
 For a pip installation, see *Install with pip* above.
 
-If you cloned the repository with Git, get the latest version each time before you run the program:
+If you cloned the repository with Git, get the latest version before you run the application:
 
 .. code-block:: bash
 
@@ -154,36 +154,38 @@ If ``requirements.txt`` changed, run ``pip install -r requirements.txt`` again.
 Using Your Data
 ===============
 
-IFU Analyzer accepts FITS files from supported instruments:
+IFU Analyzer reads FITS files from these instruments:
 
 - **MUSE** (VLT): 3D spectral cubes
-- **MIRI** (JWST): Mid-infrared cubes
-- **NIRSpec** (JWST): Near-infrared data
+- **MIRI** (JWST): mid-infrared cubes
+- **NIRSpec** (JWST): near-infrared data
 
 To load data:
 
 1. Click **Load Cube** at the top of the window
-2. Select your .fits file
-3. The application will auto-detect the instrument type
+2. Select your ``.fits`` file
+
+The application then finds the instrument.
 
 
 Common Issues
 =============
 
-Check the FAQ or user guide for help.
+See also the FAQ and the user guide.
 
-**Quick fixes:**
-
-- **Command or module not found**: Activate the environment: ``conda activate ifu-analyzer``. From a copy
-  of the repository, also make sure that you are in its folder and ran ``pip install -r requirements.txt``
-- **Import error**: Verify that the environment has Python 3.13: ``python --version``
-- **Window won't open**: Check that all packages installed successfully
-- **App not reading the file**: Make sure the FITS file is from one of the three supported instruments (MUSE, MIRI, or NIRSpec) and that its header includes the ``INSTRUME`` or ``TELESCOP`` keyword IFU Analyzer uses to auto-detect the instrument. Files without a recognized keyword, or from other instruments, won't load.
+- **Command or module not found**: Activate the environment: ``conda activate ifu-analyzer``. If you use a
+  copy of the repository, make sure that you are in its folder. Also make sure that you ran
+  ``pip install -r requirements.txt``
+- **Import error**: Make sure that the environment has Python 3.13: ``python --version``
+- **The window does not open**: Make sure that all the packages installed without errors
+- **The application does not read the file**: Make sure that the file is from MUSE, MIRI, or NIRSpec. The
+  header must include the ``INSTRUME`` or ``TELESCOP`` keyword, which the application uses to find the
+  instrument. The application does not load a file without a known keyword
 
 
 Next Steps
 ==========
 
 1. Start the application: ``ifu-analyzer``, or ``python main.py`` from a copy of the repository
-2. Explore :doc:`user_guide/index` for features and tutorials
-3. Load your first data file!
+2. Read the :doc:`user_guide/index`
+3. Load your first data file

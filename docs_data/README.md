@@ -14,7 +14,7 @@ All cubes are JWST Level 3 data cubes. Open them with **Load Cube** in the main 
 | `fit_results/parameters/` | The parameters of each fit as a table (Save Parameters) |
 | `fit_results/` (the CSV files in the top folder) | The rotational diagram fits of the H2 lines |
 | `maps/` | The CO flux map, a slice and a contour, and the Gaussian Area maps of the seven H2 lines (`area/`) with their convolved versions (`convolution/`) |
-| `spectra/` | Saved spectra (`sample/`) and the continuum fits (`continuum_fit/`), and the files of one region (`region.txt`, `region.fits`) |
+| `spectra/` | Saved spectra (`sample/`) and the continuum fits (`continuum_fit/`), a 1D spectrum with flux errors (`x1d/`), and the files of one region (`region.txt`, `region.fits`) |
 
 ## Cubes
 
@@ -109,6 +109,9 @@ All the files in `maps/convolution/` are on the pixel grid of S(1) (`ch3-long`, 
 | `spectra/continuum_fit/HH30_MIRI_points_custom_continuum.txt` | The 277 anchor points of the custom continuum (wavelength, flux). The fit is a natural cubic spline through these points. |
 | `spectra/continuum_fit/HH30_MIRI_fit_custom_continuum.txt` | The same spectrum with the custom continuum fit |
 | `spectra/continuum_fit/HH30_MIRI_subtract_custom_continuum.txt` | The same spectrum after the subtraction of the custom continuum |
+| `spectra/continuum_fit/HH30_NIRSpec_masks.txt` | One masked range (4.07 to 4.21 µm) for the automatic continuum of the NIRSpec G395H cube |
+| `spectra/continuum_fit/HH30_NIRSpec_points_custom_continuum.txt` | The 41 anchor points of the custom continuum of the NIRSpec G395H cube |
+| `spectra/x1d/V4046Sgr_MIRI_ch1-long_x1d.fits` | The MIRI ch1-long x1d spectrum of V4046 Sgr, with its flux errors |
 
 The header of each file shows the continuum and its settings. Load a spectrum with **Load Spectrum**.
 
@@ -126,3 +129,4 @@ These folders are part of the repository. They are not repeated here.
 |---|---|---|
 | HH30, NIRSpec | 1621 | 1.13.4 |
 | HH30, MIRI | 1282 | 1.19.1 |
+| V4046 Sgr, MIRI x1d | 2260 | 2.0.1 |

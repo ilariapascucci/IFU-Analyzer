@@ -1,1 +1,1 @@
-CO flux 2.183e-14 erg/s/cm2
+CO flux 2.302e-14 erg/s/cm2

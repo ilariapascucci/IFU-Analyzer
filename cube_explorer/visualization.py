@@ -1253,6 +1253,81 @@ def flux_map_percentile_mask(data, is_flux):
     return np.isfinite(data) & (data != 0)
 
 
+def draw_flux_pixel_spectrum(ax, wavelength, spectrum, result, wave_range, excluded_wavelengths,
+                             species_label, bunit_label, x, y):
+    """Draw the spectrum of one pixel of a flux map: the spectrum, the continuum and the target lines.
+    The window of a clicked pixel and the API plot use this function.
+
+    Args:
+        ax (matplotlib.axes.Axes): Axes to draw on.
+        wavelength (array): Wavelengths of the cube.
+        spectrum (numpy.ndarray): Spectrum of the pixel, in the flux unit of the cube.
+        result (dict): Result of extract_flux_from_spectrum for this spectrum.
+        wave_range (tuple): (min, max) wavelength range of the flux map, or None.
+        excluded_wavelengths (set): Lines left out of the map. They are drawn in gray.
+        species_label (str): Species of the target lines.
+        bunit_label (str): Flux unit of the cube, for the axis label.
+        x (int): Pixel x.
+        y (int): Pixel y.
+
+    Returns:
+        None
+    """
+    # Plot spectrum
+    ax.plot(wavelength, spectrum, 'k-', label='Spectrum', linewidth=1.2, alpha=0.8)
+
+    # Plot the actual fitted continuum trend, not just its mean; a
+    # flat mean line would mislead once drawn across the full spectrum.
+    continuum_curve = result.get('continuum_curve')
+    if continuum_curve is not None and len(continuum_curve) > 0:
+        ax.plot(continuum_curve['wave'], continuum_curve['continuum'], color='orange',
+                linestyle='--', linewidth=1.8, label='Continuum', alpha=0.8)
+    
+    # Grayed out if deselected via the species dialog before the map
+    # was computed; this only displays that exclusion, not a control.
+    detected = result.get('detected_lines')
+    if detected is not None:
+        try:
+            import pandas as pd
+            if isinstance(detected, pd.DataFrame) and len(detected) > 0:
+                detected_target = detected[
+                    (detected['disposition'] == 1) &
+                    (detected['line'] >= wave_range[0]) &
+                    (detected['line'] <= wave_range[1])
+                ]
+                for idx, line_row in detected_target.iterrows():
+                    line_wave = float(line_row['line'])
+                    is_excluded = any(abs(line_wave - ew) < 0.001 for ew in excluded_wavelengths)
+                    color = 'gray' if is_excluded else 'red'
+                    alpha = 0.3 if is_excluded else 0.5
+                    ax.axvline(line_wave, color=color, alpha=alpha, linewidth=1.5,
+                               label=f'{species_label} Lines' if idx == detected_target.index[0] else '')
+        except Exception as e:
+            print(f"DEBUG: Error marking lines: {e}")
+            pass  # Silently skip line marking if it fails
+    
+    # Zoom to the fitted wavelength range so it fills the plot instead of being a
+    # sliver inside the full cube bandpass, and rescale y to that window too
+    if wave_range:
+        pad = 0.02 * (wave_range[1] - wave_range[0])
+        xlo, xhi = wave_range[0] - pad, wave_range[1] + pad
+        ax.set_xlim(xlo, xhi)
+        wave_arr = np.asarray(getattr(wavelength, 'value', wavelength))
+        visible = (wave_arr >= xlo) & (wave_arr <= xhi)
+        y_visible = np.asarray(spectrum)[visible]
+        y_visible = y_visible[np.isfinite(y_visible)]
+        if len(y_visible) > 0:
+            ylo, yhi = np.nanmin(y_visible), np.nanmax(y_visible)
+            ypad = 0.1 * (yhi - ylo) if yhi > ylo else 1.0
+            ax.set_ylim(ylo - ypad, yhi + ypad)
+
+    ax.set_xlabel('Wavelength (μm)')
+    ax.set_ylabel(f'Flux ({bunit_label})')
+    ax.set_title(f'Pixel ({x}, {y}) Spectrum', fontweight='bold')
+    ax.grid(True, alpha=0.3)
+    ax.legend()
+
+
 def draw_flux_map(fig, view, cmap, settings=None):
     """
     Draw one map of a flux map result on a cleared figure, with its colorbar.
