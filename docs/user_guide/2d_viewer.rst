@@ -262,8 +262,10 @@ Row 1 does not move, so a row with a shift cannot become row 1. A picture with a
 lower left corner. ``Row 2`` is a shift from the table, and ``Row 2 image`` is a `Coordinate Shift`_ of the
 image itself. The two add together, so do not type one correction in both places.
 
-**View** shows the row at the same position and angle as **Produce** does, with the **Alpha** of the row. The
-part of the row that is outside the field of row 1 does not show. **Produce** and **View** stop if a contour
+**View** shows the row on its own sky coordinates, with its **Alpha** and its shift, so all of its image shows.
+It does not use the field or the angle of row 1, except in the **View** of row 1.
+
+**Produce** stops if a row has no sky area in common with row 1. **Produce** and **View** stop if a contour
 level is outside the data of its image.
 
 Pair Superimposition
@@ -295,7 +297,7 @@ Batch Superimposition
 4. Click **Produce**. The picture opens in a new window. Its toolbar saves it
 
 To draw one file as an image and as contours, add the file two times. The color bar of the picture belongs to
-row 1. An **Image** row with no sky area in common with row 1 gives an error.
+row 1.
 
 The **Colormap** list also has **Pure Red**, **Pure Green**, and **Pure Blue**, which go from black to one
 color. The layers mix by their **Alpha**, so a picture of three such layers is not a true RGB composite.

@@ -600,10 +600,6 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         # Shift of each panel since its file was loaded, as (RA east, Dec north) in arcseconds.
         self.panel_shift = {"left": (0.0, 0.0), "right": (0.0, 0.0)}
 
-        # Last values of the Rotate dialog, shown again the next time it opens.
-        self.rotate_angle = 90.0
-        self.rotate_clockwise = False
-
         # Last values of the Plot Contour dialog of each panel, shown again the next time it opens.
         self.contour_dialog_values = {"left": {}, "right": {}}
 
@@ -1074,7 +1070,6 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         angle_layout.addWidget(QLabel("Angle:"))
         angle_spin = QDoubleSpinBox()
         angle_spin.setRange(0.0, 360.0)
-        angle_spin.setValue(self.rotate_angle)
         angle_spin.setSuffix(" °")
         angle_spin.setToolTip("Rotation angle, in degrees.")
         angle_layout.addWidget(angle_spin)
@@ -1084,7 +1079,6 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         direction_layout.addWidget(QLabel("Direction:"))
         direction_combo = QComboBox()
         direction_combo.addItems(["Counter-Clockwise", "Clockwise"])
-        direction_combo.setCurrentIndex(1 if self.rotate_clockwise else 0)
         direction_layout.addWidget(direction_combo)
         layout.addLayout(direction_layout)
 
@@ -1104,9 +1098,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
 
         result = dialog.exec_()
         if result == QDialog.Accepted:
-            self.rotate_angle = angle_spin.value()
-            self.rotate_clockwise = direction_combo.currentIndex() == 1
-            self.rotate_image(target, self.rotate_angle, self.rotate_clockwise)
+            self.rotate_image(target, angle_spin.value(), direction_combo.currentIndex() == 1)
         elif result == self._REVERT_RESULT:
             self._revert_rotation(target)
 

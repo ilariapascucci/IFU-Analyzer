@@ -3248,7 +3248,7 @@ def superimpose(rows, figsize=(7, 6)):
         ValueError: if there is no row, a row has no 'source' or an unknown key or mode, row 1 is
             not an Image row, a file has no 2D image or no sky
             coordinates, row 1 has a shift, a shift is not a finite number, a row after row 1 has a
-            rotation, the levels are wrong or outside the data of their image, or an Image row has no
+            rotation, the levels are wrong or outside the data of their image, or a row has no
             sky area in common with the base
         OSError: if a file cannot be read as FITS
     """

@@ -245,8 +245,8 @@ def _row_levels(source, row, label):
 def check_layers(images, rows):
     """Check the rows before anything is drawn, so a refused figure changes nothing.
 
-    A row above row 1 is placed by its sky coordinates, so it cannot turn by itself. Row 1 cannot
-    be shifted. Every level of a Contour row must be inside the data of its image.
+    A row above row 1 is placed by its sky coordinates, so it cannot turn by itself, and it must
+    share sky area with row 1. Row 1 cannot be shifted. Every contour level must be inside its data.
 
     Args:
         images (dict): Image data, keyed by the source of a row.
@@ -257,8 +257,8 @@ def check_layers(images, rows):
 
     Raises:
         ValueError: Row 1 has a shift, a shift is not a finite number, a row after row 1 has a
-            rotation, a Contour row has levels that cannot be drawn, or the shift record of a
-            header is not a number.
+            rotation, a Contour row has levels that cannot be drawn, a row has no sky area in
+            common with row 1, or the shift record of a header is not a number.
     """
     for number, row in enumerate(rows, start=1):
         try:
@@ -277,6 +277,10 @@ def check_layers(images, rows):
                              "To turn the whole figure, rotate row 1.")
         if row.mode == MODE_CONTOUR:
             _row_levels(images[row.source], row, f"Row {number}")
+        base = images[rows[0].source]
+        source = shifted_source(images[row.source], row.ra_shift, row.dec_shift)
+        if not wcs_footprints_overlap(base["wcs"], base["image"].shape, source["wcs"], source["image"].shape):
+            raise ValueError(f"Row {number}: the source image has no sky area in common with the base image.")
 
 
 def _draw_contour_row(ax, source, row, label, **kwargs):
@@ -331,7 +335,24 @@ def _draw_image(ax, source, row, frame, zorder=0):
                      interpolation="nearest", aspect="equal", extent=(-0.5, nx - 0.5, -0.5, ny - 0.5), zorder=zorder)
 
 
-def _draw_layer(ax, images, base, frame, row, number):
+def _check_has_values(source, number):
+    """Stop when an image of an Image row has nothing to draw.
+
+    Args:
+        source (dict): Image data with the keys image, wcs, header and filename.
+        number (int): Row number, for the error message.
+
+    Returns:
+        None
+
+    Raises:
+        ValueError: The image has no finite pixel.
+    """
+    if not np.isfinite(source["image"]).any():
+        raise ValueError(f"Row {number}: the source image has no finite pixel.")
+
+
+def _draw_layer(ax, images, frame, row, number):
     """Draw one row above row 1, at the place that its sky coordinates and its shift give.
 
     A Contour row and an Image row both use the WCS and the pixels of their own source.
@@ -340,7 +361,6 @@ def _draw_layer(ax, images, base, frame, row, number):
     Args:
         ax (matplotlib.axes.Axes): WCS axes of the figure or the panel.
         images (dict): Image data, keyed by the source of a row.
-        base (dict): Image data of row 1.
         frame (dict): Image data whose WCS and size are the grid of the axes.
         row (SuperimpositionRow): Row to draw.
         number (int): Row number, for the drawing level and the error messages.
@@ -349,17 +369,14 @@ def _draw_layer(ax, images, base, frame, row, number):
         artist (matplotlib.artist.Artist): The image or the contour set.
 
     Raises:
-        ValueError: The row has wrong settings, or an Image row has no sky area in common with the base.
+        ValueError: The row has wrong settings.
     """
     source = shifted_source(images[row.source], row.ra_shift, row.dec_shift)
     zorder = number * LAYER_ZORDER_STEP
     if row.mode == MODE_CONTOUR:
         return _draw_contour_row(ax, source, row, f"Row {number}", transform=ax.get_transform(source["wcs"]),
                                  zorder=zorder)
-    if not wcs_footprints_overlap(base["wcs"], base["image"].shape, source["wcs"], source["image"].shape):
-        raise ValueError(f"Row {number}: the source image has no sky area in common with the base image.")
-    if not np.isfinite(source["image"]).any():
-        raise ValueError(f"Row {number}: the source image has no finite pixel.")
+    _check_has_values(source, number)
     return _draw_image(ax, source, row, frame, zorder)
 
 
@@ -379,13 +396,13 @@ def draw_layers(ax, images, rows):
         artists (list): The images, the contour sets and the shift note that were drawn.
 
     Raises:
-        ValueError: There is no row, the first row is not an Image row, a row has wrong
-            settings, or an Image row has no sky area in common with the base.
+        ValueError: There is no row, the first row is not an Image row, or a row has wrong
+            settings.
     """
     base_row = _base_row(rows)
     base = images[base_row.source]
     frame = rotated_source(base, base_row.rotation)
-    artists = [_draw_layer(ax, images, base, frame, row, number) for number, row in enumerate(rows[1:], start=2)]
+    artists = [_draw_layer(ax, images, frame, row, number) for number, row in enumerate(rows[1:], start=2)]
     return artists + _note_shifts(ax, images, list(enumerate(rows, start=1)))
 
 
@@ -440,8 +457,7 @@ def draw_superimposition(fig, images, rows):
 
     Raises:
         ValueError: There is no row, the first row is not an Image row, a row has wrong
-            settings, check_layers refuses a row, or an Image row has no sky area in
-            common with the base.
+            settings, or check_layers refuses a row.
     """
     check_layers(images, rows)
     base_row = _base_row(rows)
@@ -458,10 +474,10 @@ def draw_superimposition(fig, images, rows):
 
 
 def draw_row_view(fig, images, rows, number):
-    """Draw one row alone, at the place that it has in the figure of all rows.
+    """Draw one row alone, on its own sky coordinates, so all of its image shows.
 
-    The frame is the grid of row 1, with its rotation, but the image of row 1 is not drawn.
-    View of row 1 draws only the base image.
+    Row 1 does not set the place or the angle of the figure. A shift of the row moves its
+    coordinates, and a note gives it. View of row 1 uses the rotation of the figure.
 
     Args:
         fig (matplotlib.figure.Figure): Figure to draw on. It is cleared first.
@@ -473,25 +489,25 @@ def draw_row_view(fig, images, rows, number):
         None
 
     Raises:
-        ValueError: The row has wrong settings, or an Image row has no sky area in common with the base.
+        ValueError: The row has wrong settings, or its image has no finite pixel.
     """
     base_row = _base_row(rows)
     if number == 1:
         draw_superimposition(fig, images, [base_row])
         return
     row = rows[number - 1]
-    base = images[base_row.source]
-    frame = rotated_source(base, base_row.rotation)
+    source = shifted_source(images[row.source], row.ra_shift, row.dec_shift)
 
     fig.clear()
-    ax = fig.add_subplot(111, projection=frame["wcs"])
-    artist = _draw_layer(ax, images, base, frame, row, number)
-    if row.mode == MODE_IMAGE:
-        _add_colorbar(fig, ax, artist, images[row.source]["header"])
-    # The place of the row depends on row 1 too, so a shifted row 1 image is named.
-    _note_shifts(ax, images, [(1, base_row), (number, row)])
-    _set_frame(ax, frame["image"].shape)
-    ax.set_title(images[row.source]["filename"], fontsize=9)
+    ax = fig.add_subplot(111, projection=source["wcs"])
+    if row.mode == MODE_CONTOUR:
+        _draw_contour_row(ax, source, row, f"Row {number}")
+    else:
+        _check_has_values(source, number)
+        _add_colorbar(fig, ax, _draw_image(ax, source, row, source), source["header"])
+    _note_shifts(ax, images, [(number, row)])
+    _set_frame(ax, source["image"].shape)
+    ax.set_title(source["filename"], fontsize=9)
 
 
 class SuperimpositionResultWindow(QWidget):
@@ -541,7 +557,7 @@ class SuperimpositionWindow(QDialog):
             "Change the Mode of a row to Contour to draw lines at sigma levels of its file instead "
             "of a colormap. Alpha is the opacity of a layer. Rotation turns the whole figure. Set it in row 1, "
             "and the other rows follow it. "
-            "Double-click View to show one row alone, at its place in the figure. The trash button removes "
+            "Double-click View to show one row alone, on its own sky coordinates. The trash button removes "
             "a row. Produce shows all rows together.")
     BASE_IS_PANEL = False
 
@@ -1003,7 +1019,7 @@ class SuperimpositionWindow(QDialog):
         window.show()
 
     def _view(self, row):
-        """Show one row alone, in a new window, at its place in the figure of all rows.
+        """Show one row alone, in a new window, on its own sky coordinates.
 
         Args:
             row (SuperimpositionRow): Row to draw.
@@ -1039,7 +1055,7 @@ class PairSuperimpositionWindow(SuperimpositionWindow):
             "Shift RA and Shift Dec move a row to the east and to the north, in arcseconds. "
             "Each next row goes on top of the rows above it. Source is the Left or the "
             "Right panel. Change the Mode of a row to Contour to draw lines instead of a colormap. Drag the = of a row, or type a new number in the # column, to change the order. "
-            "Double-click View to show one row alone, at its place in the figure. Alpha is the opacity of a layer. "
+            "Double-click View to show one row alone, on its own sky coordinates. Alpha is the opacity of a layer. "
             "To turn the figure, use the Rotate button of the base panel. "
             "Produce draws all rows on the base panel, and hides the contours of that panel. "
             "Clear Superimposition removes the rows and shows the contours again.")
