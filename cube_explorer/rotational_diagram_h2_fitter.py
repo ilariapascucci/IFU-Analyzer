@@ -207,7 +207,7 @@ def apply_OPR(Nu, J, OPR):
 
 def Q_Herbst(T):
     """
-    Herbst partition function for H2.
+    Partition function for H2 of Herbst et al. 1996. It is for an ortho-para ratio of 3.
 
     Args:
         T (float): Temperature in K

@@ -9,7 +9,13 @@ description = "View and analyze integral field unit (IFU) data cubes, with a des
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "cube_explorer/icons/LICENSE"]
-authors = [{ name = "Jose Santiago Campa Morales" }]
+authors = [
+    { name = "Jose Santiago Campa Morales" },
+    { name = "Ilaria Pascucci" },
+    { name = "Naman Bajaj" },
+    { name = "Sophie Clark" },
+    { name = "Manoj Sai Annapareddy" },
+]
 requires-python = ">=3.13,<3.14"
 # The same pins as requirements.txt, which says what each library is for. Change both together.
 dependencies = [

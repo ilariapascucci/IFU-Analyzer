@@ -7,6 +7,18 @@ authors:
   - family-names: "Campa Morales"
     given-names: "Jose Santiago"
     affiliation: "University of Arizona"
+  - family-names: "Pascucci"
+    given-names: "Ilaria"
+    affiliation: "University of Arizona"
+  - family-names: "Bajaj"
+    given-names: "Naman"
+    affiliation: "University of Arizona"
+  - family-names: "Clark"
+    given-names: "Sophie"
+    affiliation: "University of Arizona"
+  - family-names: "Annapareddy"
+    given-names: "Manoj Sai"
+    affiliation: "University of Arizona"
 repository-code: "https://github.com/ilariapascucci/IFU-Analyzer"
 license: MIT
 keywords:

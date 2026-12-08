@@ -775,7 +775,7 @@ The `CubeExplorer` class in `gui.py` is composed from the `gui_*` mixins listed 
 
 ## Citing
 
-IFU Analyzer is based on scripts developed in Pascucci et al. 2025. If you use this software, cite this paper:
+IFU Analyzer is based on scripts developed in Pascucci et al. 2025. If you use this software, cite the software and this paper:
 
 ```bibtex
 @ARTICLE{2025NatAs...9...81P,
@@ -796,9 +796,33 @@ archivePrefix = {arXiv},
 }
 ```
 
-The file `CITATION.cff` has the same information. GitHub uses it for the "Cite this repository" button.
+To cite the software, use the "Cite this repository" button on GitHub, which reads `CITATION.cff`. The button does not give the paper, so copy the paper from here.
 
 ## Credits
+
+**Authors:** Jose Santiago Campa Morales, Ilaria Pascucci, Naman Bajaj, Sophie Clark, and Manoj Sai Annapareddy.
+
+**Code and methods:**
+
+- Naman Bajaj: the rotational diagram and the convolution code.
+- Ilaria Pascucci: the Gaussian and the multi-Gaussian line fitting, and the 5% flux calibration error.
+
+**Data and formulas.** If your results use one of these, cite it too:
+
+- HITRAN line lists: Gordon et al. 2026, "The HITRAN2024 molecular spectroscopic database", JQSRT, 353, 109807, doi:10.1016/j.jqsrt.2026.109807. HITRAN asks you to cite the edition that your lines come from.
+- HITRAN partition sums (rotational diagrams of molecules other than H2): Gamache et al. 2021, JQSRT, 271, 107713.
+- HITRAN Application Programming Interface (`hitran-api`): Kochanov et al. 2016, JQSRT, 177, 15.
+- LST line catalog: `cube_explorer/data/lst/ReadMe20240406.txt` gives the source of the data of each species.
+- MIRI PSF width: Law et al. 2023, AJ, 166, 45.
+- MIRI resolving power: Jones et al. 2023, arXiv:2301.13233.
+- NIRSpec PSF width: a fit by Sophie Clark.
+- NIRSpec resolving power: the tables of the JWST documentation (Jakobsen et al. 2022, A&A, 661, A80).
+- MUSE resolving power: Bacon et al. 2017, A&A, 608, A1.
+- Air and vacuum wavelengths: Morton 1991, ApJS, 77, 119.
+- Rotational diagram method: Goldsmith & Langer 1999, ApJ, 517, 209.
+- H2 partition function: Herbst et al. 1996, AJ, 111, 2403.
+
+The program also uses Astropy, NumPy, SciPy, Matplotlib, reproject, scikit-learn, PyMC, nutpie, and ArviZ. Each project tells you how to cite it.
 
 The button icons in `cube_explorer/icons/` are from the Calcite Sharp Line Icons collection by Esri, used under the MIT License. See `cube_explorer/icons/LICENSE`.
 

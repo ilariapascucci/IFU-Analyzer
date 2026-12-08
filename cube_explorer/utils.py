@@ -282,7 +282,7 @@ def get_spectral_resolution(wavelength, instrument, header=None):
         FileNotFoundError: If the table file of the NIRSpec grating is missing
 
     Formulas:
-        MIRI: R(lambda) = 4603 - 128 * lambda
+        MIRI: R(lambda) = 4603 - 128 * lambda (Jones et al. 2023, arXiv:2301.13233)
         NIRSpec: R from the table of the GRATING header value (data/nirspec_disp/ folder)
         MUSE: R(lambda) = lambda / FWHM(lambda), with FWHM = 5.866e-8 * lambda^2 - 9.187e-4 * lambda
             + 6.040, lambda and FWHM in Angstrom (Bacon et al. 2017, Eq. 8, udf-10 datacube).
@@ -380,10 +380,10 @@ def psf_fwhm_arcsec(wavelength, instrument):
         ValueError: If the instrument has no PSF formula
 
     Formulas:
-        MIRI: FWHM(") = 0.033 * lambda + 0.106
+        MIRI: FWHM(") = 0.033 * lambda + 0.106 (Law et al. 2023, AJ, 166, 45, Eq. 1)
         NIRSpec: FWHM(") = 0.1 * (0.031406393 * lambda^2 + 0.019719141 * lambda + 1.5167115).
             The fit gives the FWHM in pixels. NIRSpec has a constant scale of 0.1 arcsec per pixel.
-            It is an approximate fit, and a higher order polynomial might fit better.
+            It is an approximate fit by Sophie Clark, and a higher order polynomial might fit better.
     """
     name = str(instrument).upper()
 

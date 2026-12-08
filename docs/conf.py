@@ -6,7 +6,7 @@
 
 project = 'IFU Analyzer'
 copyright = '2026, Ilaria Pascucci'
-author = 'Ilaria Pascucci'
+author = 'Jose Santiago Campa Morales, Ilaria Pascucci, Naman Bajaj, Sophie Clark, Manoj Sai Annapareddy'
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
