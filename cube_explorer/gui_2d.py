@@ -47,6 +47,7 @@ from .utils import (
     detect_instrument, detect_instrument_from_header, psf_fwhm_arcsec, get_pixel_size_arcsec, make_2d_wcs,
     is_per_pixel_flux_unit, wcs_footprints_overlap, rotate_image_with_header,
     ROTATION_KEY, header_rotation,
+    SHIFT_RA_KEY, SHIFT_DEC_KEY, header_shift, shift_image_header,
     select_2d_image, CubeFileError, viewer_wcs, contour_levels, check_levels_inside_data,
 )
 from .unit_converter import clean_flux_unit, is_per_solid_angle_unit, has_sky_keywords, sky_wcs_problem
@@ -501,7 +502,7 @@ class BatchMatchResolutionDialog(QDialog):
 
 class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
     _panel_noun = "image"
-    _REVERT_RESULT = 2  # result code of the Rotate dialog when Revert is clicked
+    _REVERT_RESULT = 2  # result code of the Rotate and Shift dialogs when Revert is clicked
 
     def __init__(self, parent=None):
         """Build the 2D dual-viewer window and initialize its state.
@@ -596,6 +597,9 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         self.base_header_right = None
         self.cum_angle_right = 0.0
 
+        # Shift of each panel since its file was loaded, as (RA east, Dec north) in arcseconds.
+        self.panel_shift = {"left": (0.0, 0.0), "right": (0.0, 0.0)}
+
         # Last values of the Rotate dialog, shown again the next time it opens.
         self.rotate_angle = 90.0
         self.rotate_clockwise = False
@@ -641,6 +645,12 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
 
         self.rotation2_label = QLabel("Rotation: -")
         self.rotation2_label.setStyleSheet("font-size: 10pt;")
+
+        self.shift1_label = QLabel("Shift: -")
+        self.shift1_label.setStyleSheet("font-size: 10pt;")
+
+        self.shift2_label = QLabel("Shift: -")
+        self.shift2_label.setStyleSheet("font-size: 10pt;")
 
         self.hover1_label = QLabel("Cursor Info:\n-")
         self.hover1_label.setMinimumWidth(150)
@@ -745,7 +755,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
 
     def _init_shape_controls(self):
         """Initialize the sidebar buttons of the two panels, and the bottom row of groups.
-        The shared buttons come from DualPanelViewMixin. Rotate and Contour are only here.
+        The shared buttons come from DualPanelViewMixin. Rotate, Shift and Contour are only here.
 
         Args:
             None
@@ -755,14 +765,16 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         """
         self._init_panel_buttons()
 
-        # Rotate and Contour: one button per panel, under the other sidebar buttons.
+        # Rotate, Shift and Contour: one button per panel, under the other sidebar buttons.
         # They stay off until an image loads into the panel.
         self.rotate_btn_l = self._make_rotate_button("left")
         self.rotate_btn_r = self._make_rotate_button("right")
+        self.shift_btn_l = self._make_shift_button("left")
+        self.shift_btn_r = self._make_shift_button("right")
         self.contour_btn_l = self._make_contour_button("left")
         self.contour_btn_r = self._make_contour_button("right")
 
-        for btn in (self.rotate_btn_l, self.rotate_btn_r,
+        for btn in (self.rotate_btn_l, self.rotate_btn_r, self.shift_btn_l, self.shift_btn_r,
                     self.contour_btn_l, self.contour_btn_r):
             btn.setEnabled(False)
 
@@ -792,7 +804,8 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
 
         # On only while a panel shows a superimposed layer.
         self.clear_superimposition_btn = QPushButton("Clear Superimposition")
-        self.clear_superimposition_btn.setToolTip("Remove the superimposed layers from the panels.")
+        self.clear_superimposition_btn.setToolTip(
+            "Remove the superimposed layers from the panels, and show the panel contours again.")
         self.clear_superimposition_btn.setEnabled(False)
         self.clear_superimposition_btn.clicked.connect(self._clear_superimposition)
 
@@ -828,6 +841,196 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         btn.setToolTip(f"Rotate the {target} image by an angle that you choose.")
         btn.clicked.connect(lambda: self._open_rotate_dialog(target))
         return btn
+
+    def _make_shift_button(self, target):
+        """Build a square button that opens the coordinate shift dialog for one panel.
+
+        Args:
+            target (str): Panel the button applies to, 'left' or 'right'.
+
+        Returns:
+            btn (QPushButton): The configured button.
+        """
+        btn = QPushButton()
+        set_button_icon(btn, "shift")
+        btn.setFixedSize(35, 35)
+        btn.setStyleSheet("QPushButton { font-size: 18pt; }")
+        btn.setToolTip(f"Shift the sky coordinates of the {target} image, to correct a pointing offset.")
+        btn.clicked.connect(lambda: self._open_shift_dialog(target))
+        return btn
+
+    def _open_shift_dialog(self, target):
+        """Ask for a shift in RA and Dec, then move the sky coordinates of one panel.
+
+        Args:
+            target (str): Panel to shift, 'left' or 'right'.
+
+        Returns:
+            None
+        """
+        header = self.header_left if target == "left" else self.header_right
+        problem = sky_wcs_problem(header)
+        if problem is not None:
+            QMessageBox.warning(self, "No Sky Coordinates", f"Shift needs complete sky coordinates.\n\n{problem}")
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f"Shift {target.capitalize()} Image")
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(QLabel(self._shift_text(*header_shift(header))))
+        layout.addWidget(QLabel(
+            "This moves the sky coordinates of the image. The picture does not move.\n"
+            "The values add to the shift above.\n"
+            "The region and the contours of this panel are removed."))
+
+        spins = []
+        for text, tip in (("RA (to the east):", "A negative value moves the coordinates to the west."),
+                          ("Dec (to the north):", "A negative value moves the coordinates to the south.")):
+            row = QHBoxLayout()
+            row.addWidget(QLabel(text))
+            spin = QDoubleSpinBox()
+            spin.setRange(-3600.0, 3600.0)
+            spin.setDecimals(3)
+            spin.setSingleStep(0.1)
+            spin.setSuffix(' "')
+            spin.setToolTip(f"Angle on the sky, in arcseconds. {tip}")
+            row.addWidget(spin)
+            layout.addLayout(row)
+            spins.append(spin)
+
+        btn_layout = QHBoxLayout()
+        ok_btn = QPushButton("Shift")
+        ok_btn.clicked.connect(dialog.accept)
+        revert_btn = QPushButton("Revert")
+        revert_btn.setToolTip("Put back the coordinates that the image had when you loaded it.")
+        revert_btn.setEnabled(any(self.panel_shift[target]))
+        revert_btn.clicked.connect(lambda: dialog.done(self._REVERT_RESULT))
+        cancel_btn = QPushButton("Cancel")
+        cancel_btn.clicked.connect(dialog.reject)
+        btn_layout.addWidget(ok_btn)
+        btn_layout.addWidget(revert_btn)
+        btn_layout.addWidget(cancel_btn)
+        layout.addLayout(btn_layout)
+
+        result = dialog.exec_()
+        if result == QDialog.Accepted:
+            self.shift_coordinates(target, spins[0].value(), spins[1].value())
+        elif result == self._REVERT_RESULT:
+            self._set_panel_shift(target, (0.0, 0.0))
+
+    def shift_coordinates(self, target, ra_shift, dec_shift):
+        """Add a shift to the sky coordinates of a panel image.
+
+        Args:
+            target (str): Panel to shift, 'left' or 'right'.
+            ra_shift (float): Move to the east in arcseconds.
+            dec_shift (float): Move to the north in arcseconds.
+
+        Returns:
+            None
+        """
+        if not ra_shift and not dec_shift:
+            return
+        ra_total, dec_total = self.panel_shift[target]
+        self._set_panel_shift(target, (ra_total + ra_shift, dec_total + dec_shift))
+
+    def _panel_header(self, target, shift):
+        """Make the header of a panel from the loaded one, with its rotation and a shift.
+
+        Args:
+            target (str): Panel to read, 'left' or 'right'.
+            shift (tuple): (RA east, Dec north) in arcseconds, from the loaded file.
+
+        Returns:
+            header (astropy.io.fits.Header): A new header.
+
+        Raises:
+            ValueError: The header has no complete sky coordinates.
+        """
+        is_left = target == "left"
+        base_image = self.base_image_left if is_left else self.base_image_right
+        header = (self.base_header_left if is_left else self.base_header_right).copy()
+        turned = self.cum_angle_left if is_left else self.cum_angle_right
+        if turned:
+            header = rotate_image_with_header(base_image, header, turned)[1]
+        if any(shift):
+            header = shift_image_header(header, *shift)
+        return header
+
+    def _set_panel_shift(self, target, shift):
+        """Give a panel the coordinates of its file moved by a shift. The pixels do not change.
+        Everything that was placed by the old coordinates is removed.
+
+        Args:
+            target (str): Panel to change, 'left' or 'right'.
+            shift (tuple): (RA east, Dec north) in arcseconds, from the loaded file.
+
+        Returns:
+            None
+        """
+        try:
+            header = self._panel_header(target, shift)
+        except ValueError as error:
+            QMessageBox.warning(self, "WCS Error", str(error))
+            return
+        self.panel_shift[target] = shift
+        if target == "left":
+            self.header_left = header
+        else:
+            self.header_right = header
+        self._clear_superimposition()
+        self._remove_contours_from_other_panel("right" if target == "left" else "left")
+        self.rebuild_axes(target, header)
+        self.clear_region(target)
+        self.display_image(target)
+        self._update_shift_label(target)
+
+    def _remove_contours_from_other_panel(self, target):
+        """Remove the contours of a panel that were made from the image of the other panel.
+
+        Args:
+            target (str): Panel to clean, 'left' or 'right'.
+
+        Returns:
+            None
+        """
+        plotter = self.slice1_plotter if target == "left" else self.slice2_plotter
+        contours = getattr(plotter, "contours", [])
+        stale = [cset for cset in contours if getattr(cset, "from_other_panel", False)]
+        if not stale:
+            return
+        for cset in stale:
+            cset.remove()
+        plotter.contours = [cset for cset in contours if cset not in stale]
+        plotter.current_contour = plotter.contours[-1] if plotter.contours else None
+        (self.slice1_canvas if target == "left" else self.slice2_canvas).draw()
+
+    @staticmethod
+    def _shift_text(ra_shift, dec_shift):
+        """Write the shift of an image as text.
+
+        Args:
+            ra_shift (float): Move to the east in arcseconds.
+            dec_shift (float): Move to the north in arcseconds.
+
+        Returns:
+            text (str): "Shift: none", or two lines with the RA and the Dec values.
+        """
+        if not round(ra_shift, 3) and not round(dec_shift, 3):
+            return "Shift: none"
+        return f'Shift RA: {ra_shift:+.3f}"\nShift Dec: {dec_shift:+.3f}"'
+
+    def _update_shift_label(self, target):
+        """Show the total shift of a panel in its left column, from the record in its header.
+
+        Args:
+            target (str): Panel to update, 'left' or 'right'.
+
+        Returns:
+            None
+        """
+        header = self.header_left if target == "left" else self.header_right
+        label = self.shift1_label if target == "left" else self.shift2_label
+        label.setText(self._shift_text(*header_shift(header)))
 
     def _make_contour_button(self, target):
         """Build a square button that opens a menu of contour actions for one panel.
@@ -925,16 +1128,20 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
 
         if is_left:
             self.cum_angle_left = 0.0
-            self.image_left = base_image.copy()
-            self.header_left = base_header.copy()
-            self.coverage_left = self.base_coverage_left
         else:
             self.cum_angle_right = 0.0
+        # The rotation goes back. A shift of the panel stays.
+        header = self._panel_header(target, self.panel_shift[target])
+        if is_left:
+            self.image_left = base_image.copy()
+            self.header_left = header
+            self.coverage_left = self.base_coverage_left
+        else:
             self.image_right = base_image.copy()
-            self.header_right = base_header.copy()
+            self.header_right = header
             self.coverage_right = self.base_coverage_right
 
-        self.rebuild_axes(target, base_header.copy())
+        self.rebuild_axes(target, header.copy())
         self.clear_region(target)
         self.display_image(target, title=self.filename_left if is_left else self.filename_right)
         self._update_rotation_label(target)
@@ -1169,6 +1376,8 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             cset = ax.contour(source_img, colors=[color], linewidths=1.5, **kwargs)
             # Save Contour writes these lines with the levels of this set.
             cset.source_lines = source_lines
+            # A shift of the other panel removes this contour, which its coordinates placed.
+            cset.from_other_panel = source == 'other'
             
             target_plotter.contours.append(cset)
             target_plotter.current_contour = cset
@@ -1220,6 +1429,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             self.slice2_canvas.draw()
             self.last_contour_right_img = None
             self.last_contour_right_level = None
+        self._update_clear_superimposition_button()
 
     def _save_contour_txt(self, target):
         """Write the coordinates of every contour set on a panel to a text/CSV file.
@@ -1438,16 +1648,29 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
                 if getattr(artist, "_is_superimposition", False)]
 
     def _panels_with_superimposition(self):
-        """Find the panels that show a superimposed layer on top of their own image.
+        """Find the panels that Pair Superimposition changed.
 
         Args:
             None
 
         Returns:
-            panels (list): Names of the panels, 'left' or 'right', that have a superimposed layer.
+            panels (list): Names of the panels, 'left' or 'right', with a layer, a faded image or a hidden contour.
         """
         return [side for side, plotter in (("left", self.slice1_plotter), ("right", self.slice2_plotter))
-                if self._superimposition_artists(plotter) or self._faded_base_images(plotter)]
+                if self._superimposition_artists(plotter) or self._faded_base_images(plotter)
+                or self._hidden_contours(plotter)]
+
+    def _hidden_contours(self, plotter):
+        """Find the panel contours that Pair Superimposition hid.
+
+        Args:
+            plotter (SlicePlotter): Panel plotter to search.
+
+        Returns:
+            artists (list): The contour artists to show again.
+        """
+        return [artist for artist in self._contour_artists(plotter)
+                if getattr(artist, "_hidden_by_superimposition", False)]
 
     def _faded_base_images(self, plotter):
         """Find the panel image that Pair Superimposition made transparent.
@@ -1463,7 +1686,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         return [artist for artist in plotter.ax.images if hasattr(artist, "_alpha_before_superimposition")]
 
     def _update_clear_superimposition_button(self):
-        """Turn Clear Superimposition on when a panel shows a superimposed layer, and off when none does.
+        """Turn Clear Superimposition on when a panel shows a superimposition, and off when none does.
 
         Args:
             None
@@ -1474,27 +1697,41 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         self.clear_superimposition_btn.setEnabled(bool(self._panels_with_superimposition()))
 
     def _remove_superimposition_layers(self):
-        """Remove the superimposed layers from every panel that shows them. The panel images stay.
+        """Remove the superimposition from every panel that shows one.
 
         Args:
             None
 
         Returns:
-            panels (list): Names of the panels that had a superimposed layer.
+            panels (list): Names of the panels that had a superimposition.
         """
         sides = self._panels_with_superimposition()
         for side in sides:
-            plotter = self.slice1_plotter if side == "left" else self.slice2_plotter
-            for artist in self._superimposition_artists(plotter):
-                artist.remove()
-            for artist in self._faded_base_images(plotter):
-                artist.set_alpha(artist._alpha_before_superimposition)
-                del artist._alpha_before_superimposition
+            self._restore_panel(self.slice1_plotter if side == "left" else self.slice2_plotter)
         return sides
 
+    def _restore_panel(self, plotter):
+        """Take the superimposed layers off one panel, and show its own image and contours again.
+
+        Args:
+            plotter (SlicePlotter): Panel plotter to restore.
+
+        Returns:
+            None
+        """
+        for artist in self._superimposition_artists(plotter):
+            artist.remove()
+        for artist in self._faded_base_images(plotter):
+            artist.set_alpha(artist._alpha_before_superimposition)
+            del artist._alpha_before_superimposition
+        # The newest contour is in this list twice, so the mark is set to False and not deleted.
+        for artist in self._hidden_contours(plotter):
+            artist.set_visible(True)
+            artist._hidden_by_superimposition = False
+
     def _clear_superimposition(self):
-        """Remove the superimposed layers from the panels.
-        Only the superimposed layers go. The rotation, region, contours, color map and scale stay.
+        """Remove the superimposed layers from the panels, and show the hidden contours again.
+        The rotation, region, color map and scale stay.
 
         Args:
             None
@@ -1510,8 +1747,8 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         self._update_clear_superimposition_button()
 
     def _draw_pair_superimposition(self, images, rows):
-        """Draw the rows after row 1 on the panel of row 1. Layers from an earlier Produce go first.
-        If a row fails, the layers of this call are removed again, so no half result stays.
+        """Draw the rows after row 1 on the panel of row 1, and hide the contours of that panel.
+        An earlier Produce is cleared first. If a row fails, no layer of this call stays.
 
         Args:
             images (dict): The keys 'left' and 'right', each with the image data of that panel.
@@ -1531,7 +1768,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         plotter = self.slice1_plotter if side == "left" else self.slice2_plotter
         canvas = self.slice1_canvas if side == "left" else self.slice2_canvas
         ax = plotter.ax
-        self._remove_superimposition_layers()
+        self._clear_superimposition()
         xlim, ylim = ax.get_xlim(), ax.get_ylim()
         before = set(ax.images) | set(ax.collections)
         base_images = list(ax.images)
@@ -1545,6 +1782,11 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             raise
         for artist in artists:
             artist._is_superimposition = True
+        # The panel shows only what the table says, so its own contours are hidden until Clear.
+        for artist in self._contour_artists(plotter):
+            if hasattr(artist, "set_visible"):
+                artist.set_visible(False)
+                artist._hidden_by_superimposition = True
         if rows[0].alpha < 1.0:
             for artist in base_images:
                 artist._alpha_before_superimposition = artist.get_alpha()
@@ -1605,6 +1847,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         left_stats_layout.addWidget(self.stats1_label)
         left_stats_layout.addSpacing(8)
         left_stats_layout.addWidget(self.rotation1_label)
+        left_stats_layout.addWidget(self.shift1_label)
         left_stats_layout.addSpacing(8)
         left_stats_layout.addWidget(self.hover1_label)
         left_stats_layout.addStretch()
@@ -1628,7 +1871,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             [self.shape_buttons["left"][shape] for shape in ["POINT", "RECTANGLE", "ELLIPSE", "POLYGON"]]
             + [self.edit_shape_btn_l, self.erase_btn_l, self.grid_btn_l, self.color_btn_left,
                self.scale_btn_left, self.copy_menu_btn_l, self.region_menu_btn_l, self.save_slice_btn_l],
-            [self.rotate_btn_l, self.contour_btn_l])
+            [self.rotate_btn_l, self.shift_btn_l, self.contour_btn_l])
 
         left_half.addWidget(left_stats_widget, 0)
         left_half.addWidget(left_slice_widget, 1)
@@ -1657,6 +1900,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         right_stats_layout.addWidget(self.stats2_label)
         right_stats_layout.addSpacing(8)
         right_stats_layout.addWidget(self.rotation2_label)
+        right_stats_layout.addWidget(self.shift2_label)
         right_stats_layout.addSpacing(8)
         right_stats_layout.addWidget(self.hover2_label)
         right_stats_layout.addStretch()
@@ -1680,7 +1924,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             [self.shape_buttons["right"][shape] for shape in ["POINT", "RECTANGLE", "ELLIPSE", "POLYGON"]]
             + [self.edit_shape_btn_r, self.erase_btn_r, self.grid_btn_r, self.color_btn_right,
                self.scale_btn_right, self.copy_menu_btn_r, self.region_menu_btn_r, self.save_slice_btn_r],
-            [self.rotate_btn_r, self.contour_btn_r])
+            [self.rotate_btn_r, self.shift_btn_r, self.contour_btn_r])
 
         right_half.addWidget(right_stats_widget, 0)
         right_half.addWidget(right_slice_widget, 1)
@@ -1892,6 +2136,15 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
                                         f"{filename}: {error}\n\nThe image is shown with a rotation of 0°.")
                     header = header.copy()
                     del header[ROTATION_KEY]
+                try:
+                    header_shift(header)
+                except ValueError as error:
+                    QMessageBox.warning(self, "Shift Record",
+                                        f"{filename}: {error}\n\nThe image is shown with no shift record.")
+                    header = header.copy()
+                    for key in (SHIFT_RA_KEY, SHIFT_DEC_KEY):
+                        header.remove(key, ignore_missing=True)
+                self.panel_shift[target] = (0.0, 0.0)
                 if target == "left":
                     self.base_image_left = data.copy()
                     self.base_header_left = header.copy()
@@ -1923,11 +2176,13 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
                 self._reset_grid_button(target)
                 self.display_image(target, title=filename)
                 self._update_rotation_label(target)
+                self._update_shift_label(target)
 
                 is_left = target == "left"
                 for _b in (self.save_slice_btn_l if is_left else self.save_slice_btn_r,
                            self.region_menu_btn_l if is_left else self.region_menu_btn_r,
                            self.rotate_btn_l if is_left else self.rotate_btn_r,
+                           self.shift_btn_l if is_left else self.shift_btn_r,
                            self.contour_btn_l if is_left else self.contour_btn_r):
                     _b.setEnabled(True)
 
@@ -1979,6 +2234,8 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
 
             try:
                 array_out, new_header = rotate_image_with_header(base_image, base_header, total_angle)
+                if any(self.panel_shift[target]):
+                    new_header = shift_image_header(new_header, *self.panel_shift[target])
             except ValueError as error:
                 QApplication.restoreOverrideCursor()
                 QMessageBox.warning(self, "WCS Error", str(error))
@@ -2081,6 +2338,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         scale_settings = self.slice1_scale if target == 'left' else self.slice2_scale
 
         ax = plotter.ax
+        self._restore_panel(plotter)
         # Contours stay on the axes. Every other collection and line is drawn again.
         kept = self._contour_artists(plotter)
         for artist in list(ax.images):
@@ -2124,7 +2382,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             self.slice1_canvas.draw()
         else:
             self.slice2_canvas.draw()
-        # The redraw removed any superimposed layer on this panel.
+        # The redraw removed any superimposition on this panel.
         self._update_clear_superimposition_button()
 
     def _apply_grid_state(self, target):

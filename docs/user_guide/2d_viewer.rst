@@ -3,7 +3,7 @@
 =========================
 
 The 2D viewer shows two 2D FITS images side by side, for example intensity maps, Gaussian maps, or saved
-slices. It reads their sky coordinates, and it can rotate, contour, overlay, and convolve them.
+slices. It reads their sky coordinates, and it can rotate, shift, contour, overlay, and convolve them.
 
 .. image:: ../_static/2d_overview.png
    :alt: The 2D FITS Dual Image Viewer with all controls visible
@@ -79,8 +79,9 @@ Image Rotation
 2. Set the **Angle** and the **Direction** (**Counter-Clockwise** or **Clockwise**)
 3. Click **Rotate**
 
-**Revert to 0°** puts the image back as you loaded it. A line under the statistics shows the total rotation.
-The image needs complete sky coordinates.
+**Revert** puts the image back as you loaded it. A line under the statistics shows the total rotation.
+**Save FITS** records this angle in the header (``IFUAROT``, positive is clockwise), so the line shows it when
+you open the file again. The image needs complete sky coordinates.
 
 .. image:: ../_static/2dslice_rotateCCW90.png
    :alt: The same slice after a 90 degree counter-clockwise rotation
@@ -99,6 +100,42 @@ The application changes the image and its sky coordinates together, so each posi
    values. Do not use such an image for a flux total.
 
 A rotation removes the region and the contours of the panel. To keep the result, click **Save FITS**.
+
+Coordinate Shift
+================
+
+The sky coordinates of two instruments can disagree by a small angle, for example those of MIRI and NIRSpec.
+A shift corrects the coordinates of an image. The pixels and their values do not change, so the picture does not
+move.
+
+1. Click the **Shift** button in the column of buttons beside the panel
+2. Type **RA (to the east)** and **Dec (to the north)**, in arcseconds
+3. Click **Shift**
+
+Each value is an angle on the sky. If you have a difference between two RA coordinates, multiply it by
+:math:`\cos(\mathrm{Dec})` first.
+
+A line under the rotation shows the total shift, and new values add to it. **Revert** puts back the coordinates
+that the image had when you loaded it. The image needs complete sky coordinates.
+
+**Pair Superimposition**, **Pair Convolution**, and a contour from the other image use the new coordinates. A
+shift removes the items that the old coordinates placed:
+
+- The region and the contours of the panel
+- A superimposition on a panel
+- The contours on the other panel that came from this image
+
+**Save FITS** records the total shift in the header (``IFUASHRA`` and ``IFUASHDE``, in arcseconds to the east and
+to the north), so the panel shows it when you open the file again. To remove a shift that a file already has,
+shift it by the opposite values.
+
+The **Save** button also keeps the shift and rotation records. A convolved image keeps the records of the
+reference, and a ``HISTORY`` line gives the shift of the image that was convolved.
+
+.. note::
+
+   A shift corrects a 2D image only. It does not change a cube, so a map that you make from the cube again has
+   the original coordinates.
 
 Contours
 ========
@@ -208,6 +245,8 @@ lines.
      - The colors of an **Image** row
    * - **Alpha**
      - The opacity of the layer, from 0.1 to 1.0
+   * - **Shift RA (")**, **Shift Dec (")**
+     - A move of the layer to the east and to the north, in arcseconds (see below)
    * - **Rotation**
      - The angle of the whole picture, in **Batch Superimposition** only (see below)
    * - **View**
@@ -217,6 +256,11 @@ In **Batch Superimposition**, set **Rotation** in row 1. A positive angle is clo
 rows are grey and show the same angle, because all layers turn together. The angle stays when you move the
 rows. The rotation turns only the picture, so no pixel value changes. In **Pair Superimposition**, turn the base
 image with the **Rotate** button of its panel.
+
+**Shift RA** and **Shift Dec** move a layer in the picture only. The file and the pixel values do not change.
+Row 1 does not move, so a row with a shift cannot become row 1. A picture with a shift gives the values in its
+lower left corner. ``Row 2`` is a shift from the table, and ``Row 2 image`` is a `Coordinate Shift`_ of the
+image itself. The two add together, so do not type one correction in both places.
 
 **View** shows the row at the same position and angle as **Produce** does, with the **Alpha** of the row. The
 part of the row that is outside the field of row 1 does not show. **Produce** and **View** stop if a contour
@@ -231,11 +275,13 @@ Pair Superimposition
 4. Click **Produce**. The layers appear on the panel of row 1, and the grid of that panel turns off. The
    **Grid** button turns it on again. The **Alpha** of row 1 makes the panel image transparent
 
-The contours and the region of the panel stay on top of the layers. **Produce** and **View** use the images
-that the panels show when you click, so the table can stay open while you load or rotate an image.
+**Produce** hides the contours of that panel, so the picture shows only the rows of the table. To draw contour
+lines, add a **Contour** row. The region of the panel stays on top of the layers. **Produce** and **View** use the
+images that the panels show when you click, so the table can stay open while you load, rotate, or shift an image.
 
-**Clear Superimposition** removes the layers and gives the panel image its full opacity. A rotation, a new colormap or scale, or a new image on that panel
-also removes them.
+**Clear Superimposition** removes the layers, gives the panel image its full opacity, and shows its contours
+again. A new colormap or scale on that panel does the same. A rotation, a shift, or a new image also removes the
+layers.
 
 Batch Superimposition
 ---------------------
@@ -386,6 +432,13 @@ counter-clockwise, as the window does at the start. Give ``clockwise=True`` for 
 .. literalinclude:: ../_snippets/rotate_image.py
    :language: python
 
+**Shift**
+
+``shift_image`` is **Shift**. The pixels do not change, so it takes only the header and gives a new header.
+
+.. literalinclude:: ../_snippets/shift_image.py
+   :language: python
+
 **Contours**
 
 ``plot_contours`` is **Plot Contour**, with the same two types of level. ``save_contours`` saves the lines with
@@ -417,7 +470,7 @@ are the flux audit.
 **Superimposition**
 
 ``superimpose`` is **Produce** of **Batch Superimposition**. Row 1 is the base image. It gives the matplotlib
-figure.
+figure. ``ra_shift`` and ``dec_shift`` of a row are **Shift RA** and **Shift Dec**.
 
 .. literalinclude:: ../_snippets/superimpose.py
    :language: python

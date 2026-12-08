@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 import numpy as np
 from astropy.io import fits
 
-from .utils import make_2d_wcs
+from .utils import GRID_RECORD_KEYS, header_shift, make_2d_wcs
 
 # Copied onto every 2D export unmodified. BUNIT is deliberately not here --
 # every export site either keeps the cube's own unit or computes its own
@@ -134,6 +134,12 @@ def build_2d_export_header(source_header, data_shape, extra=None):
 
     header['ORIGIN'] = 'IFU Analyzer'
     header['DATE'] = (datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S'), 'File creation date (UTC)')
+
+    # A rotation or shift record belongs to the coordinates, so it goes where they go.
+    if source_header is not None:
+        for kw in GRID_RECORD_KEYS:
+            if kw in source_header:
+                header[kw] = (source_header[kw], source_header.comments[kw])
 
     if extra:
         for key, value in extra.items():
@@ -255,6 +261,10 @@ def build_resample_header(dst_wcs_or_header, shape, bunit=None, history=None, id
                 header[kw] = _ascii_safe(identity_header[kw])
     if history:
         header["HISTORY"] = _ascii_safe(history)
+    ra_shift, dec_shift = header_shift(line_header) if line_header is not None else (0.0, 0.0)
+    if ra_shift or dec_shift:
+        header["HISTORY"] = (f"Input image was shifted by RA {ra_shift:+.3f} arcsec, "
+                             f"Dec {dec_shift:+.3f} arcsec")
     return header
 
 

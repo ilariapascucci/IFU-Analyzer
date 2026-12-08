@@ -708,6 +708,98 @@ def rotate_image_with_header(image, header, total_angle):
     return array_out, new_header
 
 
+# Header keywords for the shift that this app gave the sky coordinates of an image, in arcseconds.
+SHIFT_RA_KEY = "IFUASHRA"
+SHIFT_DEC_KEY = "IFUASHDE"
+# The records of what this app did to the coordinates of an image. They go with the coordinates.
+GRID_RECORD_KEYS = (ROTATION_KEY, SHIFT_RA_KEY, SHIFT_DEC_KEY)
+
+
+def header_shift(header):
+    """Give the shift that a header records, from the original coordinates, in arcseconds.
+
+    Args:
+        header (astropy.io.fits.Header): Header of a 2D image.
+
+    Returns:
+        ra_shift (float): Move to the east. 0.0 if there is no record.
+        dec_shift (float): Move to the north. 0.0 if there is no record.
+
+    Raises:
+        ValueError: A keyword is there, but it is not a finite number.
+    """
+    shifts = []
+    for key in (SHIFT_RA_KEY, SHIFT_DEC_KEY):
+        value = header.get(key, 0.0)
+        try:
+            shift = float(value)
+        except (TypeError, ValueError):
+            shift = float("nan")
+        if not np.isfinite(shift):
+            raise ValueError(f"The shift in the header ({key} = {value!r}) is not a number.")
+        shifts.append(shift)
+    return shifts[0], shifts[1]
+
+
+def shifted_wcs(wcs_in, ra_shift, dec_shift):
+    """Move a sky WCS. Only its reference position changes. The shift is an angle on the sky
+    along the ICRS axes, so the cos(Dec) factor of the right ascension is already included.
+
+    Args:
+        wcs_in (astropy.wcs.WCS): WCS with celestial axes.
+        ra_shift (float): Move to the east in arcseconds.
+        dec_shift (float): Move to the north in arcseconds.
+
+    Returns:
+        wcs_out (astropy.wcs.WCS): The moved 2D celestial WCS. wcs_in does not change.
+    """
+    wcs_out = wcs_in.celestial.deepcopy()
+    reference = wcs_out.pixel_to_world(*(wcs_out.wcs.crpix - 1))
+    moved = reference.icrs.spherical_offsets_by(ra_shift * u.arcsec, dec_shift * u.arcsec)
+    moved = moved.transform_to(reference.frame).spherical
+    crval = np.array(wcs_out.wcs.crval)
+    crval[wcs_out.wcs.lng] = moved.lon.deg
+    crval[wcs_out.wcs.lat] = moved.lat.deg
+    wcs_out.wcs.crval = crval
+    return wcs_out
+
+
+def shift_image_header(header, ra_shift, dec_shift):
+    """Move the sky coordinates in a header, like the Shift button of the 2D viewer.
+
+    Only the CRVAL of the two sky axes changes. SHIFT_RA_KEY and SHIFT_DEC_KEY add this shift
+    to a shift that the header already records. The 2D viewer and shift_image call this function.
+
+    Args:
+        header (astropy.io.fits.Header): FITS header with complete sky coordinates.
+        ra_shift (float): Move to the east in arcseconds.
+        dec_shift (float): Move to the north in arcseconds.
+
+    Returns:
+        header_out (astropy.io.fits.Header): A moved copy of header. header does not change.
+
+    Raises:
+        ValueError: The header has no complete sky coordinates, or a shift is not a finite number.
+    """
+    problem = sky_wcs_problem(header)
+    if problem is not None:
+        raise ValueError(f"Shift needs complete sky coordinates. {problem}")
+    if not np.isfinite([ra_shift, dec_shift]).all():
+        raise ValueError("The shift must be a number of arcseconds.")
+    recorded = header_shift(header)
+    wcs = WCS(header)
+    moved = shifted_wcs(wcs, ra_shift, dec_shift)
+
+    new_header = header.copy()
+    for axis, moved_axis in ((wcs.wcs.lng, moved.wcs.lng), (wcs.wcs.lat, moved.wcs.lat)):
+        # Astropy holds the position in degrees. The header can use another unit.
+        unit = u.Unit(header.get(f"CUNIT{axis + 1}") or "deg")
+        new_header[f"CRVAL{axis + 1}"] = float((moved.wcs.crval[moved_axis] * u.deg).to_value(unit))
+    new_header[SHIFT_RA_KEY] = (round(recorded[0] + ra_shift, 6), "[arcsec] IFU Analyzer shift to the east")
+    new_header[SHIFT_DEC_KEY] = (round(recorded[1] + dec_shift, 6), "[arcsec] IFU Analyzer shift to the north")
+    return new_header
+
+
 class CubeFileError(ValueError):
     """The FITS file holds a data cube and no 2D image. Callers can show their own advice for it."""
 

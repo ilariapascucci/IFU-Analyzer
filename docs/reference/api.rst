@@ -209,6 +209,8 @@ The functions of the 2D viewer.
 
 .. autofunction:: cube_explorer.api.rotate_image
 
+.. autofunction:: cube_explorer.api.shift_image
+
 .. autofunction:: cube_explorer.api.save_image_fits
 
 Contours:

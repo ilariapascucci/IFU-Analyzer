@@ -115,8 +115,8 @@ which always show.
        column
    * - **Save Spectrum**
      - Save the spectrum of the active tab as a text file (:doc:`exporting_data`)
-   * - **Legend**
-     - Select the groups of entries that the spectrum legend shows
+   * - **Show** (menu)
+     - Show or hide groups of lines on the spectrum plot, and the legend box (:doc:`spectrum_display`)
 
 Getting Help
 ============

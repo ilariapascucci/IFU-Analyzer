@@ -5,7 +5,7 @@ Spectrum tab bar (Full / Left / Right) for the CubeExplorer main window.
 import numpy as np
 from PyQt5.QtWidgets import QTabBar, QCheckBox, QPushButton, QMenu
 
-from .visualization import (HIDDEN_LEGEND_GROUPS, LEGEND_BOX, LEGEND_GROUPS, draw_spectrum_legend, draw_continuum,
+from .visualization import (LEGEND_BOX, LEGEND_GROUPS, draw_spectrum_legend, draw_continuum,
                             draw_zero_level, spectrum_label, show_group_of, spectrum_peak, normalization_divisor,
                             spectrum_overlay_converter)
 
@@ -629,12 +629,14 @@ class GuiSpectrumMixin:
         self.show_btn.setToolTip("Show or hide lines of the spectrum plot. A hidden line is not removed.")
         menu = QMenu(self.show_btn)
         self._show_actions = {}
+        # The drawing functions read this set from the figure of the window.
+        self.spec_fig.hidden_groups = set()
         for group in list(LEGEND_GROUPS) + [LEGEND_BOX]:
             if group == LEGEND_BOX:
                 menu.addSeparator()
             action = menu.addAction(group)
             action.setCheckable(True)
-            action.setChecked(group not in HIDDEN_LEGEND_GROUPS)
+            action.setChecked(True)
             action.toggled.connect(lambda checked, name=group: self._on_show_group_toggled(name, checked))
             self._show_actions[group] = action
         self.show_btn.setMenu(menu)
@@ -650,9 +652,9 @@ class GuiSpectrumMixin:
             None
         """
         if checked:
-            HIDDEN_LEGEND_GROUPS.discard(group)
+            self.spec_fig.hidden_groups.discard(group)
         else:
-            HIDDEN_LEGEND_GROUPS.add(group)
+            self.spec_fig.hidden_groups.add(group)
         plotter = getattr(self, 'spec_plotter', None)
         if plotter is None or getattr(plotter, 'global_line', None) is None:
             return
@@ -688,7 +690,7 @@ class GuiSpectrumMixin:
             None
         """
         action = getattr(self, '_show_actions', {}).get(group)
-        if action is not None and group in HIDDEN_LEGEND_GROUPS:
+        if action is not None and group in self.spec_fig.hidden_groups:
             action.setChecked(True)
 
     def _sync_shift_buttons(self):

@@ -183,8 +183,18 @@ LEGEND_GROUPS = {
 }
 LEGEND_BOX = "Legend box"
 
-# The groups the user hid, and LEGEND_BOX if the box is off. Every spectrum plot reads this one set.
-HIDDEN_LEGEND_GROUPS = set()
+
+def hidden_groups_of(ax):
+    """Give the groups that the user hid on this plot. A window keeps its own set on its figure,
+    so one window does not change another. A figure with no set hides nothing.
+
+    Args:
+        ax (matplotlib.axes.Axes): The spectrum axes.
+
+    Returns:
+        hidden (set): Group names, and LEGEND_BOX if the legend box is off.
+    """
+    return getattr(ax.figure, "hidden_groups", set())
 
 
 def legend_group_of(label):
@@ -224,10 +234,11 @@ def hide_hidden_groups(ax):
     Returns:
         None
     """
-    if not HIDDEN_LEGEND_GROUPS:
+    hidden = hidden_groups_of(ax)
+    if not hidden:
         return
     for artist in ax.get_children():
-        if show_group_of(artist) in HIDDEN_LEGEND_GROUPS:
+        if show_group_of(artist) in hidden:
             artist.set_visible(False)
 
 
@@ -251,7 +262,7 @@ def draw_spectrum_legend(ax, handles=None):
         if not label or label.startswith('_') or not artist.get_visible():
             continue
         shown.append(artist)
-    if shown and LEGEND_BOX not in HIDDEN_LEGEND_GROUPS:
+    if shown and LEGEND_BOX not in hidden_groups_of(ax):
         ax.legend(handles=shown, loc='upper right', fontsize=8)
     elif ax.get_legend() is not None:
         ax.get_legend().remove()

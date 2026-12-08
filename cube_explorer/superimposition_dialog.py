@@ -12,7 +12,6 @@ import math
 import os
 from dataclasses import dataclass, field, replace
 
-import astropy.units as u
 import matplotlib
 import numpy as np
 from astropy.io import fits
@@ -33,7 +32,8 @@ from .gui_sizing import fit_to_screen
 from .icon_loader import set_button_icon
 from .scale_dialog import ScaleDialog, ScaleSettings, build_norm
 from .unit_converter import clean_flux_unit, sky_wcs_problem
-from .utils import check_levels_inside_data, contour_levels, make_2d_wcs, rotate_image_with_wcs, select_2d_image, wcs_footprints_overlap
+from .utils import (check_levels_inside_data, contour_levels, header_shift, make_2d_wcs, rotate_image_with_wcs,
+                    select_2d_image, shifted_wcs, wcs_footprints_overlap)
 from .visualization import apply_wcs_grid
 
 MODE_CONTOUR = "Contour"
@@ -56,7 +56,7 @@ for _name, _color in (("Pure Red", (1, 0, 0)), ("Pure Green", (0, 1, 0)), ("Pure
 CONTOUR_ALPHA = 0.8
 # Points along the long side of the fine grid that draws an image on a frame that is not its own.
 FINE_GRID_POINTS = 1600
-# Layers stack in table order below drawing level 1, so panel contours and regions stay on top.
+# Layers stack in table order below drawing level 1, so the region of a panel stays on top.
 LAYER_ZORDER_STEP = 0.001
 COLUMNS = ["#", "Mode", "Source", "Color", "Line Style", "Thickness", "Levels (σ)", "Sigma",
            "Colormap", "Scale", "Alpha", 'Shift RA (")', 'Shift Dec (")', "Rotation", "View", ""]
@@ -180,9 +180,8 @@ def rotated_source(source, angle):
 
 
 def shifted_source(source, ra_shift, dec_shift):
-    """Move an image on the sky. Only the reference position of its WCS changes, so the pixel
-    values, the file and the header stay the same. The shift is an angle on the sky along
-    the ICRS axes, so the cos(Dec) factor of the right ascension is already included.
+    """Move an image on the sky for a figure. Only the WCS changes, so the pixel values, the
+    file and the header stay the same. See shifted_wcs for the meaning of the shift.
 
     Args:
         source (dict): Image data with the keys image, wcs, header and filename.
@@ -194,29 +193,26 @@ def shifted_source(source, ra_shift, dec_shift):
     """
     if not ra_shift and not dec_shift:
         return source
-    wcs = source["wcs"].celestial.deepcopy()
-    reference = wcs.pixel_to_world(*(wcs.wcs.crpix - 1))
-    moved = reference.icrs.spherical_offsets_by(ra_shift * u.arcsec, dec_shift * u.arcsec)
-    moved = moved.transform_to(reference.frame).spherical
-    crval = np.array(wcs.wcs.crval)
-    crval[wcs.wcs.lng] = moved.lon.deg
-    crval[wcs.wcs.lat] = moved.lat.deg
-    wcs.wcs.crval = crval
-    return {**source, "wcs": wcs}
+    return {**source, "wcs": shifted_wcs(source["wcs"], ra_shift, dec_shift)}
 
 
-def _note_shifts(ax, numbered_rows):
+def _note_shifts(ax, images, numbered_rows):
     """Write the shifts on the axes, so a figure never hides that a layer was moved.
 
     Args:
         ax (matplotlib.axes.Axes): Axes that show the layers.
+        images (dict): Image data, keyed by the source of a row. A header can record a shift.
         numbered_rows (list): Tuples of a row number and its SuperimpositionRow.
 
     Returns:
-        artists (list): The text, or an empty list when no row has a shift.
+        artists (list): The text, or an empty list when nothing was shifted.
     """
-    lines = [f'Row {number}: RA {row.ra_shift:+.3f}", Dec {row.dec_shift:+.3f}"'
-             for number, row in numbered_rows if row.ra_shift or row.dec_shift]
+    lines = []
+    for number, row in numbered_rows:
+        for name, (ra, dec) in ((f"Row {number} image", header_shift(images[row.source]["header"])),
+                                (f"Row {number}", (row.ra_shift, row.dec_shift))):
+            if ra or dec:
+                lines.append(f'{name}: RA {ra:+.3f}", Dec {dec:+.3f}"')
     if not lines:
         return []
     return [ax.text(0.02, 0.02, "\n".join(["Shifted from WCS"] + lines), transform=ax.transAxes,
@@ -261,8 +257,14 @@ def check_layers(images, rows):
 
     Raises:
         ValueError: Row 1 has a shift, a shift is not a finite number, a row after row 1 has a
-            rotation, or a Contour row has levels that cannot be drawn.
+            rotation, a Contour row has levels that cannot be drawn, or the shift record of a
+            header is not a number.
     """
+    for number, row in enumerate(rows, start=1):
+        try:
+            header_shift(images[row.source]["header"])
+        except ValueError as error:
+            raise ValueError(f"Row {number}: {error}")
     if rows and (rows[0].ra_shift or rows[0].dec_shift):
         raise ValueError("Row 1: the base image cannot be shifted, because the shifts of the other rows "
                          "are measured from it. Set row 1 to 0 and shift the other rows.")
@@ -384,7 +386,7 @@ def draw_layers(ax, images, rows):
     base = images[base_row.source]
     frame = rotated_source(base, base_row.rotation)
     artists = [_draw_layer(ax, images, base, frame, row, number) for number, row in enumerate(rows[1:], start=2)]
-    return artists + _note_shifts(ax, list(enumerate(rows[1:], start=2)))
+    return artists + _note_shifts(ax, images, list(enumerate(rows, start=1)))
 
 
 def _set_frame(ax, shape):
@@ -486,7 +488,8 @@ def draw_row_view(fig, images, rows, number):
     artist = _draw_layer(ax, images, base, frame, row, number)
     if row.mode == MODE_IMAGE:
         _add_colorbar(fig, ax, artist, images[row.source]["header"])
-    _note_shifts(ax, [(number, row)])
+    # The place of the row depends on row 1 too, so a shifted row 1 image is named.
+    _note_shifts(ax, images, [(1, base_row), (number, row)])
     _set_frame(ax, frame["image"].shape)
     ax.set_title(images[row.source]["filename"], fontsize=9)
 
@@ -1038,8 +1041,8 @@ class PairSuperimpositionWindow(SuperimpositionWindow):
             "Right panel. Change the Mode of a row to Contour to draw lines instead of a colormap. Drag the = of a row, or type a new number in the # column, to change the order. "
             "Double-click View to show one row alone, at its place in the figure. Alpha is the opacity of a layer. "
             "To turn the figure, use the Rotate button of the base panel. "
-            "Produce draws all rows on the base panel. "
-            "Clear Superimposition removes them.")
+            "Produce draws all rows on the base panel, and hides the contours of that panel. "
+            "Clear Superimposition removes the rows and shows the contours again.")
     BASE_IS_PANEL = True
 
     def __init__(self, read_panels, draw_on_panels, parent=None):

@@ -2,9 +2,9 @@
 Spectrum Display
 =================
 
-This page tells you how to normalize and Doppler shift the Full, Left Region, and Right Region spectra. The
-controls are in the row above the spectrum plot (see :doc:`gui_overview`). This row always shows, on all
-tabs.
+This page tells you how to normalize and Doppler shift the Full, Left Region, and Right Region spectra, and
+how to hide lines on the spectrum plot. The controls are in the row above the plot (see
+:doc:`gui_overview`). This row always shows, on all tabs.
 
 Normalization
 =============
@@ -65,8 +65,8 @@ The application multiplies the wavelengths: :math:`\lambda_\mathrm{new} = \lambd
 adds to the shift that the tab already has. It does not start again from the original wavelengths.
 
 After you click **Apply Shift**, the application draws the spectrum of the tab at the new wavelengths. The
-legend shows **Shifted Spectrum** for the Full tab, and **Left (Shifted)** or **Right (Shifted)** for a
-region:
+legend shows the total shift of the tab, for example **Shifted Spectrum (+200.0 km/s)** for the Full tab and
+**Left (shifted +200.0 km/s)** for a region:
 
 .. image:: /_static/shifted_spectrum.png
    :alt: The Full spectrum redrawn at its shifted wavelength after Apply Shift
@@ -83,6 +83,57 @@ region:
    When you apply or remove a shift, the application clears some results of that spectrum, because they use
    the old wavelengths. It clears the Gaussian fits, the Fit and Noise markers, and the Gaussian map. Set the markers again on the
    shifted spectrum. The line markers (HITRAN, imported, and contaminating lines) do not move.
+
+**Shift in Saved Files**
+
+The files of **Save Spectrum**, **Save Fit**, and **Save Parameters** record the shift. When you open a file
+of **Save Spectrum** or **Save Fit** with **Load Spectrum**, the application reads the shift back:
+
+- The legend shows the shift
+- A new shift adds to it
+- **Apply Shift** with no preview goes back to the wavelengths without a shift
+
+Legend Labels
+=============
+
+The legend says what was done to a spectrum. A spectrum with its continuum subtracted has this in its label,
+for example **Total Spectrum (continuum subtracted)**. A shifted and subtracted spectrum shows both, for
+example **Shifted Spectrum (+200.0 km/s, continuum subtracted)**.
+
+Show and Hide Lines
+===================
+
+The **Show** button opens a menu of groups. Clear the check mark of a group to hide its lines and their legend
+entries. Nothing is removed. Set the check mark again to see the lines.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 75
+
+   * - Group
+     - What it has
+   * - **Continuum**
+     - The fitted continuum, the gray masked ranges, and the custom continuum points
+   * - **Zero line**
+     - The line at zero of a spectrum with its continuum subtracted
+   * - **Slice markers**
+     - The wavelengths of the Left and Right slices
+   * - **Fit markers**
+     - The **Fit Left**, **Peak**, and **Fit Right** markers
+   * - **Noise region**
+     - The two noise markers
+   * - **Gaussian fits**
+     - The fit curves, the baseline, the integrated area, and the box with the center, FWHM, and R² of a
+       single fit
+   * - **Contaminants**
+     - The markers and the fits of the contaminating lines
+   * - **Shift preview**
+     - The orange preview of a Doppler shift
+
+The spectrum and the other line markers always show. A hidden group shows again when you add something to
+it, for example when you place a **Fit Left** marker.
+
+**Legend box**, at the end of the menu, hides only the box of the legend. The lines stay.
 
 Next Steps
 ==========

@@ -2889,6 +2889,7 @@ from .utils import (
     make_2d_wcs as _make_2d_wcs,
     read_2d_fits as _read_2d_fits,
     rotate_image_with_header as _rotate_image_with_header,
+    shift_image_header as _shift_image_header,
     viewer_wcs as _viewer_wcs,
 )
 
@@ -2938,6 +2939,28 @@ def rotate_image(image, header, angle, clockwise=False):
     if not clockwise:
         angle = -angle
     return _rotate_image_with_header(image, header, angle)
+
+
+def shift_image(header, ra_shift=0.0, dec_shift=0.0):
+    """Move the sky coordinates of a 2D image, to correct a pointing offset of its instrument.
+    This is the Shift button of the 2D viewer. The pixel values do not change, so the image has no
+    argument here. The new header records the total shift in IFUASHRA and IFUASHDE.
+
+    Args:
+        header (astropy.io.fits.Header): Header of the image, with complete sky coordinates
+        ra_shift (float): Move to the east in arcseconds, as an angle on the sky
+        dec_shift (float): Move to the north in arcseconds
+
+    Returns:
+        astropy.io.fits.Header: A new header. Two shifts of 0 give the input back without change.
+
+    Raises:
+        ValueError: if the header has no complete sky coordinates, or a shift or the recorded
+            shift is not a number
+    """
+    if ra_shift == 0.0 and dec_shift == 0.0:
+        return header
+    return _shift_image_header(header, ra_shift, dec_shift)
 
 
 def save_image_fits(filename, image, header):
@@ -4165,6 +4188,7 @@ __all__ = [
     # 2D Images
     'load_image',
     'rotate_image',
+    'shift_image',
     'save_image_fits',
     'plot_contours',
     'save_contours',
