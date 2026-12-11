@@ -2262,7 +2262,7 @@ def fit_summed_spectrum(cubes_and_lines, imported_lines=None, molecule=None, iso
 
     Args:
         cubes_and_lines (list): (CubeData, line_dict) pairs, one per line. A line dict has
-            'wavelength', 'a_coeff', 'e_upper', 'Gp', and 'branch'/'j_lower' for H2 S-branch
+            'wavelength', 'a_coeff', 'e_upper', 'Gp', and 'branch'/'j_lower' for H2
             lines (the rows of fetch_hitran_lines or load_line_fluxes). Lines from the same cube
             repeat that cube in the pairs. Can be empty when every line comes from a loaded map.
         imported_lines (list, optional): Line dicts from load_line_map

@@ -1014,9 +1014,12 @@ def _fit_gaussian_to_line(x1: float, x2: float,
             clip_thresh=OUTLIER_CLIP_SIGMA,
             clip_iters=3
         )
-        
+        # A failed fit returns the starting guess, which is not a result
+        if not converged:
+            raise RuntimeError("the solver did not converge")
+
         amplitude, center, sigma = popt
-        
+
         # ========== STEP 5: CALCULATE FITTED PARAMETERS & DERIVED QUANTITIES ==========
         # STEP 5a: y_fit = A * exp(-(lambda - mu)**2 / (2*sigma**2)) at all wavelengths
         y_fit = gaussian(x_data, amplitude, center, sigma)

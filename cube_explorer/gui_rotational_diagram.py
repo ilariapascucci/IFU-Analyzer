@@ -35,7 +35,7 @@ from . import region_io
 from .region_selector import mask_from_saved_region
 from .rotational_diagram_h2_fitter import (
     rotational_diagram as rotational_diagram_h2,
-    get_gu, compute_line_fluxes_collective, OPR_GRID_MIN, OPR_GRID_MAX, OPR_GRID_STEPS, MIN_LINES_2T,
+    get_gu, H2_DELTA_J, compute_line_fluxes_collective, OPR_GRID_MIN, OPR_GRID_MAX, OPR_GRID_STEPS, MIN_LINES_2T,
 )
 from .rotational_diagram_general_fitter import rotational_diagram as rotational_diagram_general
 from .flux_map_extractor import DISPLAY_CROP_SIGMA_MULTIPLIER, gaussian
@@ -4011,8 +4011,9 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             molecular_data['Eu'][key] = line.get('e_upper', 0)
 
             j_lower = line.get('j_lower')
-            if self.current_molecule == 'H2' and line.get('branch') == 'S' and j_lower is not None:
-                molecular_data['gu'][key] = get_gu(j_lower)
+            # HITRAN's 'Gp' includes the H2 spin weight, which apply_OPR applies again
+            if self.current_molecule == 'H2' and line.get('branch') in H2_DELTA_J and j_lower is not None:
+                molecular_data['gu'][key] = get_gu(j_lower, line['branch'])
             else:
                 molecular_data['gu'][key] = line.get('Gp', 1)
         

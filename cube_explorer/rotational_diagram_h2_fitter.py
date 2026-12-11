@@ -117,29 +117,34 @@ def is_ortho(J):
     """
     return (J % 2 == 1)
 
-def get_Ju(SJ):
+# Change of J from the lower to the upper level, for each branch of H2
+H2_DELTA_J = {'O': -2, 'Q': 0, 'S': 2}
+
+def get_Ju(J_lower, branch='S'):
     """
-    Upper rotational level for H2 S-branch line S(SJ).
+    Upper rotational level of an H2 line, for example S(1) or Q(3).
 
     Args:
-        SJ (int): S-branch line number
+        J_lower (int): Lower rotational quantum number, the number in the line name
+        branch (str): 'O', 'Q' or 'S'
 
     Returns:
         Ju (int): Upper rotational quantum number
     """
-    return SJ + 2
+    return J_lower + H2_DELTA_J[branch]
 
-def get_gu(SJ):
+def get_gu(J_lower, branch='S'):
     """
     Rotational-only degeneracy (2*Ju+1); nuclear spin excluded so apply_OPR can supply it.
 
     Args:
-        SJ (int): S-branch line number
+        J_lower (int): Lower rotational quantum number, the number in the line name
+        branch (str): 'O', 'Q' or 'S'
 
     Returns:
         gu (int): Rotational degeneracy of the upper level
     """
-    Ju = get_Ju(SJ)
+    Ju = get_Ju(J_lower, branch)
     return (2*Ju + 1)
 
 def compute_Nu(F, lam, A, R=None, dist=None, emitting_sr=None):

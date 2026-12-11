@@ -23,7 +23,7 @@ from .line_catalog import dedupe_colocated_lines as _dedupe_colocated
 from .gaussian_fitter import DEFAULT_DETECTION_SIGMA
 from .fits_export import build_2d_export_header, build_line_map_header, write_fits_product
 from .rotational_diagram_h2_fitter import (
-    compute_line_fluxes_collective, get_gu, require_distance, T_CAP as T_CAP_H2, MIN_LINES_2T,
+    compute_line_fluxes_collective, get_gu, H2_DELTA_J, require_distance, T_CAP as T_CAP_H2, MIN_LINES_2T,
     rotational_diagram as rotational_diagram_h2,
 )
 from .rotational_diagram_general_fitter import (
@@ -126,7 +126,7 @@ def _build_molecular_data(lines, keys, molecule):
         lines (list): Line dicts sorted by wavelength, each with 'wavelength',
             'a_coeff', 'e_upper', 'Gp', and 'branch'/'j_lower' for H2
         keys (list): Output of _line_keys for the same `lines`
-        molecule (str): Species name; 'H2' S-branch lines use the get_gu rule
+        molecule (str): Species name; 'H2' O, Q and S lines use the get_gu rule
 
     Returns:
         molecular_data (dict): 'wavelengths', 'Aul', 'Eu', 'gu', each {key: value}
@@ -137,8 +137,9 @@ def _build_molecular_data(lines, keys, molecule):
         data["Aul"][key] = line.get("a_coeff", 0.0)
         data["Eu"][key] = line.get("e_upper", 0.0)
         j_lower = line.get("j_lower")
-        if molecule == "H2" and line.get("branch") == "S" and j_lower is not None:
-            data["gu"][key] = get_gu(j_lower)
+        # HITRAN's 'Gp' includes the H2 spin weight, which apply_OPR applies again
+        if molecule == "H2" and line.get("branch") in H2_DELTA_J and j_lower is not None:
+            data["gu"][key] = get_gu(j_lower, line["branch"])
         else:
             data["gu"][key] = line.get("Gp", 1)
     return data
@@ -371,7 +372,7 @@ def fit_summed_spectrum(cubes_and_lines, imported_lines=None, molecule="H2", iso
 
     Args:
         cubes_and_lines (list): (CubeData, line_dict) pairs, one per line. A line dict has
-            'wavelength', 'a_coeff', 'e_upper', 'Gp', and 'branch'/'j_lower' for H2 S-branch lines.
+            'wavelength', 'a_coeff', 'e_upper', 'Gp', and 'branch'/'j_lower' for H2 lines.
             Lines from the same cube repeat that cube in the pairs. Can be empty (only loaded maps)
         imported_lines (list): Line dicts from a loaded map ('imported_map' payload), or None
         molecule (str): Species name; 'H2' uses the OPR-capable fitter
