@@ -1,6 +1,6 @@
 # IFU Analyzer
 
-IFU Analyzer is a Python application for the analysis of Integral Field Unit (IFU) spectroscopic data. It reads 3D spectral data cubes from MUSE, MIRI, and NIRSpec. The interface shows the data cube, extracts spectra from selected regions, fits Gaussian line profiles, subtracts the continuum, and exports the results.
+IFU Analyzer is a Python application for analyzing Integral Field Unit (IFU) spectroscopic data. It currently reads 3D spectral data cubes only from MUSE, MIRI, and NIRSpec, with other instruments to be added and tested in future. The interface shows the data cube, extracts spectra from selected regions, fits Gaussian line profiles, subtracts the continuum, creates line-intensity and velocity maps, and performs pixel-by-pixel rotational diagram fits among other functionalities.
 
 > [!WARNING]
 > **This project is still under development.** Some features can change, and some parts can have bugs.
