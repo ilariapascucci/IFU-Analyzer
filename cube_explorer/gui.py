@@ -1328,8 +1328,9 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
             + [self.edit_shape_btn_l, self.erase_btn_l, self.grid_btn_l, self.color_btn_left,
                self.scale_btn_left, self.copy_menu_btn_l, self.region_menu_btn_l, self.save_slice_btn_l])
 
-        left_combined.addLayout(left_slice_layout, 4)
-        left_combined.addWidget(left_sidebar, 1)
+        # The sidebar gets only the width of its buttons. The slice gets the rest.
+        left_combined.addLayout(left_slice_layout, 1)
+        left_combined.addWidget(left_sidebar)
 
         left_half = QHBoxLayout()
         left_half.addLayout(left_stats_layout, 1)
@@ -1353,8 +1354,8 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
         right_slice_layout.addWidget(self.slice2_canvas)
         right_slice_layout.addWidget(self.slice2_toolbar)
 
-        right_combined.addLayout(right_slice_layout, 4)
-        right_combined.addWidget(right_sidebar, 1)
+        right_combined.addLayout(right_slice_layout, 1)
+        right_combined.addWidget(right_sidebar)
 
         right_half = QHBoxLayout()
         right_half.addLayout(right_stats_layout, 1)

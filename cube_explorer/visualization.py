@@ -902,8 +902,8 @@ class SlicePlotter:
     _RECT_PLAIN = [0.08, 0.1, 0.70, 0.8]
     # Margins in pixels (left, bottom, right, top) for plotters that call set_wcs. The labels
     # need the same number of pixels at every figure size. The right margin holds the colorbar.
-    _MARGINS_PLAIN = (10, 10, 120, 28)
-    _MARGINS_GRID = (80, 40, 120, 28)
+    _MARGINS_PLAIN = (10, 10, 100, 28)
+    _MARGINS_GRID = (80, 40, 100, 28)
 
     def __init__(self, figure):
         """Initialize the slice plotter with custom axes positioning.
