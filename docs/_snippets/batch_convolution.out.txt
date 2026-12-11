@@ -1,1 +1,1 @@
-flux ratio of each map: [1.0, 0.9668, 0.992]
+flux ratio of each map: [0.9882, 1.0]
