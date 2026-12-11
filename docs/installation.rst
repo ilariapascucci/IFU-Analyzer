@@ -49,9 +49,8 @@ terminal, activate that environment first. If you do not, the terminal does not 
    ifu-analyzer
 
 You can also use the API in this environment, from any folder. ``from cube_explorer import api`` works in
-``python`` and in your scripts. To use the API in a notebook, first run ``pip install ipykernel`` in the
-environment. Then select the ``ifu-analyzer`` environment as the kernel of the notebook. A pip installation
-does not include the sample cubes or the documentation.
+``python``, in your scripts, and in notebooks. For a notebook, select the ``ifu-analyzer`` environment as its
+kernel. A pip installation does not include the sample cubes or the documentation.
 
 The application does not tell you about new versions, and it does not update itself. To update, activate the
 environment and run these two commands. The first command gets the newest code. The second command updates

@@ -157,4 +157,4 @@ The object from ``load_cube`` has the data and the metadata of the file:
 **Loading a Spectrum File**
 
 ``load_spectrum`` is **Load Spectrum**. It reads a spectrum from a text or CSV file, or from a 1D FITS table,
-such as a JWST x1d file. The page :doc:`exporting_data` shows how to write and read a spectrum file.
+such as a JWST x1d file. The page :doc:`spectrum_display` shows how to write and read a spectrum file.

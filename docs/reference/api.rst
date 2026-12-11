@@ -6,7 +6,7 @@ Complete reference for the public functions in ``cube_explorer.api``, the
 GUI-free interface for scripts and notebooks.
 
 Every entry on this page is generated from the function's own docstring, so it
-always matches the code. The sections follow the order of the tutorial notebook.
+always matches the code. The sections have the names and the order of the user guide pages.
 For worked examples, see the :doc:`../user_guide/api_tutorial` and the
 :doc:`../user_guide/index`. The code of those examples comes from the tutorial notebook.
 
@@ -22,29 +22,26 @@ For worked examples, see the :doc:`../user_guide/api_tutorial` and the
    rotational diagram maps) use several processes. On Windows and macOS, put the code
    of your script under ``if __name__ == "__main__":``.
 
-Data Loading
+Loading Data
 ============
+
+User guide: :doc:`../user_guide/loading_data`
 
 .. autofunction:: cube_explorer.api.load_cube
 
-.. autofunction:: cube_explorer.api.load_spectrum
+Visualization
+=============
 
-.. autofunction:: cube_explorer.api.load_fit
+User guide: :doc:`../user_guide/visualization`
 
-Spectra and Regions
-===================
+``plot`` draws every plot of the application, so the examples of the other pages use it too.
 
-.. autofunction:: cube_explorer.api.extract_pixel_spectrum
+.. autofunction:: cube_explorer.api.plot
 
-.. autofunction:: cube_explorer.api.extract_region_spectrum
+Selecting Regions
+=================
 
-.. autofunction:: cube_explorer.api.save_spectrum
-
-.. autofunction:: cube_explorer.api.save_slice
-
-.. autofunction:: cube_explorer.api.slice_stats
-
-Regions:
+User guide: :doc:`../user_guide/selecting_regions`
 
 .. autofunction:: cube_explorer.api.make_region_mask
 
@@ -52,8 +49,21 @@ Regions:
 
 .. autofunction:: cube_explorer.api.load_region
 
-Doppler Shift
-=============
+.. autofunction:: cube_explorer.api.extract_pixel_spectrum
+
+.. autofunction:: cube_explorer.api.extract_region_spectrum
+
+.. autofunction:: cube_explorer.api.slice_stats
+
+.. autofunction:: cube_explorer.api.save_slice
+
+Spectrum Display
+================
+
+User guide: :doc:`../user_guide/spectrum_display`
+
+Doppler shift
+-------------
 
 .. autofunction:: cube_explorer.api.doppler_shift_factor
 
@@ -61,10 +71,52 @@ Doppler Shift
 
 .. autofunction:: cube_explorer.api.revert_doppler_shift
 
-Continuum Fitting
-=================
+Saving a spectrum
+-----------------
 
-The automatic continuum:
+.. autofunction:: cube_explorer.api.save_spectrum
+
+1D Spectrum Fitting
+===================
+
+User guide: :doc:`../user_guide/gaussian_fitting_1d`
+
+.. autofunction:: cube_explorer.api.fit_gaussian
+
+.. autofunction:: cube_explorer.api.fit_report
+
+.. autofunction:: cube_explorer.api.load_fit
+
+Pixel-by-Pixel Cube Fitting
+===========================
+
+User guide: :doc:`../user_guide/gaussian_fitting_cube`
+
+.. autofunction:: cube_explorer.api.fit_gaussian_map
+
+.. autofunction:: cube_explorer.api.map_statistics
+
+.. autofunction:: cube_explorer.api.pixel_report
+
+.. autofunction:: cube_explorer.api.find_rest_lines
+
+.. autofunction:: cube_explorer.api.create_velocity_map
+
+.. autofunction:: cube_explorer.api.save_gaussian_map
+
+.. autofunction:: cube_explorer.api.save_gaussian_maps
+
+.. autofunction:: cube_explorer.api.export_residual_cube
+
+.. autofunction:: cube_explorer.api.save_pixel_fit
+
+Continuum Subtraction
+=====================
+
+User guide: :doc:`../user_guide/continuum_subtraction`
+
+Automatic continuum
+-------------------
 
 .. autofunction:: cube_explorer.api.fit_auto_continuum
 
@@ -72,7 +124,8 @@ The automatic continuum:
 
 .. autofunction:: cube_explorer.api.load_continuum_masks
 
-The custom continuum, from points that you choose:
+Custom continuum
+----------------
 
 .. autofunction:: cube_explorer.api.select_continuum_points
 
@@ -82,44 +135,28 @@ The custom continuum, from points that you choose:
 
 .. autofunction:: cube_explorer.api.load_continuum_points
 
-The continuum at every pixel:
+Continuum cubes
+---------------
 
 .. autofunction:: cube_explorer.api.save_continuum_cubes
 
-Gaussian Line Fitting
-=====================
+Multi-Gaussian Fit
+==================
 
-.. autofunction:: cube_explorer.api.fit_gaussian
+User guide: :doc:`../user_guide/multi_gaussian_fit`
+
+.. autofunction:: cube_explorer.api.fetch_hitran_lines
 
 .. autofunction:: cube_explorer.api.import_lines
 
+.. autofunction:: cube_explorer.api.load_contaminating_lines
+
 .. autofunction:: cube_explorer.api.fit_multi_gaussian
 
-.. autofunction:: cube_explorer.api.fit_report
+Flux Map
+========
 
-Full-Cube Fitting
-=================
-
-.. autofunction:: cube_explorer.api.fit_gaussian_map
-
-.. autofunction:: cube_explorer.api.pixel_report
-
-.. autofunction:: cube_explorer.api.save_pixel_fit
-
-.. autofunction:: cube_explorer.api.map_statistics
-
-.. autofunction:: cube_explorer.api.find_rest_lines
-
-.. autofunction:: cube_explorer.api.create_velocity_map
-
-.. autofunction:: cube_explorer.api.export_residual_cube
-
-.. autofunction:: cube_explorer.api.save_gaussian_map
-
-.. autofunction:: cube_explorer.api.save_gaussian_maps
-
-Flux Analysis
-=============
+User guide: :doc:`../user_guide/flux_map`
 
 .. autofunction:: cube_explorer.api.extract_flux
 
@@ -130,15 +167,16 @@ Flux Analysis
 Rotational Diagram
 ==================
 
-The fit of a rotational diagram to line fluxes. These functions are the "Fetch from HITRAN",
-"Import from CSV", "Load Contaminating Lines", "Calculate Fluxes", "Save Fluxes", and "Run Fit"
-buttons of the rotational diagram window.
+User guide: :doc:`../user_guide/rotational_diagram`
 
-.. autofunction:: cube_explorer.api.fetch_hitran_lines
+Fit from line fluxes
+--------------------
+
+These functions are the "Import from CSV", "Calculate Fluxes", "Save Fluxes", and "Run Fit"
+buttons of the rotational diagram window. ``fetch_hitran_lines`` and ``load_contaminating_lines`` are
+in `Multi-Gaussian Fit`_.
 
 .. autofunction:: cube_explorer.api.load_line_fluxes
-
-.. autofunction:: cube_explorer.api.load_contaminating_lines
 
 .. autofunction:: cube_explorer.api.calculate_fluxes
 
@@ -152,20 +190,15 @@ buttons of the rotational diagram window.
 
 .. autofunction:: cube_explorer.api.save_rotational_fit
 
-Rotational Diagram Maps
-=======================
+Rotational diagram maps
+-----------------------
 
-These functions fit the rotational diagram at the pixels of one cube, or of several cubes
-with different pixel scales. Each line is a pair of a cube and a line, so a line from the same cube
-repeats that cube in the pairs. The user guide page :doc:`../user_guide/rotational_diagram`
-has worked examples.
+These functions fit the rotational diagram at the pixels of one cube, or of several cubes with
+different pixel scales. Each line is a pair of a cube and a line, so a line from the same cube repeats
+that cube in the pairs.
 
-.. autofunction:: cube_explorer.api.fit_summed_spectrum
-
-.. autofunction:: cube_explorer.api.fit_map_pixel
-
-The steps of Run Map, one at a time. These are the "Calculate Maps", "Convolve Maps", and
-"Run Map" buttons of the rotational diagram window:
+The steps of Run Map, one at a time. These are the "Calculate Maps", "Convolve Maps", and "Run Map"
+buttons:
 
 .. autofunction:: cube_explorer.api.calculate_maps
 
@@ -175,8 +208,12 @@ The steps of Run Map, one at a time. These are the "Calculate Maps", "Convolve M
 
 .. autofunction:: cube_explorer.api.run_map
 
-Lines from flux maps that were made before (the "Load Maps" button). A run can mix these
-lines with lines from cubes:
+.. autofunction:: cube_explorer.api.fit_summed_spectrum
+
+.. autofunction:: cube_explorer.api.fit_map_pixel
+
+Lines from flux maps that were made before (the "Load Maps" button). A run can mix these lines with
+lines from cubes:
 
 .. autofunction:: cube_explorer.api.load_line_map
 
@@ -200,10 +237,20 @@ The outcome of each fit is one of these values:
 .. autodata:: cube_explorer.api.STATUS_FIT_FAILED
    :no-value:
 
-2D Images
-=========
+1D Spectra
+==========
 
-The functions of the 2D viewer.
+User guide: :doc:`../user_guide/1d_spectrum`
+
+.. autofunction:: cube_explorer.api.load_spectrum
+
+2D FITS Dual Image Viewer
+=========================
+
+User guide: :doc:`../user_guide/2d_viewer`
+
+Images
+------
 
 .. autofunction:: cube_explorer.api.load_image
 
@@ -213,7 +260,8 @@ The functions of the 2D viewer.
 
 .. autofunction:: cube_explorer.api.save_image_fits
 
-Contours:
+Contours
+--------
 
 .. autofunction:: cube_explorer.api.plot_contours
 
@@ -221,15 +269,11 @@ Contours:
 
 .. autofunction:: cube_explorer.api.load_contours
 
-Superimposition and convolution of several images:
+Superimposition and convolution
+-------------------------------
 
 .. autofunction:: cube_explorer.api.superimpose
 
 .. autofunction:: cube_explorer.api.batch_convolution
 
 .. autofunction:: cube_explorer.api.save_convolved_maps
-
-Plotting
-========
-
-.. autofunction:: cube_explorer.api.plot

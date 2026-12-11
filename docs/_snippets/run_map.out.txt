@@ -12,8 +12,8 @@ PER-PIXEL SPREAD
 
 TEMPERATURE (K):
   Median:  499.6
-  Min/Max: 93.1 / 876.7
-  Std:     164.6
+  Min/Max: 93.1 / 877.6
+  Std:     170.6
 
 COLUMN DENSITY N_u (cm⁻²):
   Median:  3.966e+18
@@ -22,8 +22,8 @@ COLUMN DENSITY N_u (cm⁻²):
 
 LINES USED PER FITTED PIXEL:
   Median:  4.0
-  Min/Max: 3.0 / 7.0
-  Std:     1.6
+  Min/Max: 3.0 / 8.0
+  Std:     1.8
 
 PIXEL STATUS:
   Fitted:     370 (27.1%)

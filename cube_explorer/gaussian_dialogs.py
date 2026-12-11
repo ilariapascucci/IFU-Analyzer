@@ -303,8 +303,8 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
         
         # Info label: just the headline count now. Everything else moved into
         # the Show Statistics dialog below (_show_statistics), per parameter.
-        n_success = np.sum(self.results['success'])
-        n_total = self.results['success'].size
+        n_success = np.sum(self.results['is_detection'])
+        n_total = self.results['is_detection'].size
         info_label = QLabel(
             f"Successfully fit {n_success:,} / {n_total:,} pixels ({100*n_success/n_total:.1f}%)"
         )
@@ -669,11 +669,11 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
         if param_name == "FWHM":
             return self.results['fwhm']
         if param_name == "chi2 (fit quality)":
-            return self.results['r_squared']
+            return self.results['chi2']
         if param_name == "Fit Status":
             return np.nan_to_num(fit_status_map(self.results), nan=float(STATUS_NO_DATA))
         if param_name == "Success Mask":
-            return self.results['success'].astype(float)
+            return self.results['is_detection'].astype(float)
         if param_name == "Residuals":
             cube = self.results.get('residuals_cube')
             return cube[cube.shape[0] // 2] if cube is not None else None
@@ -718,7 +718,7 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
         if event.inaxes is None or event.xdata is None or event.ydata is None:
             return
 
-        n_y, n_x = self.results['success'].shape
+        n_y, n_x = self.results['is_detection'].shape
         col = int(np.round(event.xdata))
         row = int(np.round(event.ydata))
         if not (0 <= col < n_x and 0 <= row < n_y):
@@ -766,9 +766,10 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
                 fac_above_stdres=self.results.get('fac_above_stdres', DEFAULT_DETECTION_SIGMA),
                 noise_min=self.noise_min,
                 noise_max=self.noise_max,
-                flux_unit=self.flux_unit,
+                flux_unit=self.cube_data.spectrum_flux_unit,
                 wave_unit=labels['wave'],
                 area_unit=labels['area'],
+                spectrum_scale=self.cube_data.spectrum_scale,
             )
         except Exception as e:
             QMessageBox.critical(self, "Error",
@@ -855,9 +856,9 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
             "Velocity": (self._velocity_map()[0], f"{base_name}_gaussian_velocity_map.fits"),
             "Sigma": (self.results['sigma'], f"{base_name}_gaussian_sigma_map.fits"),
             "FWHM": (self.results['fwhm'], f"{base_name}_gaussian_fwhm_map.fits"),
-            "chi2 (fit quality)": (self.results['r_squared'], f"{base_name}_gaussian_chi2_map.fits"),
+            "chi2 (fit quality)": (self.results['chi2'], f"{base_name}_gaussian_chi2_map.fits"),
             "Fit Status": (fit_status_map(self.results), f"{base_name}_gaussian_fit_status.fits"),
-            "Success Mask": (self.results['success'].astype(float), f"{base_name}_gaussian_success_mask.fits"),
+            "Success Mask": (self.results['is_detection'].astype(float), f"{base_name}_gaussian_success_mask.fits"),
         }
         
         if param_name not in param_map:

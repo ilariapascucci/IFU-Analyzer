@@ -51,8 +51,9 @@ window. The results window shows which baseline the fit used.
    :alt: A fitted Gaussian on a spectral line, with the integrated area shaded
    :width: 100%
 
-   A completed fit, zoomed to the window. The green and purple dashed lines are the **Fit Left** and **Fit
-   Right** edges. The red dotted line is the **Peak** click. The black dashed line is the straight
+   A completed fit of the H2 S(5) line in a MIRI cube, zoomed to the window. The green and purple dashed
+   lines are the **Fit Left** and **Fit Right** edges. The red dotted line is the **Peak** click. The orange
+   and brown dashed lines are **Noise Left** and **Noise Right**. The black dashed line is the straight
    **Baseline** between the two edges. The shaded region between the baseline and the red **Gaussian Fit** is
    the **Integrated Area**. The results window shows it as *Gaussian Area* in erg/s/cm².
 
@@ -229,6 +230,18 @@ reads a saved fit with its markers. It does not fit again.
    :language: text
    :caption: Output
 
+**Repeat a saved fit**
+
+The markers of a saved fit are enough to run it again. This example uses a fit of the sample data, the
+H2 S(5) line in ``docs_data/fit_results/fits/``, and gets the same numbers:
+
+.. literalinclude:: ../_snippets/repeat_fit.py
+   :language: python
+
+.. literalinclude:: ../_snippets/repeat_fit.out.txt
+   :language: text
+   :caption: Output
+
 **Result fields**
 
 ``fit_gaussian`` gives an object with the values of the results window:
@@ -236,7 +249,7 @@ reads a saved fit with its markers. It does not fit again.
 - ``fit_window``, ``peak_marker``, ``noise_window``: the USER INPUT block
 - ``center``, ``amplitude``, ``sigma``, ``fwhm``: the fitted parameters
 - ``area``, ``area_unit``: the Gaussian Area and its unit
-- ``equivalent_width``: the Equivalent Width. It is 0 if the mean of the baseline is not above 0
+- ``equivalent_width``: the Equivalent Width. It is NaN if the mean of the baseline is not above 0
 - ``baseline_source``, ``baseline_slope``, ``baseline_intercept``: Source, Slope, and Left endpoint
 - ``r_squared`` and ``len(fit.x_data)``: R² and Data points
 - ``success``, ``message``: the status

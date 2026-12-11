@@ -44,14 +44,11 @@ Each slice has its own selection. A slice can have **only one region** at a time
 2. **Draw the region.** Only the selected shape button stays active. To cancel, click it again. The region is
    set when you release the mouse button.
 
-.. image:: /_static/region_drawing.png
-   :alt: Rectangle tool armed and highlighted, with no region drawn yet
-
 3. **The region is set.** The shape buttons are now off, because you cannot start a second region. The
    statistics panel changes to **Intensity (Area Selected)**.
 
 .. image:: /_static/region_placed.png
-   :alt: A placed rectangular region, with all shape buttons greyed out
+   :alt: A rectangle region on the left slice. The shape buttons are grey and the statistics are for the region
 
 4. **Edit the region if necessary.** Click **Edit shape**, then drag or resize the region. Click **Edit
    shape** again to keep the change.
@@ -70,7 +67,7 @@ Editing a Placed Region
 - **Off**: The application keeps the change and removes the handles
 
 .. image:: /_static/region_editing.png
-   :alt: The same region in edit mode, showing drag handles at corners and edges
+   :alt: The same region after an edit, with a new position and size, and new statistics
 
 Using the Tools
 ===============
@@ -95,13 +92,8 @@ To change the region later, click **Edit shape** and drag the handles:
 - **Drag a corner**: resize in two directions
 - **Drag the inside**: move the whole region
 
-.. figure:: ../_static/circle.png
-   :alt: A circular region placed on a diamond-shaped NIRSpec field of view
-   :width: 60%
-
-   A circular region, made with the Ellipse tool and **Edit shape**. The region includes each pixel that the
-   shape touches, not only the pixels whose center is inside it. The picture shows the pixels that go into the
-   statistics and the spectrum of the region.
+The region includes each pixel that the shape touches, not only the pixels whose center is inside it. These
+pixels go into the statistics and the spectrum of the region.
 
 Freehand Select
 ---------------

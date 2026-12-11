@@ -925,7 +925,7 @@ def flux_map_units(flux_unit_output, header=None):
 
     Returns:
         units (dict): 'flux_unit_str' and 'bunit_str' (ASCII texts for FITS files), 'flux_unit_base' and 'flux_unit'
-            (a unit or a text), 'flux_unit_label' (the unicode text that the plots show) and 'bunit_label'
+            (a unit or a text) and 'flux_unit_label' (the unicode text that the plots show)
     """
     flux_unit_output = flux_unit_output or ''
     flux_unit = None
@@ -972,8 +972,7 @@ def flux_map_units(flux_unit_output, header=None):
     flux_unit_label = (flux_unit.to_string('unicode') if isinstance(flux_unit, u.UnitBase)
                        else str(flux_unit_str))
     return {'flux_unit_str': flux_unit_str, 'bunit_str': bunit_str, 'flux_unit_base': flux_unit_base,
-            'flux_unit': flux_unit, 'flux_unit_label': flux_unit_label,
-            'bunit_label': clean_flux_unit(str(bunit_str))}
+            'flux_unit': flux_unit, 'flux_unit_label': flux_unit_label}
 
 
 def slice_sum_text(cube_data, total_sum):

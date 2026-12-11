@@ -18,7 +18,7 @@ What You Can Save
    * - Spectrum
      - **Save Spectrum**
      - Text
-     - `Spectrum Files`_
+     - :doc:`spectrum_display`
    * - Slice
      - **Save** (disk icon) beside the slice
      - FITS
@@ -58,14 +58,14 @@ What You Can Save
    * - Flux Map
      - **Export as FITS**
      - FITS
-     - `Flux Map Files`_
+     - :doc:`flux_map`
    * - Line fluxes
      - **Save Fluxes**
      - CSV
      - :doc:`rotational_diagram`
    * - Rotational diagram fit
      - **Save Fit**
-     - CSV
+     - Text
      - :doc:`rotational_diagram`
    * - Rotational diagram maps
      - **Save Maps**
@@ -84,62 +84,6 @@ What You Can Save
      - FITS, ZIP
      - :doc:`2d_viewer`
 
-Spectrum Files
-==============
-
-1. Select the tab (**Full**, **Left Region**, or **Right Region**)
-2. Click **Save Spectrum** above the spectrum plot
-3. Type a file name
-
-The file starts with header lines about the source file, the tab, the pixels of the sum, the units, the
-wavelength shift, and the continuum. Then the columns follow, separated by tabs:
-
-.. code-block:: text
-
-   # IFU Analyzer spectrum file, format 1
-   # Source file: jw01282-c1024_t029_miri_ch1-long_s3d.fits
-   # Instrument: MIRI
-   # Spectrum tab: full
-   # Spaxels: sum over all 33 x 39 spaxels
-   # Wavelength unit: um
-   # Wavelength medium: vacuum
-   # Wavelength shift: 0 km/s
-   # Wavelength shift factor: 1
-   # Flux unit: Jy
-   # Continuum: none
-   # Plotted: same as Original (no subtraction, no normalization)
-   # Columns: wavelength, original, continuum, subtracted, plotted
-   6.5304002098e+00    -4.228760e-03    nan    nan    -4.228760e-03
-   6.5312002098e+00    -1.396657e-03    nan    nan    -1.396657e-03
-   ...
-
-- **continuum** and **subtracted** have values only if the tab has a continuum. Without one, they are ``nan``
-- **plotted** is the spectrum as the plot shows it, with the subtraction and the normalization that are on
-- A spectrum that you loaded with flux errors also has an error column
-
-**Load Spectrum** reads the file again (:doc:`1d_spectrum`).
-
-Flux Map Files
-==============
-
-**Export as FITS** in the Flux Map window writes all the maps to one file. The map that the window shows does
-not change the file.
-
-.. list-table::
-   :header-rows: 1
-   :widths: 30 70
-
-   * - HDU
-     - Content
-   * - Primary
-     - The flux map of the target lines
-   * - ``DETECTION``
-     - The number of target lines that each pixel detected
-   * - ``CONTAM_FLUX``
-     - The flux of the contaminating lines
-   * - ``CONTAM_DETECTION``
-     - The number of contaminating lines that each pixel detected
-
 Pictures
 ========
 
@@ -155,19 +99,6 @@ Each export has a function. The code on this page comes from the notebook ``note
 which runs on the sample data in ``docs_data/``. The page :doc:`api_tutorial` explains the first lines that
 every example needs. ``cube``, ``flux``, and ``region`` are the results of the examples of :doc:`loading_data`
 and :doc:`selecting_regions`. The files go to the folder that ``out(...)`` gives.
-
-**Spectrum**
-
-``save_spectrum`` is **Save Spectrum**, and ``load_spectrum`` reads the file again:
-
-.. literalinclude:: ../_snippets/save_spectrum.py
-   :language: python
-
-A spectrum file can have a column with the flux error, and ``plot`` draws it with ``error_bars=True``. This
-example uses a MIRI x1d file of V4046 Sgr, which has the errors of the pipeline:
-
-.. literalinclude:: ../_snippets/spectrum_error.py
-   :language: python
 
 **Region**
 
@@ -194,6 +125,9 @@ The page of each tool has the examples:
    * - Button
      - Function
      - Example
+   * - **Save Spectrum**
+     - ``save_spectrum``
+     - :doc:`spectrum_display`
    * - **Save Masks**, **Save Points**, **Save Cubes**
      - ``save_continuum_masks``, ``save_continuum_points``, ``save_continuum_cubes``
      - :doc:`continuum_subtraction`

@@ -395,7 +395,9 @@ def fit_summed_spectrum(cubes_and_lines, imported_lines=None, molecule="H2", iso
 
     Returns:
         out (dict): 'status' (int), 'n_lines' (int), 'n_pixels' (total spaxels
-            summed, across every cube), 'n_cubes', and on STATUS_OK also
+            summed; a cube that holds several lines counts once, and so do its spaxels),
+            'n_cubes' (the number of different cubes), 'region' ("whole cube", "region", or "region on some
+            inputs", for the text of the fit), and on STATUS_OK also
             'results'; otherwise 'reason'
 
     Raises:
@@ -412,11 +414,15 @@ def fit_summed_spectrum(cubes_and_lines, imported_lines=None, molecule="H2", iso
     molecular_data = _build_molecular_data(kept_lines, keys, molecule)
 
     fluxes, flux_errors, n_pixels_total = {}, {}, 0
+    counted_cubes = set()  # a cube with two lines is summed for each line, but counted once
+    n_inputs = n_masked = 0  # inputs with a line, and how many of them were summed inside a region
     for key, (cube, line) in zip(keys, kept_pairs):
         if cube is not None:
             wavelength, _unit = extract_units(cube.wavelength)
             _n_wave, n_y, n_x = cube.cube.shape
             mask = region_masks.get(cube) if region_masks else None
+            n_inputs += 1
+            n_masked += mask is not None
             if mask is None:
                 coords = [(x, y) for y in range(n_y) for x in range(n_x)]
             else:
@@ -426,7 +432,9 @@ def fit_summed_spectrum(cubes_and_lines, imported_lines=None, molecule="H2", iso
                      if s is not None]
             if not specs:
                 continue
-            n_pixels_total += len(specs)
+            if id(cube) not in counted_cubes:
+                counted_cubes.add(id(cube))
+                n_pixels_total += len(specs)
             total = np.nansum(np.array(specs), axis=0)
             per_line = compute_line_fluxes_collective(
                 wavelength, total, [line["wavelength"]], cube.header, contam_lines=contam_lines)
@@ -440,6 +448,8 @@ def fit_summed_spectrum(cubes_and_lines, imported_lines=None, molecule="H2", iso
             err_map = (imp["flux_error_map"] if imp["error_pct"] is None
                       else np.abs(flux_map) * (imp["error_pct"] / 100.0))
             mask = imported_region_masks.get(id(line)) if imported_region_masks else None
+            n_inputs += 1
+            n_masked += mask is not None
             if mask is None:
                 flux_sum = float(np.nansum(flux_map))
                 err_sum = float(np.sqrt(np.nansum(err_map ** 2)))
@@ -453,18 +463,20 @@ def fit_summed_spectrum(cubes_and_lines, imported_lines=None, molecule="H2", iso
                 fluxes[key] = flux_sum
                 flux_errors[key] = err_sum
 
+    region = "whole cube" if n_masked == 0 else ("region" if n_masked == n_inputs else "region on some inputs")
     if len(fluxes) < min_lines:
-        return {"status": STATUS_TOO_FEW_LINES, "n_lines": len(fluxes),
-                "n_pixels": n_pixels_total, "n_cubes": len(kept_pairs),
+        return {"status": STATUS_TOO_FEW_LINES, "n_lines": len(fluxes), "region": region,
+                "n_pixels": n_pixels_total, "n_cubes": len({id(c) for c, _ in kept_pairs if c is not None}),
                 "reason": f"{len(fluxes)} detections across the cubes, need {min_lines}"}
     try:
         results = _run_fitter(fluxes, flux_errors, molecular_data, molecule, isotopologue,
                               opr, fit_opr, opr_grid, dist_pc, r_au, fit2t=fit2t)
     except Exception as exc:
-        return {"status": STATUS_FIT_FAILED, "n_lines": len(fluxes),
-                "n_pixels": n_pixels_total, "n_cubes": len(kept_pairs), "reason": str(exc)}
-    return {"status": STATUS_OK, "n_lines": len(fluxes), "results": results,
-            "n_pixels": n_pixels_total, "n_cubes": len(kept_pairs)}
+        return {"status": STATUS_FIT_FAILED, "n_lines": len(fluxes), "region": region,
+                "n_pixels": n_pixels_total, "n_cubes": len({id(c) for c, _ in kept_pairs if c is not None}),
+                "reason": str(exc)}
+    return {"status": STATUS_OK, "n_lines": len(fluxes), "region": region, "results": results,
+            "n_pixels": n_pixels_total, "n_cubes": len({id(c) for c, _ in kept_pairs if c is not None})}
 
 
 def calculate_maps(cubes_and_lines, contam_lines=None, n_jobs=None, dedup_tol_um=1e-5,

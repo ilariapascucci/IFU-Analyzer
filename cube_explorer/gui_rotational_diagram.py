@@ -47,9 +47,9 @@ from .rotational_diagram_map import (
 from .rotational_diagram_map_dialogs import (
     RotDiagMapResultsDialog, LineFluxMapDialog,
     CalculateMapsWorker, CombineMapsWorker, SelectCubeRegionDialog,
-    attach_rot_diagram_hover, save_fit_csv,
+    attach_rot_diagram_hover, save_fit_text,
 )
-from .result_text import rotational_diagram_text
+from .result_text import rotational_diagram_text, region_note
 
 from .fits_export import build_line_map_header, write_fits_product
 from .table_export import save_line_fluxes_csv, line_fit_data, save_line_fit_file
@@ -486,7 +486,7 @@ class BatchFluxWorker(QThread):
                         "success": True, "rows": rows, "results": group_results,
                         "wavelength": wavelength, "spectrum": spectrum,
                         "instrument": cube_data.instrument, "filename": cube_data.filename,
-                        "bunit": header.get('BUNIT', '') if header is not None else '',
+                        "bunit": cube_data.spectrum_flux_unit, "scale": cube_data.spectrum_scale,
                     })
                 except Exception as e:
                     # One bad FITS file/group shouldn't abort the rest of the batch --
@@ -981,7 +981,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             "Restrict Calculate Fluxes/Run Fit to one sky region, imported from a region "
             "saved elsewhere (Save Region, main window or 2D viewer). Applies per cube using "
             "that cube's own WCS, so the same region works across cubes at different pixel "
-            "scales. Calculate Maps/Convolve Maps/Run Map always use the whole cube."
+            "scales. Calculate Maps, Convolve Maps and Run Map are off while a region is active."
         )
         self.import_map_region_btn.clicked.connect(self.import_rot_map_region)
         self.import_map_region_btn.setEnabled(False)  # Blocked until lines are loaded
@@ -2784,7 +2784,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
 
             # Stash this line's fit plot data and turn the Fit cell into a real
             # link, only once real data exists so it's never a dead link.
-            fit_data = line_fit_data(wl, result, wavelength, spectrum, bunit)
+            fit_data = line_fit_data(wl, result, wavelength, spectrum, bunit, group["scale"])
             if fit_data is not None:
                 self._line_fit_plot_data[row] = fit_data
                 fit_item = self.lines_table.item(row, 14)
@@ -3912,6 +3912,9 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         }
         
         rows_data = []  # (line, flux, flux_error, is_upper_limit), one per selected row
+        used_regions = []  # (flux from Calculate Fluxes, region name), one per selected row
+        region_sky = self._rot_map_region_sky
+        region_name = "whole cube" if region_sky is None else str(region_sky["shape"]).lower()
         for row in range(self.lines_table.rowCount()):
             select_item = self.lines_table.item(row, 0)
             if not select_item or select_item.checkState() != Qt.Checked:
@@ -3981,6 +3984,8 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
                     return
             
             rows_data.append((line, flux, flux_error, is_upper_limit))
+            calc_item = self.lines_table.item(row, 11)
+            used_regions.append((bool(calc_item and calc_item.checkState() == Qt.Checked), region_name))
 
         if not rows_data:
             QMessageBox.warning(self, "Error", "No lines selected")
@@ -4016,6 +4021,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             return
         radius_au, distance_pc = radius_and_distance
         self._fit_inputs = radius_and_distance  # shown in the results window
+        self._fit_region = region_note(used_regions)  # shown in the results window
 
         fit_2t = self.fit_mode.currentText() == "2T"
         fit_opr = self.fit_opr_check.isChecked()
@@ -5219,7 +5225,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         Returns:
             None
         """
-        results_text = rotational_diagram_text(results, *self._fit_inputs)
+        results_text = rotational_diagram_text(results, *self._fit_inputs, region=getattr(self, "_fit_region", None))
 
 
         # results_text (this exact string) is what the GUI text widget below shows
@@ -5251,10 +5257,10 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         layout.addWidget(text_box, 1)
         if "_plot_data" in results:
             save_btn = QPushButton("Save Fit")
-            save_btn.setToolTip("Save these results and the plotted points to a CSV file.")
-            save_btn.clicked.connect(lambda: save_fit_csv(
+            save_btn.setToolTip("Save these results and the plotted points to a text file.")
+            save_btn.clicked.connect(lambda: save_fit_text(
                 dialog, results_text, results["_plot_data"],
-                f"{self.current_molecule}_rotational_diagram_fit.csv"))
+                f"{self.current_molecule}_rotational_diagram_fit.txt"))
             text_layout.addWidget(save_btn)
 
         # Right side: plot with toolbar

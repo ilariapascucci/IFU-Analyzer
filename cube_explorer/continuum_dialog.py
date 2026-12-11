@@ -19,7 +19,7 @@ class ContinuumCubeWorker(QThread):
     progress = pyqtSignal(int, int)  # (current, total) - emits progress updates
 
     def __init__(self, cube_data, continuum_path, contsub_path, continuum_params=None,
-                 anchor_wavelengths=None, n_jobs=None):
+                 anchor_wavelengths=None, n_jobs=None, region_mask=None):
         """Build the worker. Call start() to run it.
 
         Args:
@@ -30,11 +30,13 @@ class ContinuumCubeWorker(QThread):
             anchor_wavelengths (array): Anchor wavelengths for the custom fit, or None for the automatic fit.
             n_jobs (int): Number of worker processes. None uses the CPU cores (at most 8), and the
                 available memory can lower any value.
+            region_mask (array): Boolean mask of the region to fit, or None for the whole image.
 
         Returns:
             None
         """
         super().__init__()
+        self.region_mask = region_mask
         self.cube_data = cube_data
         self.continuum_path = continuum_path
         self.contsub_path = contsub_path
@@ -69,7 +71,7 @@ class ContinuumCubeWorker(QThread):
             n_failed = export_continuum_cubes(
                 self.cube_data, self.continuum_path, self.contsub_path,
                 continuum_params=self.continuum_params, anchor_wavelengths=self.anchor_wavelengths,
-                n_jobs=self.n_jobs,
+                n_jobs=self.n_jobs, region_mask=self.region_mask,
                 progress_callback=self.progress.emit, cancel_event=self._cancel_event,
             )
             # n_failed is None when cancel() fired before completion; nothing is listening by then.

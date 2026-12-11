@@ -144,7 +144,7 @@ def load_region_file(path, cube_data):
     return mask_from_saved_region(saved, _celestial_wcs(cube_data), target_shape)
 
 
-def line_fit_data(wavelength_um, result, full_wavelength, full_spectrum, bunit):
+def line_fit_data(wavelength_um, result, full_wavelength, full_spectrum, bunit, scale=1.0):
     """
     Collect what the fit view of one line needs, from the result of Calculate Fluxes.
     The window and calculate_fluxes both use this function.
@@ -153,8 +153,9 @@ def line_fit_data(wavelength_um, result, full_wavelength, full_spectrum, bunit):
         wavelength_um (float): Rest wavelength of the line
         result (dict): The result of the line from compute_line_fluxes_collective
         full_wavelength (array): Wavelengths of the spectrum that the fit was made on
-        full_spectrum (array): That spectrum
-        bunit (str): Flux unit of the spectrum
+        full_spectrum (array): That spectrum, in the unit of the cube
+        bunit (str): Unit that the view shows, CubeData.spectrum_flux_unit
+        scale (float): The number that turns cube values into bunit, CubeData.spectrum_scale
 
     Returns:
         data (dict): The fit of the line, or None if the result has no curve
@@ -164,6 +165,12 @@ def line_fit_data(wavelength_um, result, full_wavelength, full_spectrum, bunit):
     keys = ("x_data", "y_data", "baseline", "y_fit", "y_fit_own", "center", "sigma", "fwhm", "r_squared",
             "amplitude", "flux_cgs", "flux_error_cgs", "is_upper_limit")
     data = {key: result.get(key) for key in keys}
+    # The flux of the line is already in erg/s/cm2. The curves and the amplitude are spectrum values.
+    for key in ("y_data", "baseline", "y_fit", "y_fit_own", "amplitude"):
+        if data[key] is not None:
+            data[key] = np.asarray(data[key], dtype=float) * scale
+    if full_spectrum is not None:
+        full_spectrum = np.asarray(full_spectrum, dtype=float) * scale
     data.update(wavelength=wavelength_um, full_wavelength=full_wavelength, full_spectrum=full_spectrum, bunit=bunit)
     return data
 
@@ -228,7 +235,7 @@ def save_pixel_fit_file(path, wavelength, spectrum, fit, x, y, lam_min, lam_max,
     Args:
         path (str): Path of the text file to write
         wavelength (array): Wavelengths of the cube
-        spectrum (array): Spectrum of the pixel, in the flux unit of the cube
+        spectrum (array): Spectrum of the pixel, in flux_unit
         fit (array): The fit on the same wavelengths, NaN where there is none
         x (int): Pixel x
         y (int): Pixel y
@@ -409,14 +416,14 @@ def _fit_line_table(plot_data):
     return ["E_u_K", "log10_1T_model"], [e_fit, model_1T(e_fit, *popt1) / ln10]
 
 
-def save_rotational_fit_csv(path, results, header_text=None):
+def save_rotational_fit_text(path, results, header_text=None):
     """
-    Save a rotational-diagram fit to a CSV file: one row for each point of the diagram, then the fit line.
-    This is Save Fit in the rotational-diagram window. The lines that start with "#" at the top hold the
-    results. In the GUI they are the text of the results window.
+    Save a rotational-diagram fit to a tab-separated text file: one row for each point of the diagram, then
+    the fit line. This is Save Fit in the rotational-diagram window. The lines that start with "#" at the top
+    hold the results. In the GUI they are the text of the results window. A missing value is NaN.
 
     Args:
-        path (str): Path of the CSV file to write
+        path (str): Path of the text file to write
         results (dict): The 'results' of fit_summed_spectrum or fit_map_pixel (or the result of rotational_diagram).
             It must have '_plot_data'.
         header_text (str): Text for the "#" lines at the top. None writes the single numbers of the
@@ -450,18 +457,19 @@ def save_rotational_fit_csv(path, results, header_text=None):
     with open(path, "w", newline="", encoding="utf-8") as f:
         for line in header_lines:
             f.write(f"# {line}".rstrip() + "\n")
-        writer = csv.writer(f)
-        writer.writerow(["wavelength_um", "E_u_K", "log10_Nu_over_gu", "log10_Nu_over_gu_error", "upper_limit"])
+        f.write("\t".join(["wavelength_um", "E_u_K", "log10_Nu_over_gu", "log10_Nu_over_gu_error",
+                           "upper_limit"]) + "\n")
         for i in range(len(e_arr)):
-            writer.writerow([
-                "" if wave_arr is None else f"{float(wave_arr[i]):.6f}",
-                f"{e_arr[i]:.1f}", f"{y_log[i]:.4f}", "" if is_ul[i] else f"{y_err[i]:.4f}", int(is_ul[i])])
+            f.write("\t".join([
+                "NaN" if wave_arr is None else f"{float(wave_arr[i]):.6f}",
+                f"{e_arr[i]:.1f}", f"{y_log[i]:.4f}", "NaN" if is_ul[i] else f"{y_err[i]:.4f}",
+                str(int(is_ul[i]))]) + "\n")
         table = _fit_line_table(plot_data)
         if table is not None:
             f.write("\n# Fit line, as plotted: 200 energies from the lowest to the highest E_u\n")
-            writer.writerow(table[0])
+            f.write("\t".join(table[0]) + "\n")
             for row in zip(*table[1]):
-                writer.writerow([f"{row[0]:.1f}"] + [f"{value:.4f}" for value in row[1:]])
+                f.write("\t".join([f"{row[0]:.1f}"] + [f"{value:.4f}" for value in row[1:]]) + "\n")
 
 
 def contour_segments(cset):

@@ -377,6 +377,31 @@ def normalization_divisor(peak):
     return peak if peak and peak > 0 else 1.0
 
 
+def spectrum_axis_label(data, normalized=()):
+    """Give the y-axis label of a spectrum plot. A normalized spectrum has no unit, so the label does not give one.
+
+    Args:
+        data (object): The cube or spectrum that is plotted. Its spectrum unit goes in the label.
+        normalized (sequence): (name, is_normalized) for each spectrum on the plot.
+
+    Returns:
+        label (str): The label of the y-axis.
+    """
+    unit = getattr(data, 'spectrum_flux_unit', '') or getattr(data, 'flux_unit', '')
+    # A missing unit is not guessed: a wavelength in micron can go with Jy or with MJy/sr.
+    label = "Flux [units unknown]"
+    if unit:
+        from .unit_converter import clean_flux_unit
+        label = f"Flux [{clean_flux_unit(unit)}]"
+    names = [name for name, is_normalized in normalized if is_normalized]
+    if not names:
+        return label
+    if len(names) == len(normalized):
+        return "Normalized flux"
+    # Self-Normalize on an overlay: the plot has spectra with and without a unit.
+    return f"{label} ({', '.join(names)}: normalized)"
+
+
 def spectrum_overlay_converter(grid, continuum, divisor):
     """Build the function that moves a curve in raw flux to the units of the plotted spectrum: it subtracts the
     continuum if the plot shows the spectrum with the continuum subtracted, and then divides by the divisor of
@@ -675,15 +700,7 @@ class SpectrumPlotter:
             self.ax.set_xlabel(xlabel)
 
             # A spectrum has its own unit: Jy for a cube in MJy/sr
-            spectrum_unit = getattr(self.cube_data, 'spectrum_flux_unit', '') or getattr(self.cube_data, 'flux_unit', '')
-            if spectrum_unit:
-                from .unit_converter import clean_flux_unit
-                ylabel = f"Flux [{clean_flux_unit(spectrum_unit)}]"
-            else:
-                # No flux_unit available - use generic label instead of guessing
-                # (wavelength alone doesn't determine flux unit: micron could be Jy or MJy/sr)
-                ylabel = "Flux [units unknown]"
-            self.ax.set_ylabel(ylabel)
+            self.ax.set_ylabel(spectrum_axis_label(self.cube_data))
 
             # Slice indicator lines start hidden; shown only once the user
             # explicitly picks a wavelength via "Set Left/Right Slice".
@@ -1325,34 +1342,35 @@ def flux_map_percentile_mask(data, is_flux):
     return np.isfinite(data) & (data != 0)
 
 
-def draw_flux_pixel_spectrum(ax, wavelength, spectrum, result, wave_range, excluded_wavelengths,
-                             species_label, bunit_label, x, y):
+def draw_flux_pixel_spectrum(ax, cube, spectrum, result, wave_range, excluded_wavelengths,
+                             species_label, x, y):
     """Draw the spectrum of one pixel of a flux map: the spectrum, the continuum and the target lines.
     The window of a clicked pixel and the API plot use this function.
 
     Args:
         ax (matplotlib.axes.Axes): Axes to draw on.
-        wavelength (array): Wavelengths of the cube.
+        cube (CubeData): The cube. It gives the wavelengths and the unit of a spectrum.
         spectrum (numpy.ndarray): Spectrum of the pixel, in the flux unit of the cube.
         result (dict): Result of extract_flux_from_spectrum for this spectrum.
         wave_range (tuple): (min, max) wavelength range of the flux map, or None.
         excluded_wavelengths (set): Lines left out of the map. They are drawn in gray.
         species_label (str): Species of the target lines.
-        bunit_label (str): Flux unit of the cube, for the axis label.
         x (int): Pixel x.
         y (int): Pixel y.
 
     Returns:
         None
     """
-    # Plot spectrum
+    # The pipeline works on the cube values. A spectrum is shown in the spectrum unit (Jy).
+    wavelength = cube.wavelength
+    spectrum = cube.to_spectrum_units(spectrum)
     ax.plot(wavelength, spectrum, 'k-', label='Spectrum', linewidth=1.2, alpha=0.8)
 
     # Plot the actual fitted continuum trend, not just its mean; a
     # flat mean line would mislead once drawn across the full spectrum.
     continuum_curve = result.get('continuum_curve')
     if continuum_curve is not None and len(continuum_curve) > 0:
-        ax.plot(continuum_curve['wave'], continuum_curve['continuum'], color='orange',
+        ax.plot(continuum_curve['wave'], cube.to_spectrum_units(continuum_curve['continuum']), color='orange',
                 linestyle='--', linewidth=1.8, label='Continuum', alpha=0.8)
     
     # Grayed out if deselected via the species dialog before the map
@@ -1390,11 +1408,11 @@ def draw_flux_pixel_spectrum(ax, wavelength, spectrum, result, wave_range, exclu
         y_visible = y_visible[np.isfinite(y_visible)]
         if len(y_visible) > 0:
             ylo, yhi = np.nanmin(y_visible), np.nanmax(y_visible)
-            ypad = 0.1 * (yhi - ylo) if yhi > ylo else 1.0
+            ypad = 0.1 * (yhi - ylo) if yhi > ylo else abs(yhi) * 0.1 or 1.0
             ax.set_ylim(ylo - ypad, yhi + ypad)
 
     ax.set_xlabel('Wavelength (μm)')
-    ax.set_ylabel(f'Flux ({bunit_label})')
+    ax.set_ylabel(spectrum_axis_label(cube))
     ax.set_title(f'Pixel ({x}, {y}) Spectrum', fontweight='bold')
     ax.grid(True, alpha=0.3)
     ax.legend()
@@ -1509,14 +1527,14 @@ def gaussian_map_view(param_name, results, units, velocity=None, rest_species=No
     if param_name == "FWHM":
         return results['fwhm'], "Full Width at Half Maximum", unit_label, default_cmap
     if param_name == "chi2 (fit quality)":
-        return results['r_squared'], "Reduced chi^2 (approx 1 is good fit)", unit_label, default_cmap
+        return results['chi2'], "Reduced chi^2 (approx 1 is good fit)", unit_label, default_cmap
     if param_name == "Fit Status":
         # A Left/Right region fit NaNs out everything outside the selection; those
         # pixels were never evaluated, which is the same as having no data here.
         data = np.nan_to_num(fit_status_map(results), nan=float(STATUS_NO_DATA))
         return data, "Fit Status (0=no data, 1=upper limit, 2=detection)", unit_label, default_cmap
     if param_name == "Success Mask":
-        return results['success'].astype(float), "Successful Fits (1=success, 0=failed)", unit_label, default_cmap
+        return results['is_detection'].astype(float), "Successful Fits (1=success, 0=failed)", unit_label, default_cmap
     raise ValueError(f"Unknown parameter: {param_name}")
 
 
@@ -1552,7 +1570,7 @@ def draw_gaussian_map(fig, ax, results, param_name, units, cmap_selection="Defau
             draw_map(fig, ax, data, norm, cmap, "Normalized Residuals (Middle Wavelength)", "Residuals")
         else:
             # Fallback if residuals not in results
-            data = np.zeros((results['success'].shape[0], results['success'].shape[1]))
+            data = np.zeros(results['is_detection'].shape)
             draw_map(fig, ax, data, None, 'gray', "Residuals (not computed)")
         return None
     data, title, unit_label, default_cmap = gaussian_map_view(
@@ -1597,7 +1615,8 @@ def draw_line_flux_map(fig, flux_map, wavelength, cmap=None, settings=None):
 PIXEL_FIT_CONTEXT_PAD_FRACTION = 1.5
 
 
-def draw_pixel_fit(fig, cube, wavelength, lam_min, lam_max, fit_results, row, col, flux_unit='', wave_unit=''):
+def draw_pixel_fit(fig, cube, wavelength, lam_min, lam_max, fit_results, row, col, flux_unit='', wave_unit='',
+                   scale=1.0):
     """
     Draw the stored spectrum, baseline and fitted Gaussian of one pixel of a Gaussian map. Nothing is
     fitted again: the curve comes from the parameters that the map holds.
@@ -1613,6 +1632,7 @@ def draw_pixel_fit(fig, cube, wavelength, lam_min, lam_max, fit_results, row, co
         col (int): Pixel column (x)
         flux_unit (str): Flux unit text for the axis label
         wave_unit (str): Wavelength unit text for the axis label
+        scale (float): The number that turns cube values into flux_unit, CubeData.spectrum_scale
 
     Returns:
         drawn (dict): What the plot shows, for the numbers of the inspector: 'status', 'amplitude',
@@ -1630,13 +1650,15 @@ def draw_pixel_fit(fig, cube, wavelength, lam_min, lam_max, fit_results, row, co
     wavelength = extract_value_from_quantity(wavelength)
     wave_mask = (wavelength >= lam_min) & (wavelength <= lam_max)
     x_data = wavelength[wave_mask]
-    y_data = cube[wave_mask, row, col]
+    spectrum = np.asarray(cube[:, row, col], dtype=np.float64) * scale
+    y_data = spectrum[wave_mask]
 
-    amplitude = fit_results['amplitude'][row, col]
+    # The map keeps the amplitude in the unit of the cube. The area is already a flux.
+    amplitude = fit_results['amplitude'][row, col] * scale
     center = fit_results['center'][row, col]
     sigma = fit_results['sigma'][row, col]
     area = fit_results['area'][row, col]
-    chi2_red = fit_results['r_squared'][row, col]
+    chi2_red = fit_results['chi2'][row, col]
     status = pixel_fit_status(fit_results, row, col)
 
     # Same endpoint-to-endpoint line the fitter subtracts -- local to the fit
@@ -1663,7 +1685,7 @@ def draw_pixel_fit(fig, cube, wavelength, lam_min, lam_max, fit_results, row, co
     pad = PIXEL_FIT_CONTEXT_PAD_FRACTION * width
     ctx_mask = (wavelength >= lam_min - pad) & (wavelength <= lam_max + pad)
     if np.count_nonzero(ctx_mask) > np.count_nonzero(wave_mask):
-        ax_data.plot(wavelength[ctx_mask], cube[ctx_mask, row, col],
+        ax_data.plot(wavelength[ctx_mask], spectrum[ctx_mask],
                      color='0.75', linewidth=1.0, zorder=1)
     ax_data.axvspan(lam_min, lam_max, color='0.92', zorder=0, label='Fit window')
 

@@ -16,12 +16,21 @@ An intensity map is a 2D view of your 3D data cube:
 - To set the wavelength of a slice, click **Set Left Slice** or **Set Right Slice**. Then click on the
   spectrum
 
+When the pointer is on a slice, **Cursor Info** next to the slice shows the pixel, its RA and Dec, and its
+value:
+
+.. image:: /_static/visualization_cursor.png
+   :alt: Two NIRSpec slices, with the Cursor Info of pixel (22, 10) next to the left slice
+
 **Spectrum Panel Display**
 
 The spectrum panel shows 1D data:
 
 - X-axis: wavelength, in the unit of the cube
 - Y-axis: flux. For a cube in MJy/sr, the flux is in Jy. The slices stay in MJy/sr
+
+.. image:: /_static/visualization_spectrum.png
+   :alt: The spectrum of a NIRSpec G395H cube, flux in Jy against wavelength in micrometers
 
 **RA and Dec Grid**
 
@@ -36,7 +45,7 @@ open the "Scale and Color Range" window. In this window, you select the scale an
 has its own settings. The image shows one slice with different scales:
 
 .. image:: /_static/scale_comparison.png
-   :alt: The same MIRI slice rendered with the Linear, Log, and two Power scales
+   :alt: The same NIRSpec slice with the Linear scale, the Log scale, and the Power scale with gamma 0.5
 
 **Linear Scale** (default)
 
@@ -77,9 +86,6 @@ A colormap sets the color of each intensity value.
 1. Click the **Colormap** icon in the column of buttons beside the slice
 2. Select a colormap from the list. The bar below the list shows a preview
 3. Click **OK** to apply the colormap to the slice
-
-.. image:: /_static/colormap_dialog.png
-   :alt: The Select Colormap dialog, showing the colormap list and preview bar
 
 Zoom Controls
 =============

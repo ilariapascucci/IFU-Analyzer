@@ -20,6 +20,12 @@ Running the Flux Map
 4. A preview shows the spectrum of the brightest pixel in your range, and the lines that the map will fit.
    Click **YES - Extract Map** to continue
 
+.. figure:: ../_static/flux_map_preview.png
+   :alt: The preview of the Flux Map, with the spectrum of one pixel, its continuum, and 74 CO line positions
+   :width: 100%
+
+   The preview for 74 CO lines (4.40 to 5.00 µm) on a NIRSpec G395H cube.
+
 The progress window shows the number of pixels that are done. You can cancel it.
 
 If you ran a map with the same range, the same lines, and the same continuum settings, the application offers
@@ -44,8 +50,8 @@ The 3σ threshold is fixed.
    **The Flux Map and Multi-Gauss do not give the same totals.** They use the same fit of line groups, but
    Multi-Gauss fits all the lines that you selected, with no threshold. The Flux Map counts only the lines that
    pass the tests above. Thus its total is usually lower. For example, take the summed spectrum of the sample
-   NIRSpec cube. The Flux Map method found 38 of 56 CO lines. Its total was 19% lower than the Multi-Gauss
-   total of all 56 lines. With the same 38 lines, the two totals differ by less than 1%.
+   NIRSpec cube. The Flux Map method found 53 of 74 CO lines. Its total was 17% lower than the Multi-Gauss
+   total of all 74 lines. With the same 53 lines, the two totals differ by less than 1%.
 
 Output Maps
 ===========
@@ -79,8 +85,28 @@ with no detected line is NaN in the flux map.
 
    **Contam Detection Count**: the number of contaminating lines that each pixel detected.
 
-**Export as FITS** writes all the maps to one file (:doc:`exporting_data`), and **Show Statistics** gives
-numbers for all the maps. The list changes only the picture.
+**Show Statistics** gives numbers for all the maps. The list changes only the picture.
+
+Saving the Maps
+===============
+
+**Export as FITS** in the Flux Map window writes all the maps to one file. The map that the window shows does
+not change the file.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - HDU
+     - Content
+   * - Primary
+     - The flux map of the target lines
+   * - ``DETECTION``
+     - The number of target lines that each pixel detected
+   * - ``CONTAM_FLUX``
+     - The flux of the contaminating lines
+   * - ``CONTAM_DETECTION``
+     - The number of contaminating lines that each pixel detected
 
 Inspecting Individual Pixels
 ============================
@@ -91,8 +117,8 @@ When **Pixel Select: ON** is set (the default), click a pixel on a map to open t
    :alt: Pixel spectrum zoomed to the fitted wavelength range, with the fitted continuum and every CO line marked in red
    :width: 100%
 
-   The spectrum of one pixel in the range of the run (here 4.40 to 4.80 µm, with 56 CO lines). The fitted
-   continuum shows, and each detected line is marked in red.
+   The spectrum of pixel (22, 10) in the range of the run (here 4.40 to 5.00 µm, with 74 CO lines). The
+   fitted continuum shows, and each detected line is marked in red.
 
 Set **Pixel Select** to OFF to zoom or pan the map.
 

@@ -28,9 +28,9 @@ GAUSSIAN_MAP_PARAMETERS = {
     "velocity": ("Velocity", None, "velocity_map"),
     "sigma": ("Sigma", "sigma", "sigma_map"),
     "fwhm": ("FWHM", "fwhm", "fwhm_map"),
-    "chi2": ("chi2 (fit quality)", "r_squared", "chi2_map"),
+    "chi2": ("chi2 (fit quality)", "chi2", "chi2_map"),
     "fit_status": ("Fit Status", None, "fit_status"),
-    "success_mask": ("Success Mask", "success", "success_mask"),
+    "success_mask": ("Success Mask", "is_detection", "success_mask"),
 }
 
 # The unit text of the maps that have no unit of a flux or a wavelength
@@ -57,7 +57,7 @@ def _gaussian_map_data(maps, parameter):
     if parameter == "fit_status":
         return fit_status_map(maps)
     if parameter == "success_mask":
-        return np.asarray(maps["success"]).astype(float)
+        return np.asarray(maps["is_detection"]).astype(float)
     return maps[GAUSSIAN_MAP_PARAMETERS[parameter][1]]
 
 
@@ -139,8 +139,8 @@ def save_gaussian_map(cube_data, maps, parameter, out_path, lam_min, lam_max, pe
         "PARAM": param_name,
         "LAMMIN": (lam_min, "Minimum wavelength of fit"),
         "LAMMAX": (lam_max, "Maximum wavelength of fit"),
-        "NSUCC": (int(np.sum(maps["success"])), "Number of successful fits"),
-        "NTOTAL": (int(np.asarray(maps["success"]).size), "Total number of pixels"),
+        "NSUCC": (int(np.sum(maps["is_detection"])), "Number of successful fits"),
+        "NTOTAL": (int(np.asarray(maps["is_detection"]).size), "Total number of pixels"),
     }
     if parameter == "continuum":
         extra["CONTMETH"] = "Mean of the baseline over the fit window"

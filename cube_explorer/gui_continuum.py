@@ -975,6 +975,28 @@ class GuiContinuumMixin:
             return False
         return True
 
+    def _continuum_cube_region(self, tab):
+        """Give the pixels that a continuum cube save from a tab covers.
+        The Full tab covers the whole image. The Left and Right tabs cover their region.
+
+        Args:
+            tab (str): 'full', 'left' or 'right'.
+
+        Returns:
+            ready (bool): False if the tab has no region of more than one pixel. A message tells the user.
+            region_mask (numpy.ndarray): Boolean mask of the region, or None for the whole image.
+        """
+        if tab == "full":
+            return True, None
+        sel = self.last_selection_left if tab == "left" else self.last_selection_right
+        if not sel or sel.get("shape") == "POINT":
+            QMessageBox.warning(
+                self, "Region Selection Required",
+                f"Select a region (not a single point) on the {tab.capitalize()} side first. "
+                "To save the cubes of the whole image, use the Full tab.")
+            return False, None
+        return True, sel.get("mask")
+
     def _save_continuum_cubes_automatic(self):
         """Ask for the automatic fit parameters, then save the continuum cubes.
 
@@ -986,11 +1008,15 @@ class GuiContinuumMixin:
         """
         if not self._continuum_cubes_ready():
             return
+        ready, region_mask = self._continuum_cube_region(self.active_spectrum_tab)
+        if not ready:
+            return
         dialog = ContinuumParametersDialog(self)
         if dialog.exec_() != dialog.Accepted:
             return
         # The cubes use the masked ranges of the Full spectrum, on the wavelength axis of the cube.
-        self._start_continuum_cube_save(self._continuum_params_with_masks(dialog.get_parameters(), "full"), None)
+        self._start_continuum_cube_save(self._continuum_params_with_masks(dialog.get_parameters(), "full"), None,
+                                        region_mask)
 
     def _on_pixel_save_cubes_clicked(self):
         """Handle Save Cubes in the Pixel-by-Pixel pop-up for the Custom fit.
@@ -1020,7 +1046,7 @@ class GuiContinuumMixin:
         Returns:
             None
         """
-        if not self._continuum_cubes_ready():
+        if not self._continuum_cubes_ready() or not self._continuum_cube_region(self.active_spectrum_tab)[0]:
             return
 
         # Turn the Custom Continuum tool on first. This can ask to clear Automatic progress.
@@ -1058,23 +1084,30 @@ class GuiContinuumMixin:
         anchor_wavelengths = self._get_custom_anchor_wavelengths()
         if anchor_wavelengths is None:
             return
-        if self._start_continuum_cube_save(None, anchor_wavelengths):
+        # The region of the tab that has the points.
+        tab = self._custom_continuum_tab if self._custom_continuum_tab is not None else self.active_spectrum_tab
+        ready, region_mask = self._continuum_cube_region(tab)
+        if not ready:
+            return
+        if self._start_continuum_cube_save(None, anchor_wavelengths, region_mask):
             self.custom_continuum_selector.deactivate()
             self.custom_continuum_active = False
             self.custom_subtract_btn.setChecked(False)
 
-    def _start_continuum_cube_save(self, params, anchor_wavelengths):
+    def _start_continuum_cube_save(self, params, anchor_wavelengths, region_mask=None):
         """Ask for the base file name, then start the background save of the two cubes.
 
         Args:
             params (dict): fit_auto_continuum() keyword arguments for the automatic fit, or None
             anchor_wavelengths (numpy.ndarray): Anchor wavelengths for the custom fit, or None
+            region_mask (numpy.ndarray): Boolean mask of the region to fit, or None for the whole image
 
         Returns:
             started (bool): True if the save started, False if the user cancelled.
         """
+        what = "Continuum Cubes" if region_mask is None else "Continuum Cubes of the Region"
         path, _ = save_file_name(
-            self, "Save Continuum Cubes (base name)", "", "FITS files (*.fits)")
+            self, f"Save {what} (base name)", "", "FITS files (*.fits)")
         if not path:
             return False
         base = path[:-5] if path.lower().endswith('.fits') else path
@@ -1089,7 +1122,8 @@ class GuiContinuumMixin:
             if reply != QMessageBox.Yes:
                 return False
 
-        n_pixels = self.cube_data.cube.shape[1] * self.cube_data.cube.shape[2]
+        n_pixels = (self.cube_data.cube.shape[1] * self.cube_data.cube.shape[2] if region_mask is None
+                    else int(region_mask.sum()))
         self.continuum_cube_progress = QProgressDialog(
             f"Fitting the continuum at {n_pixels:,} pixels...", "Cancel", 0, 100, self)
         self.continuum_cube_progress.setWindowTitle("Save Continuum Cubes")
@@ -1101,10 +1135,11 @@ class GuiContinuumMixin:
         self.continuum_cube_progress.show()
 
         self._continuum_cube_paths = (continuum_path, contsub_path)
+        self._continuum_cube_region_pixels = None if region_mask is None else n_pixels
         take_resolution_notes()  # drop the warnings of an earlier run
         self.continuum_cube_worker = ContinuumCubeWorker(
             self.cube_data, continuum_path, contsub_path, continuum_params=params,
-            anchor_wavelengths=anchor_wavelengths)
+            anchor_wavelengths=anchor_wavelengths, region_mask=region_mask)
         self.continuum_cube_worker.finished.connect(self._on_continuum_cubes_complete)
         self.continuum_cube_worker.error.connect(self._on_continuum_cubes_error)
         self.continuum_cube_worker.progress.connect(self._on_continuum_cubes_progress)
@@ -1191,6 +1226,9 @@ class GuiContinuumMixin:
             QMessageBox.warning(self, "Spectral Resolution Held Flat", resolution_note)
         continuum_path, contsub_path = self._continuum_cube_paths
         message = f"Continuum cube:\n{continuum_path}\n\nContinuum-subtracted cube:\n{contsub_path}"
+        if self._continuum_cube_region_pixels is not None:
+            message += (f"\n\nOnly the {self._continuum_cube_region_pixels:,} pixels of the region have values. "
+                        "The others are NaN.")
         if n_failed:
             QMessageBox.warning(
                 self, "Saved With Skipped Pixels",

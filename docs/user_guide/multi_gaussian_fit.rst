@@ -111,10 +111,10 @@ results.
 **Lines & Fit** group, shows a saved fit again. It does not fit again.
 
 .. figure:: ../_static/multigaussian_contam_lines.png
-   :alt: 56 fitted CO v=1→0 Gaussians overlaid on a NIRSpec spectrum, with six H2 contaminants shown separately in grey
+   :alt: 74 fitted CO v=1→0 Gaussians on a NIRSpec spectrum, with eight H2 contaminants in grey
    :width: 100%
 
-   56 CO v=1→0 lines (4.40 to 4.80 µm) fitted at the same time on a NIRSpec G395H spectrum. The grey curves
+   74 CO v=1→0 lines (4.40 to 5.00 µm) fitted at the same time on a NIRSpec G395H spectrum. The grey curves
    are H2 lines from the contaminating line file. Each one has its own Gaussian. Without it, the tallest one,
    near 4.69 µm, would change the amplitudes of the CO lines next to it.
 
@@ -159,16 +159,16 @@ A ``Line N`` block has two groups of numbers:
 
 A flag after the area, such as ``[FLAG: error exceeds area]``, tells you not to trust the error of that line.
 
-An **OVERALL** block follows the lines. This example is from a run with 56 CO lines:
+An **OVERALL** block follows the lines. This example is from the run with 74 CO lines:
 
 .. code-block:: text
 
     OVERALL:
-      Total lines fitted:    56
-      Total Integrated Flux: 2.7085e-14 erg/s/cm²
-      Mean R²:               0.9768
-      Lines with R² >= 0.5:  56/56
-      Total Contaminant Flux: 2.3774e-15 erg/s/cm²
+      Total lines fitted:    74
+      Total Integrated Flux: 3.4304e-14 ± 5.5811e-16 erg s⁻¹ cm⁻²
+      Mean R²:               0.9775
+      Lines with R² >= 0.5:  74/74
+      Total Contaminant Flux: 2.4270e-15 erg s⁻¹ cm⁻²
 
 ``Total Contaminant Flux`` shows only when the fit has contaminating lines. It is not part of ``Total
 Integrated Flux``.
@@ -179,15 +179,15 @@ This is how the blocks look together:
 
     FITTED LINES (target and contaminant, by wavelength):
     ======================================================================
-    Line 1: CO
+    Line 2: CO
       ...
       ────────────────────────────────────────────────────────────
-    Contam 1: H2 (not one of the 56 target lines; shown in grey on the plot)
-      Center (λ):            4.410011 µm
-      Amplitude:             6.3049e+03 MJy/sr
-      Integrated Area:       2.9563e-16 erg/s/cm²
+    Contam 1: H2 (not one of the 74 target lines; shown in grey on the plot)
+      Center (λ):            4.409965 µm
+      Amplitude:             1.4702e-03 Jy
+      Integrated Area:       2.8627e-16 ± 1.1648e-16 erg s⁻¹ cm⁻²
       ────────────────────────────────────────────────────────────
-    Line 2: CO
+    Line 3: CO
       ...
 
 Using the API

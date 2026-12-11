@@ -7,7 +7,7 @@ from PyQt5.QtWidgets import QTabBar, QCheckBox, QPushButton, QMenu
 
 from .visualization import (LEGEND_BOX, LEGEND_GROUPS, draw_spectrum_legend, draw_continuum,
                             draw_zero_level, spectrum_label, show_group_of, spectrum_peak, normalization_divisor,
-                            spectrum_overlay_converter)
+                            spectrum_overlay_converter, spectrum_axis_label)
 
 
 class GuiSpectrumMixin:
@@ -173,6 +173,24 @@ class GuiSpectrumMixin:
         if not self.spectrum_normalized:
             return 1.0
         return normalization_divisor(self._full_spectrum_peak())
+
+    def _is_normalized(self, tab):
+        """Tell if the plotted spectrum of a tab is divided by a peak. A peak of 0 or below does not divide.
+
+        Args:
+            tab (str): 'full', 'left' or 'right'.
+
+        Returns:
+            normalized (bool): True if the trace has no unit now.
+        """
+        self_normalize = {"left": self.self_normalize_left, "right": self.self_normalize_right}.get(tab, False)
+        if self_normalize:
+            peak = spectrum_peak(self._apply_continuum(tab, self._get_tab_raw_flux(tab)))
+        elif self.spectrum_normalized:
+            peak = self._full_spectrum_peak()
+        else:
+            return False
+        return peak is not None and peak > 0
 
     def _maybe_normalize(self, y):
         """Divide by Full's peak if Normalize is on; otherwise return as-is.
@@ -510,6 +528,13 @@ class GuiSpectrumMixin:
                     line.set_visible(True)
                     continue
             line.set_visible(False)
+
+        # The label follows the spectra on the plot, because a normalized one has no unit.
+        traces = (("full", "Full", global_line), ("left", "Left", self._spec_tab_line_left),
+                  ("right", "Right", self._spec_tab_line_right))
+        self.spec_plotter.ax.set_ylabel(spectrum_axis_label(
+            self.spec_plotter.cube_data,
+            [(name, self._is_normalized(key)) for key, name, line in traces if line.get_visible()]))
 
         # Continuum-fit preview: only the ACTIVE tab's own fitted continuum ever shows. All three
         # tabs share the "Fit Continuum" button, so it is down only if this tab has an automatic one.

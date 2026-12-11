@@ -573,31 +573,23 @@ def make_2d_wcs(header):
         return None
 
 
-def rotate_image_with_wcs(image, wcs_in, total_angle):
-    """Turn a 2D image and its WCS together, so the sky position of every pixel stays the same.
-
-    The array grows to hold the turned image, and the new pixels are NaN. The 2D viewer and the
-    superimposition tables both use this function. A positive angle turns the image clockwise as drawn
-    (origin='lower').
+def rotated_grid(shape, wcs_in, total_angle):
+    """Give the WCS and the size of an image after a rotation. No pixel value is computed.
 
     Args:
-        image (numpy.ndarray): 2D array of pixel values, with the image as it was loaded.
-        wcs_in (astropy.wcs.WCS): 2D celestial WCS of image.
-        total_angle (float): Rotation in degrees from the loaded image. A positive value is clockwise.
+        shape (tuple): (ny, nx) of the image as it was loaded.
+        wcs_in (astropy.wcs.WCS): 2D celestial WCS of that image.
+        total_angle (float): Rotation in degrees. A positive value turns the image clockwise as drawn
+            (origin='lower').
 
     Returns:
-        array_out (numpy.ndarray): The turned image, with the new shape.
-        wcs_out (astropy.wcs.WCS): The WCS of array_out. wcs_in does not change.
+        wcs_out (astropy.wcs.WCS): The WCS of the turned image. wcs_in does not change.
+        shape_out (tuple): (ny, nx) of the turned image, which holds all of the old image.
     """
+    # scipy gives the size that holds the whole turned image. A byte image keeps this cheap.
+    shape_out = rotate(np.zeros(shape, dtype=np.uint8), total_angle, reshape=True, order=0).shape
     wcs_out = wcs_in.deepcopy()
     theta = np.deg2rad(total_angle)
-
-    # Rotating NaN directly also blanks a pixel that takes zero weight from a NaN neighbor.
-    # So the values and the share of valid input are rotated apart.
-    valid = np.isfinite(image)
-    array_out = rotate(np.where(valid, image, 0.0), total_angle, reshape=True, order=1)
-    valid_share = rotate(valid.astype(float), total_angle, reshape=True, order=1)
-    array_out[valid_share < 1.0 - 1e-9] = np.nan
 
     # Both rotation signs here were checked against a point source with a known sky position.
     cos_t, sin_t = np.cos(theta), np.sin(theta)
@@ -610,8 +602,8 @@ def rotate_image_with_wcs(image, wcs_in, total_angle):
     else:
         wcs_out.wcs.pc = R_inv
 
-    ny, nx = image.shape
-    new_ny, new_nx = array_out.shape
+    ny, nx = shape
+    new_ny, new_nx = shape_out
 
     cx, cy = (nx - 1) / 2.0, (ny - 1) / 2.0
     new_cx, new_cy = (new_nx - 1) / 2.0, (new_ny - 1) / 2.0
@@ -624,7 +616,46 @@ def rotate_image_with_wcs(image, wcs_in, total_angle):
     new_dy = dx * sin_r + dy * cos_r
 
     wcs_out.wcs.crpix = np.array([new_cx + new_dx, new_cy + new_dy]) + 1
-    return array_out, wcs_out
+    return wcs_out, shape_out
+
+
+def rotate_image_with_wcs(image, wcs_in, total_angle, per_pixel_flux):
+    """Turn a 2D image and its WCS together, so the sky position of every pixel stays the same.
+
+    A turn of 90, 180 or 270 degrees only moves the pixels. Any other angle shares each old pixel
+    between the new pixels by the area that they have in common (reproject_exact).
+
+    Args:
+        image (numpy.ndarray): 2D array of pixel values, with the image as it was loaded.
+        wcs_in (astropy.wcs.WCS): 2D celestial WCS of image.
+        total_angle (float): Rotation in degrees from the loaded image. A positive value is clockwise.
+        per_pixel_flux (bool): True if each value is the flux of its pixel. The total flux is then kept.
+            False for other values (MJy/sr, K, km/s): a new pixel gets the mean by area, and it is
+            NaN if old pixels with a value cover less than half of it.
+
+    Returns:
+        array_out (numpy.ndarray): The turned image, with the new shape. Pixels outside the old image are NaN.
+        wcs_out (astropy.wcs.WCS): The WCS of array_out. wcs_in does not change.
+    """
+    wcs_out, shape_out = rotated_grid(image.shape, wcs_in, total_angle)
+    quarter_turns = total_angle / 90.0
+    if quarter_turns == round(quarter_turns):
+        return np.rot90(image, int(round(quarter_turns)) % 4).astype(float), wcs_out
+
+    # Imported here, because the fit worker processes import this module and never rotate.
+    from reproject import reproject_exact
+    valid = np.isfinite(image)
+    mean, covered = reproject_exact((np.where(valid, image, 0.0), wcs_in), wcs_out, shape_out=shape_out)
+    valid_mean, _ = reproject_exact((valid.astype(float), wcs_in), wcs_out, shape_out=shape_out)
+    covered = np.nan_to_num(covered)
+    total = np.nan_to_num(mean) * covered
+    # The fraction of each new pixel that old pixels with a value cover.
+    valid_area = np.nan_to_num(valid_mean) * covered
+
+    if per_pixel_flux:
+        return np.where(valid_area > 1e-6, total, np.nan), wcs_out
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(valid_area >= 0.5 - 1e-6, total / valid_area, np.nan), wcs_out
 
 
 # Header keyword for the rotation that this app gave an image. The name is its own, so that a
@@ -654,21 +685,19 @@ def header_rotation(header):
     return angle
 
 
-def rotate_image_with_header(image, header, total_angle):
-    """Turn a 2D image and write the matching header, like the Rotate button of the 2D viewer.
+def rotated_header(shape, header, total_angle):
+    """Write the header of a turned image. No pixel value is computed.
 
     The WCS keywords are replaced with those of the turned WCS, and the size keywords follow the
-    new array. ROTATION_KEY adds this angle to a rotation that the header already records.
-    The other keywords stay. The 2D viewer calls this function, and so does rotate_image.
+    new size. ROTATION_KEY adds this angle to a rotation that the header already records.
 
     Args:
-        image (numpy.ndarray): 2D array of pixel values, with the image as it was loaded.
-        header (astropy.io.fits.Header): FITS header of image, with complete sky coordinates.
+        shape (tuple): (ny, nx) of the image as it was loaded.
+        header (astropy.io.fits.Header): FITS header of that image, with complete sky coordinates.
         total_angle (float): Rotation in degrees from the loaded image. A positive value is clockwise.
 
     Returns:
-        array_out (numpy.ndarray): The turned image, with the new shape.
-        header_out (astropy.io.fits.Header): A copy of header for array_out. header does not change.
+        header_out (astropy.io.fits.Header): A copy of header for the turned image. header does not change.
 
     Raises:
         ValueError: The header has no complete sky coordinates, or its recorded rotation is not a number.
@@ -679,14 +708,9 @@ def rotate_image_with_header(image, header, total_angle):
     # Kept from -180 to 180, so many rotations do not grow the number.
     net_angle = round((header_rotation(header) + total_angle + 180.0) % 360.0 - 180.0, 6)
     wcs_in_full = WCS(header)
+    wcs_in = wcs_in_full.celestial if wcs_in_full.pixel_n_dim > 2 else wcs_in_full
 
-    if wcs_in_full.pixel_n_dim > 2:
-        wcs_in = wcs_in_full.celestial
-    else:
-        wcs_in = wcs_in_full
-
-    array_out, wcs_out = rotate_image_with_wcs(image, wcs_in, total_angle)
-    new_ny, new_nx = array_out.shape
+    wcs_out, (new_ny, new_nx) = rotated_grid(shape, wcs_in, total_angle)
 
     new_header = header.copy()
     for key in list(wcs_in_full.to_header().keys()):
@@ -705,7 +729,34 @@ def rotate_image_with_header(image, header, total_angle):
     if 'WCSAXES' in new_header:
         new_header['WCSAXES'] = 2
     new_header[ROTATION_KEY] = (net_angle, "[deg] IFU Analyzer rotation, + is clockwise")
-    return array_out, new_header
+    return new_header
+
+
+def rotate_image_with_header(image, header, total_angle):
+    """Turn a 2D image and write the matching header, like the Rotate button of the 2D viewer.
+
+    BUNIT tells if the values are a flux per pixel, which decides how rotate_image_with_wcs
+    computes the new pixels. The 2D viewer calls this function, and so does rotate_image.
+
+    Args:
+        image (numpy.ndarray): 2D array of pixel values, with the image as it was loaded.
+        header (astropy.io.fits.Header): FITS header of image, with complete sky coordinates.
+        total_angle (float): Rotation in degrees from the loaded image. A positive value is clockwise.
+
+    Returns:
+        array_out (numpy.ndarray): The turned image, with the new shape.
+        header_out (astropy.io.fits.Header): A copy of header for array_out. header does not change.
+
+    Raises:
+        ValueError: The header has no complete sky coordinates, or its recorded rotation is not a number.
+    """
+    header_out = rotated_header(image.shape, header, total_angle)
+    wcs_in = WCS(header)
+    if wcs_in.pixel_n_dim > 2:
+        wcs_in = wcs_in.celestial
+    array_out, _ = rotate_image_with_wcs(image, wcs_in, total_angle,
+                                         is_per_pixel_flux_unit(header.get("BUNIT", "")))
+    return array_out, header_out
 
 
 # Header keywords for the shift that this app gave the sky coordinates of an image, in arcseconds.

@@ -1,1 +1,1 @@
-center 6.90991 um, FWHM 0.00196 um, R2 0.9935
+center 6.90991 um, FWHM 0.00207 um, R2 0.9922

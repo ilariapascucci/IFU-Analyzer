@@ -8,8 +8,8 @@ Distance = 140 pc
 OPR = 3.00 (fixed)
 
 --- 1T FIT ---
-T = 720.3 ± 7.1 K
-Ncol = 1.17e+21 ± 5.89e+19 cm⁻²
+T = 738.8 ± 7.1 K
+Ncol = 1.12e+21 ± 5.52e+19 cm⁻²
 
 Spaxels summed: 8963 (across 7 cubes)
 ==================================================

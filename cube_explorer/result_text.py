@@ -78,6 +78,14 @@ def gaussian_fit_report(result, wave_unit, flux_unit, markers, baseline_source):
   Fit Right:             {_fmt_input(right_x)}
   Noise region:          {noise_text}"""
 
+    equivalent_width = result.equivalent_width
+    if np.isfinite(equivalent_width):
+        width_text = f"{equivalent_width:.4e} {wave_unit}"
+    elif result.success:
+        width_text = "not defined (the baseline is not above 0)"
+    else:
+        width_text = "not defined (the fit failed)"
+
     return f"""GAUSSIAN FIT RESULTS
 {'='*60}
 {user_input_text}
@@ -90,7 +98,7 @@ FITTED PARAMETERS:
 
 INTEGRATED QUANTITIES:
   Gaussian Area:         {result.area:.4e} {area_unit}
-  Equivalent Width:      {result.equivalent_width:.4e} {wave_unit}
+  Equivalent Width:      {width_text}
 
 BASELINE:
   Source:                {baseline_source}
@@ -345,8 +353,11 @@ def region_result_text(region, r_au, dist_pc):
         text (str): The header, 1T block, and spaxel count, or a short note
     """
     bar = "=" * 50
+    spectrum_words = {"region": "summed spectrum inside the region",
+                      "region on some inputs": "summed spectrum, inside the region for some inputs"}
+    spectrum = spectrum_words.get(region.get("region") if region else None, "whole-cube summed spectrum")
     head = (f"{bar}\nROTATIONAL DIAGRAM ANALYSIS RESULTS\n"
-            f"(whole-cube summed spectrum -- same as Run Fit)\n{bar}\n\n")
+            f"({spectrum} -- same as Run Fit)\n{bar}\n\n")
     if not region or region.get("status") != STATUS_OK:
         reason = region.get("reason", "no data") if region else "not available"
         return head + f"No region fit: {reason}\n{bar}\n"
@@ -377,14 +388,38 @@ def pixel_result_text(x, y, out, r_au, dist_pc):
     return head + _fit_block(out["results"], r_au, dist_pc, per_pixel=True) + f"\nLines used: {out['n_lines']}\n{bar}\n"
 
 
-def rotational_diagram_text(results, r_au, dist_pc):
-    """Build the text of the Rotational Diagram Results window that Run Fit opens: the radius and distance, the OPR,
-    and the temperature and column density of the 1T and 2T fits.
+def region_note(used_lines):
+    """Say which region the fluxes of a Run Fit came from. Only a flux that Calculate Fluxes measured
+    depends on a region. A flux that was typed or imported does not, so it is not named.
+
+    Args:
+        used_lines (list): One (calculated, region) tuple for each line in the fit. calculated is True for a flux
+            from Calculate Fluxes. region is the name of the region that this flux used, for example "polygon",
+            or "whole cube".
+
+    Returns:
+        note (str): For example "polygon", or "whole cube". It adds " (calculated lines only)" when some
+            lines have a flux that was not calculated. None if no line has a calculated flux.
+    """
+    calculated = [region for is_calculated, region in used_lines if is_calculated]
+    if not calculated:
+        return None
+    names = sorted(set(calculated))
+    note = names[0] if len(names) == 1 else "different regions"
+    if len(calculated) < len(used_lines):
+        note += " (calculated lines only)"
+    return note
+
+
+def rotational_diagram_text(results, r_au, dist_pc, region=None):
+    """Build the text of the Rotational Diagram Results window that Run Fit opens: the radius and distance, the
+    region, the OPR, and the temperature and column density of the 1T and 2T fits.
 
     Args:
         results (dict): The result of rotational_diagram (or of run_fit).
         r_au (float): Emitting radius in au, or None if there is none.
         dist_pc (float): Distance in pc.
+        region (str, optional): The region of the fluxes (see region_note). None shows no region line.
 
     Returns:
         results_text (str): The text, with line breaks.
@@ -393,6 +428,8 @@ def rotational_diagram_text(results, r_au, dist_pc):
     results_text += "ROTATIONAL DIAGRAM ANALYSIS RESULTS\n"
     results_text += "="*50 + "\n\n"
     results_text += input_lines(r_au, dist_pc)
+    if region:
+        results_text += f"Region = {region}\n"
     unit = column_unit(r_au)
     if "OPR" not in results:
         results_text += "\n"
@@ -543,11 +580,10 @@ def gaussian_map_statistics_text(param_name, data, results, units, wave_unit, re
     Returns:
         text (str): The text, with line breaks.
     """
-    n_success = np.sum(results['success'])
-    n_detections = np.sum(results.get('is_detection', np.zeros_like(results['success'])))
-    n_upper_limits = np.sum(results.get('is_upper_limit', np.zeros_like(results['success'])))
-    n_failed = np.sum(results.get('fit_failed', np.zeros_like(results['success'])))
-    n_total = results['success'].size
+    n_detections = np.sum(results['is_detection'])
+    n_upper_limits = np.sum(results['is_upper_limit'])
+    n_failed = np.sum(results['fit_failed'])
+    n_total = results['is_detection'].size
     upper_text = f"Upper limits: {n_upper_limits:,}"
     if n_failed:
         upper_text += f" ({n_failed:,} from fits that never ran)"
@@ -566,7 +602,7 @@ def gaussian_map_statistics_text(param_name, data, results, units, wave_unit, re
     lines = [
         f"{param_name.upper()} STATISTICS", "=" * 50, "",
         "PIXEL TYPES:",
-        f"  Successfully fit: {n_success:,} / {n_total:,} ({100*n_success/n_total:.1f}%)",
+        f"  Successfully fit: {n_detections:,} / {n_total:,} ({100*n_detections/n_total:.1f}%)",
         f"  Detections:       {n_detections:,}",
         *limit_lines,
         f"  {upper_text}",

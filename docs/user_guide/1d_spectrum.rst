@@ -37,5 +37,11 @@ The tools that need a cube are off: the Gaussian map, Flux Map, Pixel-by-Pixel c
 If the file has a flux error column, the **Error bars** box shows. It draws the error of each point. **Header**
 shows the comment lines of a text file, or the header of a FITS file.
 
-For a script, ``load_spectrum`` is **Load Spectrum**. The page :doc:`exporting_data` has examples that write and
+.. figure:: ../_static/load_spectrum_overview.png
+   :alt: The main window with one spectrum and no slices, with the Error bars box set
+   :width: 100%
+
+   A MIRI x1d file of V4046 Sgr, with **Error bars** on.
+
+For a script, ``load_spectrum`` is **Load Spectrum**. The page :doc:`spectrum_display` has examples that write and
 read a spectrum file.

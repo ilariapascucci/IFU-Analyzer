@@ -48,11 +48,12 @@ class PixelFitDialog(QDialog):
         fac_above_stdres: Detection threshold in units of noise
         noise_min, noise_max: The line-free noise region used for the fit, if any
         flux_unit, wave_unit, area_unit: Display-only unit strings
+        spectrum_scale: The number that turns cube values into flux_unit
     """
 
     def __init__(self, parent, cube, wavelength, lam_min, lam_max, fit_results,
                  row, col, fac_above_stdres=DEFAULT_DETECTION_SIGMA, noise_min=None, noise_max=None,
-                 flux_unit='', wave_unit='', area_unit=''):
+                 flux_unit='', wave_unit='', area_unit='', spectrum_scale=1.0):
         """Build the pixel inspector and render the stored fit immediately.
 
         Args:
@@ -70,6 +71,7 @@ class PixelFitDialog(QDialog):
             flux_unit (str): Display-only flux unit string.
             wave_unit (str): Display-only wavelength unit string.
             area_unit (str): Display-only area unit string.
+            spectrum_scale (float): The number that turns cube values into flux_unit.
 
         Returns:
             None
@@ -83,6 +85,7 @@ class PixelFitDialog(QDialog):
         self.flux_unit = flux_unit or 'flux units'
         self.wave_unit = wave_unit or ''
         self.area_unit = area_unit or ''
+        self.spectrum_scale = spectrum_scale
 
         # Callers pass raw Left/Right click positions in either order; the fit
         # itself always used min/max.
@@ -189,7 +192,8 @@ class PixelFitDialog(QDialog):
         fit = np.full(len(self.wavelength), np.nan)
         fit[self.wave_mask] = self.saved_fit
         try:
-            save_pixel_fit_file(path, self.wavelength, self.cube[:, self.row, self.col], fit, self.col, self.row,
+            spectrum = np.asarray(self.cube[:, self.row, self.col], dtype=np.float64) * self.spectrum_scale
+            save_pixel_fit_file(path, self.wavelength, spectrum, fit, self.col, self.row,
                                 self.lam_min, self.lam_max, self.wave_unit, self.flux_unit)
         except Exception as e:
             QMessageBox.critical(self, "Error", f"Failed to save the file:\n{e}")
@@ -208,7 +212,8 @@ class PixelFitDialog(QDialog):
         # The plot is drawn by the same function as the API plot. Save Fit writes the same curve as the
         # red line, NaN if there is none.
         drawn = draw_pixel_fit(self.fig, self.cube, self.wavelength, self.lam_min, self.lam_max,
-                               self.fit_results, self.row, self.col, self.flux_unit, self.wave_unit)
+                               self.fit_results, self.row, self.col, self.flux_unit, self.wave_unit,
+                               self.spectrum_scale)
         self.saved_fit = drawn['saved_fit']
 
         self.canvas.draw()
@@ -239,6 +244,6 @@ class PixelFitDialog(QDialog):
         status_line, info_text = pixel_fit_text(
             status, self.row, self.col, amplitude, center, sigma, area, chi2_red, y_data, y_corrected, residuals,
             has_curve, self.fit_results, self.wave_unit, self.flux_unit, self.area_unit, self.fac_above_stdres,
-            self.noise_std, self.lam_min, self.lam_max)
+            None if self.noise_std is None else self.noise_std * self.spectrum_scale, self.lam_min, self.lam_max)
         self.status_label.setText(status_line)
         self.info_label.setText(info_text)

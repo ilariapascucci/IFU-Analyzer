@@ -1,4 +1,5 @@
 Reference pixel scale 0.200 arcsec, output grid (35, 39)
+5.0531 um  pixel 0.130 arcsec  kernel sigma 0.259 arcsec
 5.5112 um  pixel 0.130 arcsec  kernel sigma 0.256 arcsec
 6.1086 um  pixel 0.130 arcsec  kernel sigma 0.252 arcsec
 6.9095 um  pixel 0.130 arcsec  kernel sigma 0.246 arcsec

@@ -5,8 +5,8 @@ CalculateMapsWorker and CombineMapsWorker run Run Map's stages off the GUI threa
 RotDiagMapResultsDialog shows the maps and re-fits a pixel's diagram on click.
 """
 
-import csv
 import html
+import os
 import traceback
 from types import SimpleNamespace
 
@@ -31,7 +31,7 @@ from .rotational_diagram_map import (
     STATUS_OK,
     ORIGINAL_PX_UL, ORIGINAL_PX_DETECTION,
 )
-from .rotational_diagram_h2_fitter import model_1T, model_2T
+from .table_export import save_rotational_fit_text
 from .fits_export import build_line_map_header, write_fits_product
 from .line_catalog import dedupe_colocated_lines as _dedupe_colocated
 from . import region_io
@@ -305,36 +305,9 @@ def attach_rot_diagram_hover(canvas, ax, plot_data, hit_radius_pt=5):
     canvas.mpl_connect("motion_notify_event", _on_move)
 
 
-def fit_line_table(plot_data):
+def save_fit_text(parent, text, plot_data, default_name):
     """
-    The fit line of a diagram, on the same 200 energies that plot_rot_diagram draws.
-    A 1T fit has one model column. A 2T fit has the two components and the combined model.
-
-    Args:
-        plot_data (dict): The fitter's '_plot_data' (E_arr, popt1, popt2)
-
-    Returns:
-        table (tuple): (header, columns). header lists the column names, and columns
-            lists one array per name. None if the diagram has no line to draw.
-    """
-    e_arr = np.asarray(plot_data["E_arr"], dtype=float)
-    popt1 = plot_data.get("popt1")
-    popt2 = plot_data.get("popt2")
-    if len(e_arr) < 2 or (popt1 is None and popt2 is None):
-        return None
-    ln10 = np.log(10)
-    e_fit = np.linspace(np.min(e_arr), np.max(e_arr), 200)
-    if popt2 is not None:
-        a1, t1, a2, t2 = popt2
-        return (["E_u_K", "log10_T1_component", "log10_T2_component", "log10_2T_model"],
-                [e_fit, (a1 - e_fit / t1) / ln10, (a2 - e_fit / t2) / ln10,
-                 model_2T(e_fit, *popt2) / ln10])
-    return ["E_u_K", "log10_1T_model"], [e_fit, model_1T(e_fit, *popt1) / ln10]
-
-
-def save_fit_csv(parent, text, plot_data, default_name):
-    """
-    Save a fit to a CSV file: the results text as "#" lines, one row per plotted point,
+    Save a fit to a tab-separated text file: the results text as "#" lines, one row per plotted point,
     and then the fit line. The text is what the results window shows. The points and
     the line are what the diagram shows.
 
@@ -348,33 +321,13 @@ def save_fit_csv(parent, text, plot_data, default_name):
     Returns:
         None
     """
-    path, _ = save_file_name(parent, "Save Fit", default_name, "CSV files (*.csv)")
+    path, _ = save_file_name(parent, "Save Fit", default_name, "Text files (*.txt)")
     if not path:
         return
-    ln10 = np.log(10)
-    e_arr = np.asarray(plot_data["E_arr"], dtype=float)
-    y_log = np.asarray(plot_data["y_arr"], dtype=float) / ln10
-    y_err = np.asarray(plot_data["y_err"], dtype=float) / ln10
-    is_ul = np.asarray(plot_data.get("is_ul_mask", np.zeros(len(e_arr), dtype=bool)), dtype=bool)
-    wave_arr = plot_data.get("wave_arr")
+    if not os.path.splitext(path)[1]:
+        path += ".txt"
     try:
-        with open(path, "w", newline="", encoding="utf-8") as f:
-            for line in text.strip("\n").splitlines():
-                f.write(f"# {line}".rstrip() + "\n")
-            writer = csv.writer(f)
-            writer.writerow(["wavelength_um", "E_u_K", "log10_Nu_over_gu",
-                             "log10_Nu_over_gu_error", "upper_limit"])
-            for i in range(len(e_arr)):
-                writer.writerow([
-                    "" if wave_arr is None else f"{float(wave_arr[i]):.6f}",
-                    f"{e_arr[i]:.1f}", f"{y_log[i]:.4f}",
-                    "" if is_ul[i] else f"{y_err[i]:.4f}", int(is_ul[i])])
-            line_table = fit_line_table(plot_data)
-            if line_table is not None:
-                f.write("\n# Fit line, as plotted: 200 energies from the lowest to the highest E_u\n")
-                writer.writerow(line_table[0])
-                for row in zip(*line_table[1]):
-                    writer.writerow([f"{row[0]:.1f}"] + [f"{value:.4f}" for value in row[1:]])
+        save_rotational_fit_text(path, {"_plot_data": plot_data}, header_text=text)
     except OSError as exc:
         QMessageBox.critical(parent, "Save Failed", f"Could not save the fit:\n{exc}")
 
@@ -673,10 +626,10 @@ class RotDiagMapResultsDialog(QDialog):
 
         if out["status"] == STATUS_OK and "_plot_data" in out["results"]:
             save_btn = QPushButton("Save Fit")
-            save_btn.setToolTip("Save these results and the plotted points to a CSV file.")
-            save_btn.clicked.connect(lambda: save_fit_csv(
+            save_btn.setToolTip("Save these results and the plotted points to a text file.")
+            save_btn.clicked.connect(lambda: save_fit_text(
                 dlg, plain_text, out["results"]["_plot_data"],
-                f"{self.result.get('molecule', 'H2')}_pixel_{x}_{y}_fit.csv"))
+                f"{self.result.get('molecule', 'H2')}_pixel_{x}_{y}_fit.txt"))
             text_lay.addWidget(save_btn)
             fig = Figure(figsize=(6.5, 5), dpi=100)
             ax = fig.add_subplot(111)

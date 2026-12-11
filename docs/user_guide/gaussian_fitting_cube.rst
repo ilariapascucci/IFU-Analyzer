@@ -86,12 +86,11 @@ Below the first line, the **Parameter** list selects the map to show. Next to it
 and the **Scale…** button (Linear, Log, or Power, with an absolute or a percentile color range):
 
 .. figure:: ../_static/area_under_gaussian.png
-   :alt: Gaussian Parameter Maps results window showing the Area (AUC) map for a real MIRI cube fit
-   :width: 100%
+   :alt: The Area (AUC) map of the H2 S(5) line in a MIRI cube
+   :width: 80%
 
-   The results window for a MIRI cube: the summary text above the list, and the **Area (AUC)** map. The color
-   bar shows that the area is in erg/s/cm². The box on the map gives the minimum, maximum, mean, median, and
-   sum of the map.
+   The **Area (AUC)** map of the H2 S(5) line in a MIRI cube. The color bar shows that the area is in
+   erg/s/cm².
 
 Output Maps
 ===========
@@ -136,6 +135,52 @@ The **Parameter** list has these maps:
    * - **Residuals**
      - The data minus the fitted model. For display only. See the export note below
 
+The pictures below show the maps of the H2 S(5) line in a MIRI cube.
+
+.. list-table::
+   :widths: 50 50
+
+   * - .. figure:: ../_static/gaussian_map_area_error.png
+          :alt: The Area Error map
+
+          **Area Error**
+     - .. figure:: ../_static/gaussian_map_amplitude.png
+          :alt: The Amplitude map in MJy/sr
+
+          **Amplitude**
+   * - .. figure:: ../_static/gaussian_map_continuum.png
+          :alt: The Continuum map
+
+          **Continuum**
+     - .. figure:: ../_static/gaussian_map_center.png
+          :alt: The Center map
+
+          **Center**
+   * - .. figure:: ../_static/gaussian_map_sigma.png
+          :alt: The Sigma map
+
+          **Sigma**
+     - .. figure:: ../_static/gaussian_map_fwhm.png
+          :alt: The FWHM map
+
+          **FWHM**
+   * - .. figure:: ../_static/gaussian_map_chi2_log.png
+          :alt: The chi2 map with a Log scale
+
+          **chi2 (fit quality)**, with a Log scale
+     - .. figure:: ../_static/gaussian_map_fit_status.png
+          :alt: The Fit Status map with its three values
+
+          **Fit Status**
+   * - .. figure:: ../_static/gaussian_map_success.png
+          :alt: The Success Mask map
+
+          **Success Mask**
+     - .. figure:: ../_static/gaussian_map_residuals.png
+          :alt: One wavelength slice of the residuals
+
+          **Residuals**
+
 The Velocity map
 ----------------
 
@@ -150,6 +195,24 @@ reason.
 - **Load line list file...** in the table adds your own lines from a CSV, ``.par``, or ``.lst`` file
 - MUSE cubes use air wavelengths, so the application first converts the rest line to air
 - A map from a shifted spectrum has no Velocity map. Remove the shift and fit again
+
+.. figure:: ../_static/gaussian_map_velocity.png
+   :alt: The Velocity map of the H2 S(5) line
+   :width: 80%
+
+   The Velocity map of the H2 S(5) line.
+
+.. figure:: ../_static/gaussian_map_velocity_systemic.png
+   :alt: The Velocity map relative to a systemic velocity of -20 km/s
+   :width: 80%
+
+   The same map with a systemic velocity of -20 km/s.
+
+.. figure:: ../_static/gaussian_map_velocity_systemic_scaled.png
+   :alt: The same velocity map with a color range from 20 to 60 km/s
+   :width: 80%
+
+   The same map with a color range from 20 to 60 km/s, set with **Scale…**.
 
 Where every pixel goes
 ----------------------
@@ -192,11 +255,11 @@ When **Pixel Select: ON** is set (the default), click a pixel on the map to open
 **Pixel Select** to OFF to zoom or pan the map.
 
 .. figure:: ../_static/gaussian_map_pixel.png
-   :alt: Single-pixel Gaussian fit inspector, showing the spectrum, baseline, fitted curve, and stored parameters
-   :width: 100%
+   :alt: The fit of pixel (16, 12), with the data, the baseline, and the fitted Gaussian
+   :width: 80%
 
-   The stored fit of one pixel: the data, the straight baseline, the fitted Gaussian, and the parameters that
-   the map has for the pixel.
+   The plot of pixel (16, 12): the data (black), the straight baseline (orange), the fitted Gaussian (red),
+   and the fit window (grey). The window also shows the parameters that the map has for the pixel.
 
 .. note::
 
@@ -260,9 +323,9 @@ pixel has an upper limit or no data.
 The result is a dict of 2D arrays with the shape of the cube image, and some other values:
 
 - The main arrays are ``amplitude``, ``continuum``, ``center``, ``sigma``, ``fwhm``, ``area``,
-  ``r_squared``, ``success``, ``is_detection``, and ``is_upper_limit``
-- ``r_squared`` holds the **reduced χ²** of each pixel, not R². It is the **chi2 (fit quality)** map
-- ``success`` is the same as ``is_detection``
+  ``chi2``, ``is_detection``, and ``is_upper_limit``
+- ``chi2`` is the **chi2 (fit quality)** map: the reduced χ² of each pixel
+- ``is_detection`` is the **Success Mask** map
 - ``continuum`` is the mean of the subtracted baseline over the fit window
 - ``fit_window`` and ``noise_window`` are the ranges of the fit
 - ``wave_shift_factor`` is the Doppler shift factor of the cube at the time of the fit

@@ -27,11 +27,6 @@ that holds a 2D image. The two images can have different pixel scales and orient
 
 A file that holds only a cube does not load. Save a slice in the main window, then open that file.
 
-.. image:: ../_static/2dslice_normal.png
-   :alt: 2D viewer with an image loaded, WCS grid, colorbar, and stats panel
-   :align: center
-   :width: 70%
-
 RA and Dec Grid
 ---------------
 
@@ -56,21 +51,11 @@ Scale and Colormap
 The **Scale**, **Colormap**, and **Copy** buttons work as they do in the main window (:doc:`visualization`).
 Each panel has its own settings.
 
-.. image:: ../_static/2d_colormap_dialog.png
-   :alt: The Select Colormap dialog showing available colormaps
-   :align: center
-   :width: 35%
-
 Header
 ------
 
 **Header** lists the keywords of the image. The window also lists every HDU of the file. If you select an HDU
 that holds a 2D image, the panel shows that image.
-
-.. image:: ../_static/2d_header_viewer.png
-   :alt: The FITS Header dialog showing WCS and metadata keywords
-   :align: center
-   :width: 50%
 
 Image Rotation
 ==============
@@ -84,20 +69,29 @@ Image Rotation
 you open the file again. The image needs complete sky coordinates.
 
 .. image:: ../_static/2dslice_rotateCCW90.png
-   :alt: The same slice after a 90 degree counter-clockwise rotation
+   :alt: The S(5) Area map after a 90 degree counter-clockwise rotation
    :align: center
    :width: 55%
 
 The application changes the image and its sky coordinates together, so each position on the sky stays correct:
 
-- The array becomes larger to hold the turned image. The new pixels are ``NaN``
+- The array becomes larger to hold the turned image. The pixels outside the image are ``NaN``
 - The coordinate matrix (``CD`` or ``PC``) turns, and the reference pixel (``CRPIX``) moves with the image
 - Each rotation starts from the loaded image, so two rotations of 30° give the same result as one of 60°
 
+A rotation by 90°, 180°, or 270° only moves the pixels. For any other angle, each old pixel is shared between
+the new pixels by the area that they have in common. The convolution uses the same method
+(``reproject_exact``). The unit of the image (``BUNIT``) sets the value of a new pixel:
+
+- **Flux per pixel** (for example ``erg/s/cm2``): the sum of the shared flux. The total flux of the image stays
+  the same.
+- **Other units** (for example ``MJy/sr``, ``K``, or ``km/s``): the mean by area. A new pixel is ``NaN`` if
+  pixels with a value cover less than half of it.
+
 .. note::
 
-   A rotation by 90°, 180°, or 270° only moves the pixels. A rotation by any other angle interpolates the pixel
-   values. Do not use such an image for a flux total.
+   A rotation by an angle other than 90°, 180°, or 270° makes the image a little smoother, so a sharp peak
+   gets lower. To measure a peak, use the image as you loaded it.
 
 A rotation removes the region and the contours of the panel. To keep the result, click **Save FITS**.
 
@@ -112,17 +106,22 @@ move.
 2. Type **RA (to the east)** and **Dec (to the north)**, in arcseconds
 3. Click **Shift**
 
-Each value is an angle on the sky. If you have a difference between two RA coordinates, multiply it by
-:math:`\cos(\mathrm{Dec})` first.
+Type each shift as a distance on the sky, in arcseconds. The application converts it to RA and Dec.
 
 A line under the rotation shows the total shift, and new values add to it. **Revert** puts back the coordinates
 that the image had when you loaded it. The image needs complete sky coordinates.
+
+.. figure:: ../_static/2d_shift.png
+   :alt: An image after a shift, with the same pixels and new grid coordinates
+   :align: center
+   :width: 55%
+
+   An image after a shift. Only the coordinates of the grid are different.
 
 **Pair Superimposition**, **Pair Convolution**, and a contour from the other image use the new coordinates. A
 shift removes the items that the old coordinates placed:
 
 - The region and the contours of the panel
-- A superimposition on a panel
 - The contours on the other panel that came from this image
 
 **Save FITS** records the total shift in the header (``IFUASHRA`` and ``IFUASHDE``, in arcseconds to the east and
@@ -187,16 +186,16 @@ The values in the file are separated by commas:
 .. code-block:: text
 
    # IFU Analyzer 2D - Contour Export
-   # Image: jw01282-c1024_t029_miri_ch1-long_s3d_gaussian_area_map_H2_S5.fits
+   # Image: jw01282-c1024_t029_miri_ch1-long_s3d_gaussian_area_map.fits
    # Map: Area (AUC)
    # Level unit: erg s-1 cm-2
    # A blank line separates two contour lines.
    # level, x_pixel, y_pixel, RA_deg, Dec_deg
-   5.384847e-18, 17.1140, 1.8860, 67.90620360, 18.20628676
-   5.384847e-18, 17.2131, 2.0000, 67.90619984, 18.20629088
+   6.102785e-18, 17.0729, 1.9271, 67.90620516, 18.20628824
+   6.102785e-18, 17.0735, 2.0000, 67.90620514, 18.20629088
    ...
 
-   5.384847e-18, ...
+   6.102785e-18, ...
 
 Each row is one point of a line, and a blank line ends a line. A file from an earlier version has no blank
 lines. For such a file, **Load Contour...** starts a new line where two points are more than 5 pixels apart.
@@ -213,7 +212,8 @@ Superimposition
 ===============
 
 Superimposition draws several layers in one picture. The **Superimposition** group has
-**Pair Superimposition**, **Clear Superimposition**, and **Batch Superimposition**.
+**Pair Superimposition**, for the images of the two panels, and **Batch Superimposition**, for files. Both open
+a table and draw the picture in a new window.
 
 The application puts each layer at its sky coordinates, and each layer keeps its own pixels, with their size,
 angle, and value. Thus images with different pixel scales show pixels of different sizes. Superimposition does
@@ -248,19 +248,21 @@ lines.
    * - **Shift RA (")**, **Shift Dec (")**
      - A move of the layer to the east and to the north, in arcseconds (see below)
    * - **Rotation**
-     - The angle of the whole picture, in **Batch Superimposition** only (see below)
+     - The angle of the whole picture (see below)
    * - **View**
      - Double-click to draw this row alone in a new window
 
-In **Batch Superimposition**, set **Rotation** in row 1. A positive angle is clockwise. The boxes of the other
-rows are grey and show the same angle, because all layers turn together. The angle stays when you move the
-rows. The rotation turns only the picture, so no pixel value changes. In **Pair Superimposition**, turn the base
-image with the **Rotate** button of its panel.
+Set **Rotation** in row 1. A positive angle is clockwise. The boxes of the other rows are grey and show the same
+angle, because all layers turn together. The rotation turns only the picture, so no pixel value changes.
 
-**Shift RA** and **Shift Dec** move a layer in the picture only. The file and the pixel values do not change.
-Row 1 does not move, so a row with a shift cannot become row 1. A picture with a shift gives the values in its
-lower left corner. ``Row 2`` is a shift from the table, and ``Row 2 image`` is a `Coordinate Shift`_ of the
-image itself. The two add together, so do not type one correction in both places.
+**Shift RA** and **Shift Dec** move a layer in the picture only. The file and the pixel values do not change. A
+picture with a shift gives the values in its lower left corner.
+
+- In **Pair Superimposition**, each row can have a shift, also row 1. The cells start as the shift of the panel,
+  and the value in the cell replaces it
+- In **Batch Superimposition**, row 1 does not move, so a row with a shift cannot become row 1. In the lower left
+  corner, ``Row 2`` is a shift from the table, and ``Row 2 image`` is a `Coordinate Shift`_ that the file has.
+  The two add together, so do not type one correction in both places
 
 **View** shows the row on its own sky coordinates, with its **Alpha** and its shift, so all of its image shows.
 It does not use the field or the angle of row 1, except in the **View** of row 1.
@@ -271,19 +273,46 @@ level is outside the data of its image.
 Pair Superimposition
 --------------------
 
+**Pair Superimposition** overlays the images of the two panels. It does not change the panels.
+
 1. Load an image with sky coordinates in each panel
-2. Click **Pair Superimposition**. The table starts with the left image as the base and the right image on top
-3. If necessary, click **Add Row** to add another layer from one of the two images
-4. Click **Produce**. The layers appear on the panel of row 1, and the grid of that panel turns off. The
-   **Grid** button turns it on again. The **Alpha** of row 1 makes the panel image transparent
+2. Click **Pair Superimposition**. Row 1 is the **Left** image, and row 2 is the **Right** image. The
+   **Rotation** and **Shift** cells start as the rotation and the shifts of the panels
+3. Set the rows. To draw a row as lines, change its **Mode** to **Contour**. **Add Row** adds another layer
+   from one of the two panels. Row 1 is always the **Left** image
+4. Click **Produce**. The picture opens in a new window. Its toolbar saves it
 
-**Produce** hides the contours of that panel, so the picture shows only the rows of the table. To draw contour
-lines, add a **Contour** row. The region of the panel stays on top of the layers. **Produce** and **View** use the
-images that the panels show when you click, so the table can stay open while you load, rotate, or shift an image.
+The contours of the panels are not in the picture. To draw contour lines, use a **Contour** row. **Produce** and
+**View** use the images that the panels have when you click, so the table can stay open while you load another
+image.
 
-**Clear Superimposition** removes the layers, gives the panel image its full opacity, and shows its contours
-again. A new colormap or scale on that panel does the same. A rotation, a shift, or a new image also removes the
-layers.
+This example has the S(5) map as the base, and the S(1) map as contours. This is its table:
+
+.. image:: ../_static/2d_superimposition_table.png
+   :alt: The Pair Superimposition table with the left image as row 1 and the right image as contours in row 2
+   :align: center
+   :width: 100%
+
+.. figure:: ../_static/2d_superimposition_row1.png
+   :alt: The S(5) Area map alone
+   :align: center
+   :width: 60%
+
+   **View** of row 1: the S(5) map.
+
+.. figure:: ../_static/2d_superimposition_row2.png
+   :alt: The contour lines of the S(1) Area map alone
+   :align: center
+   :width: 60%
+
+   **View** of row 2: the contours of the S(1) map.
+
+.. figure:: ../_static/2d_superimposition_result.png
+   :alt: The S(5) map with the red contours of the S(1) map on top
+   :align: center
+   :width: 60%
+
+   The result of **Produce**.
 
 Batch Superimposition
 ---------------------
@@ -330,8 +359,9 @@ Pair Convolution
 1. Load one image in each panel
 2. In the **Convolution** group, click **Pair Convolution**
 3. Check the table. It shows the wavelength, file, pixel scale, original PSF, and kernel width of each image
-4. Click **Convolve**
-5. Save the result, a FITS file with the image and a ``COVERAGE`` extension
+4. Click **Convolve**. The result opens in a new window, with the flux audit under the map. The **Colormap**
+   list and the **Scale** button change how the map looks
+5. To keep the result, click **Save FITS**. The file has the image and a ``COVERAGE`` extension
 
 Batch Convolution
 -----------------
@@ -381,24 +411,28 @@ For each image except the reference:
 
 The rotational diagram **Convolve Maps** and **Run Map** use the same method.
 
-Example: MIRI ch1-long and ch2-long, both in log scale.
+Example: the S(5) map (MIRI ch1-long, 6.9 µm) convolved to the resolution of the S(1) map (ch3-long,
+17 µm). The table shows both images before the convolution:
 
-.. image:: ../_static/miri_ch1_long.png
-   :alt: MIRI ch1-long flux map on its own original pixel grid, log scale
+.. image:: ../_static/2d_convolution_table.png
+   :alt: The Convolve table with the two images, their pixel scales, PSF sizes, and kernel
    :align: center
-   :width: 55%
+   :width: 100%
 
-.. image:: ../_static/miri_ch2_long.png
-   :alt: MIRI ch2-long flux map on its own original pixel grid, log scale
-   :align: center
-   :width: 55%
+The S(5) map before and after the convolution, on the same part of the sky. After it, the map has the larger
+pixels and the lower resolution of the S(1) map:
 
-After **Pair Convolution**, the ch1-long map has the resolution and the grid of the ch2-long map:
+.. list-table::
+   :widths: 50 50
 
-.. image:: ../_static/miri_ch1_ch2_long.png
-   :alt: ch1-long after Pair Convolution, on the grid of ch2-long, log scale
-   :align: center
-   :width: 55%
+   * - .. figure:: ../_static/2d_convolution_original.png
+          :alt: The original S(5) map with small pixels
+
+          Before: the original S(5) map.
+     - .. figure:: ../_static/2d_convolution_result.png
+          :alt: The convolved S(5) map with larger pixels and a smoother source
+
+          After: the convolved S(5) map.
 
 Regions
 =======
@@ -415,8 +449,8 @@ Using the API
 
 The tools of the 2D viewer have functions with the name of the button. The code on this page comes from the
 notebook ``notebooks/api_tutorial.ipynb``, which runs on the sample data in ``docs_data/``. The page
-:doc:`api_tutorial` explains the first lines that every example needs. The maps are the Gaussian Area maps of the
-seven H2 lines of HH30, in ``docs_data/maps/area/``. The examples of a section continue the examples above them.
+:doc:`api_tutorial` explains the first lines that every example needs. The maps are Gaussian Area maps of H2 lines
+of HH30, in ``docs_data/maps/area/``. The examples of a section continue the examples above them.
 
 **Load 2D FITS**
 

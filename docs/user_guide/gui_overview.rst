@@ -114,7 +114,7 @@ which always show.
      - Draw the flux error of each point. This box shows only after you load a spectrum that has an error
        column
    * - **Save Spectrum**
-     - Save the spectrum of the active tab as a text file (:doc:`exporting_data`)
+     - Save the spectrum of the active tab as a text file (:doc:`spectrum_display`)
    * - **Show** (menu)
      - Show or hide groups of lines on the spectrum plot, and the legend box (:doc:`spectrum_display`)
 

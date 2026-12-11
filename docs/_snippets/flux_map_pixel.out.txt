@@ -1,1 +1,1 @@
-Pixel (23, 10) | CO Flux: 6.6419e-16 erg s⁻¹ cm⁻² | Lines Detected: 51
+Pixel (22, 10) | CO Flux: 1.1909e-15 erg s⁻¹ cm⁻² | Lines Detected: 65

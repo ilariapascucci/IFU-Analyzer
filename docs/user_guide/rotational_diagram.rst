@@ -2,7 +2,7 @@
 Rotational Diagram
 ==================
 
-Fit rotational excitation temperatures to a set of line fluxes of H2 or CO. The model has one temperature (1T)
+Find the temperature of H2 or CO gas from the fluxes of its emission lines. The model has one temperature (1T)
 or two temperatures (2T). For H2, the application can also search the ortho-to-para ratio (OPR).
 
 Using the Rotational Diagram Tool
@@ -147,7 +147,11 @@ Click **Run Fit**. The results window shows text and a plot:
 - The y-axis is log\ :sub:`10`\ (N\ :sub:`u` / g\ :sub:`u`)
 
 With **Fit OPR**, the text gives the best OPR and its 1σ range. With an upper limit, the text gives the
-``divergence(s)`` of the sampler (0 is best) and ``max r_hat`` (1.01 or less).
+``divergence(s)`` of the sampler (0 is best) and ``max r_hat`` (1.01 or less). For fluxes from **Calculate
+Fluxes**, the text also says which pixels they used, for example ``Region = polygon`` or
+``Region = whole cube``.
+
+**Save Fit** writes the text and the fit line to a text file.
 
 **Use a Region (optional)**
 
@@ -164,43 +168,103 @@ While a region is active, **Calculate Maps**, **Convolve Maps**, and **Run Map**
 Worked Examples
 ================
 
-These examples use the H2 v=0→0 S(1) to S(7) pure rotational lines (5.5 to 17 µm). The line files are in
+These examples use the H2 v=0→0 pure rotational lines of HH30 (5 to 17 µm). The line files are in
 ``docs_data/lines/``.
 
-.. figure:: ../_static/1TFit.png
-   :alt: 1T rotational diagram fit on seven H2 lines, showing poor agreement at high E_u
-   :width: 100%
+Fluxes from a file
+------------------
 
-   1T fit on all 7 lines: T = 536.6 ± 4.8 K. One line cannot follow the curve, because the points with the
-   highest E\ :sub:`u` are below it. This is why 2T is better here.
+These two fits use the seven lines S(1) to S(7) of ``H2_lines_flux.csv``, a distance of 140 pc, an emitting
+radius of 17.5 au, and an OPR of 3.
+
+.. figure:: ../_static/1TFit.png
+   :alt: 1T rotational diagram fit on seven H2 lines, with the points on a curve around one straight line
+   :width: 80%
+
+   1T fit: T = 535.1 ± 4.8 K. The points make a curve, so one straight line cannot follow them. This is why
+   2T is better here.
 
 .. figure:: ../_static/2TFit.png
-   :alt: 2T rotational diagram fit with OPR fixed at 3, seven H2 lines
+   :alt: 2T rotational diagram fit on the same seven H2 lines, following the points
+   :width: 80%
+
+   2T fit on the same lines: T1 = 273.2 ± 9.6 K and T2 = 862.7 ± 34.1 K. It follows the points.
+
+Fit OPR
+-------
+
+This example uses ``H2_lines_fitOPR.csv``: the five lines S(1) to S(5), each with a flux error of 75%. The
+distance is :math:`10^{-9}` pc and the radius is empty, so N is a number of molecules.
+
+.. figure:: ../_static/rotdiag_fitopr_table.png
+   :alt: The line table with five lines, the Fit OPR box set, and the Advanced grid open
    :width: 100%
 
-   2T fit (OPR fixed at 3) on the same 7 lines: T = 273.3 ± 9.6 K and T = 863.2 ± 34.1 K. It follows the curve.
+   The five lines, with **Fit OPR** checked and **Advanced** open.
 
 .. figure:: ../_static/2TOPRFit.png
-   :alt: 2T rotational diagram fit with OPR fitted, five highest lines, larger error bars
+   :alt: 2T rotational diagram fit with OPR fitted on five lines
+   :width: 80%
+
+   2T fit with **Fit OPR**. The OPR is 1.859 ± 1.072. With only 5 points for a 2T model and the OPR, the
+   uncertainty of T1 is very large (202.7 ± 936.5 K).
+
+Fluxes from Calculate Fluxes
+----------------------------
+
+**Calculate Fluxes** measured the eight H2 lines S(1) to S(8), from **Fetch HITRAN**, in the seven MIRI cubes. The
+distance is 140 pc, the radius is 17.5 au, and the OPR is 3.
+
+.. figure:: ../_static/rotdiag_calc_1T.png
+   :alt: 1T fit on eight measured H2 line fluxes
+   :width: 80%
+
+   1T fit: T = 738.8 ± 7.1 K.
+
+.. figure:: ../_static/rotdiag_calc_2T.png
+   :alt: 2T fit on eight measured H2 line fluxes
+   :width: 80%
+
+   2T fit: T1 = 360.7 ± 13.1 K and T2 = 1228.5 ± 58.9 K.
+
+Fluxes of a region
+------------------
+
+The same eight lines, measured only inside a region that **Draw Region** made on the map of the 17 µm line:
+
+.. figure:: ../_static/rotdiag_region_select.png
+   :alt: A region outlined in green on the flux map of the 17 micrometer line
+   :width: 60%
+
+   The region on the map of the 17.0348 µm line.
+
+.. figure:: ../_static/rotdiag_region_table.png
+   :alt: The line table with the fluxes of the region
    :width: 100%
 
-   2T fit with **Fit OPR**, on the 5 lines with the highest E\ :sub:`u`, with larger flux errors. The OPR is
-   1.859 ± 1.072. With only 5 points for a 2T model and the OPR, the uncertainty of T1 is very large
-   (202.9 ± 937.3 K).
+   The table after **Calculate Fluxes** with the region.
+
+.. figure:: ../_static/rotdiag_region_1T.png
+   :alt: 1T fit on the line fluxes of the region
+   :width: 80%
+
+   1T fit of the region: T = 771.4 ± 7.9 K.
+
+.. figure:: ../_static/rotdiag_region_2T.png
+   :alt: 2T fit on the line fluxes of the region
+   :width: 80%
+
+   2T fit of the region: T1 = 423.8 ± 16.4 K and T2 = 1360.4 ± 92.8 K.
+
+Upper limits
+------------
 
 .. figure:: ../_static/1TULFit.png
    :alt: 1T rotational diagram fit with two upper limits, shown as red downward arrows
-   :width: 100%
+   :width: 80%
 
-   1T fit on the lines of ``H2_lines.csv``, which has no fluxes. **Calculate Fluxes** measured them: 6 lines, 4
-   detections and 2 upper limits (red arrows). T = 394.6 ± 8.4 K. The text gives ``[PyMC: 0 divergence(s), max
-   r_hat = 1.010]``.
-
-.. figure:: ../_static/2TULFit.png
-   :alt: 2T rotational diagram fit with upper limits, shown as red downward arrows
-   :width: 100%
-
-   2T fit on the same data: T = 340.4 ± 17.3 K and T = 1009.7 ± 153.8 K (``max r_hat = 1.010``).
+   1T fit of a faint region. The two lines with the highest energy are too faint to detect, so they are upper
+   limits (red arrows). T = 513.6 ± 17.1 K.
 
 Creating a Rotational Diagram Map
 ===================================
@@ -238,60 +302,133 @@ lines for a 1T fit and 5 for a 2T fit. Each pixel has one status:
 - **Too few lines**: fewer detected lines than the minimum
 - **Fit failed**: enough lines, but the fit did not converge
 
-This example is a map of the H2 S(1) to S(7) lines. The numbers come from an older run. The fit of the summed
-spectrum (the number that **Run Fit** gives) is T = 1721.8 ± 70.1 K and Ncol = 3.57e+18 ± 6.99e+17 cm⁻²:
+This example is a map of the eight lines S(1) to S(8) in the seven MIRI cubes of HH30, at 140 pc with an OPR
+of 3.
+
+.. figure:: ../_static/rotdiag_convolution_table.png
+   :alt: The convolution preview, with the pixel scale and the kernel of each line
+   :width: 100%
+
+   The plan that **Convolve Maps** shows. All maps go to the grid and the resolution of the 17 µm line.
+
+.. figure:: ../_static/rotdiag_maps_table.png
+   :alt: The line table with a View link in the Map and Convolved Map columns
+   :width: 100%
+
+   The table after **Calculate Maps** and **Convolve Maps**.
+
+**A 1T map**
+
+The fit of the summed spectrum (the number that **Run Fit** gives) is T = 738.8 ± 7.1 K and
+Ncol = 1.12e+21 ± 5.52e+19 cm⁻².
 
 .. list-table::
    :header-rows: 1
 
    * - Pixel status
      - Count
-   * - Fitted (104 of them at the highest temperature of that run)
-     - 630 (21.6%)
+   * - Fitted
+     - 370 (27.1%)
    * - Not fitted: no data
-     - 1,479
+     - 221
    * - Not fitted: too few lines (fewer than 3 detections)
-     - 806
+     - 774
    * - Not fitted: fit failed
      - 0
 
 .. figure:: ../_static/rotdiagmap_temp.png
-   :alt: Per-pixel temperature map, most pixels between 1000-2500 K
-   :width: 100%
+   :alt: Temperature map of the 1T fit, hottest near the center of the source
+   :width: 80%
 
-   Temperature map. The median of the fitted pixels is 1892.4 K (standard deviation 587.1 K, range 629.8 to 3000
-   K). The highest temperature that the fit allows is now 10000 K, so a new run can show higher values.
+   Temperature map. The median of the fitted pixels is 499.6 K (standard deviation 170.6 K, range 93.1 to
+   877.6 K).
 
 .. figure:: ../_static/rotdiagmap_colden_log.png
-   :alt: Per-pixel column density map, log scale
-   :width: 100%
+   :alt: Column density map of the 1T fit, log scale
+   :width: 80%
 
-   Column density (N\ :sub:`u`) map, log scale. Median 2.054e+15 cm⁻² (range 8.196e+13 to 3.803e+17 cm⁻²).
+   Column density (N\ :sub:`u`) map, log scale. Median 3.966e+18 cm⁻² (range 1.048e+18 to 1.424e+21 cm⁻²).
 
 .. figure:: ../_static/rotdiagmap_temperr_log.png
-   :alt: Per-pixel temperature uncertainty map
-   :width: 100%
+   :alt: Temperature uncertainty map of the 1T fit
+   :width: 80%
 
-   Temperature uncertainty (dT), log scale.
+   Temperature uncertainty (dT).
 
 .. figure:: ../_static/rotdiagmap_coldenerr_log.png
-   :alt: Per-pixel column density uncertainty map
-   :width: 100%
+   :alt: Column density uncertainty map of the 1T fit, log scale
+   :width: 80%
 
    Column density uncertainty (dN\ :sub:`u`), log scale.
 
 .. figure:: ../_static/rotdiagmap_lines.png
-   :alt: Per-pixel count of lines used in the fit
-   :width: 100%
+   :alt: Number of lines used at each fitted pixel
+   :width: 80%
 
-   Lines used at each fitted pixel. Median 5.0 (range 3 to 6). The diamond shape comes from the rotated field of
-   view of the cube.
+   Lines used at each fitted pixel. Median 4.0 (range 3 to 8).
 
 .. figure:: ../_static/rotdiagmap_success.png
-   :alt: Fit mask, white where a pixel was fitted, black where it wasn't
-   :width: 100%
+   :alt: Fit mask, white where a pixel was fitted, black where it was not
+   :width: 80%
 
    Fit mask: white pixels were fitted, black pixels were not.
+
+**A 2T map**
+
+A 2T map of the same lines has two maps of each quantity: one for T1 (lower) and one for T2 (higher). The fit of
+the summed spectrum is T1 = 360.7 ± 13.1 K and T2 = 1228.5 ± 58.9 K.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Pixel status
+     - Count
+   * - Fitted (21 of them at the highest temperature that the fit allows, 10000 K)
+     - 174 (12.7%)
+   * - Not fitted: no data
+     - 221
+   * - Not fitted: too few lines (fewer than 5 detections)
+     - 970
+   * - Not fitted: fit failed
+     - 0
+
+.. figure:: ../_static/rotdiagmap_2T_temp.png
+   :alt: The T1 and T2 temperature maps
+   :width: 100%
+
+   Temperature maps. The median of T1 is 434.6 K (range 11.0 to 648.4 K). The median of T2 is 1357.0 K
+   (range 370.9 to 10000.0 K).
+
+.. figure:: ../_static/rotdiagmap_2T_colden_log.png
+   :alt: The column density maps of the two components, log scale
+   :width: 100%
+
+   Column density maps, log scale.
+
+.. figure:: ../_static/rotdiagmap_2T_temperr.png
+   :alt: The temperature uncertainty maps of the two components, almost all black
+   :width: 100%
+
+   Temperature uncertainty maps. A few pixels have a very large uncertainty, so on a linear scale the other
+   pixels look black.
+
+.. figure:: ../_static/rotdiagmap_2T_coldenerr_log.png
+   :alt: The column density uncertainty maps of the two components, log scale
+   :width: 100%
+
+   Column density uncertainty maps, log scale.
+
+.. figure:: ../_static/rotdiagmap_2T_lines.png
+   :alt: Number of lines used at each pixel of the 2T map
+   :width: 100%
+
+   Lines used at each fitted pixel.
+
+.. figure:: ../_static/rotdiagmap_2T_success.png
+   :alt: Fit mask of the 2T map
+   :width: 100%
+
+   Fit mask.
 
 **Inspecting a Single Pixel**
 
@@ -299,10 +436,16 @@ Click a pixel on a map. The application fits that pixel again from the line maps
 the same type of plot as **Run Fit**.
 
 .. figure:: ../_static/rotdiagmap_pixel.png
-   :alt: Rotational diagram fit for a single pixel, 6 detected lines
-   :width: 100%
+   :alt: 1T rotational diagram of pixel (15, 11) with eight lines
+   :width: 80%
 
-   Pixel (21, 21): T = 1571.5 ± 53.5 K, Ncol = 1.10e+17 ± 1.99e+16 cm⁻², with 6 lines.
+   Pixel (15, 11) of the 1T map: T = 876.6 ± 10.6 K, Ncol = 8.52e+18 ± 4.47e+17 cm⁻², with 8 lines.
+
+.. figure:: ../_static/rotdiagmap_2T_pixel.png
+   :alt: 2T rotational diagram of pixel (15, 11)
+   :width: 80%
+
+   The same pixel of the 2T map: T1 = 487.8 ± 28.5 K and T2 = 1369.7 ± 93.5 K.
 
 Using the API
 ==============
@@ -350,15 +493,25 @@ the lines raises ``ValueError``.
 .. literalinclude:: ../_snippets/save_diagram.py
    :language: python
 
+``fit_opr=True`` searches for the OPR. This is the **Fit OPR** example above, in a script:
+
+.. literalinclude:: ../_snippets/fit_opr.py
+   :language: python
+
+.. literalinclude:: ../_snippets/fit_opr.out.txt
+   :language: text
+   :caption: Output
+
 .. important::
 
    A 2T fit with fewer than 5 lines raises ``ValueError``. So does ``fit_opr`` with too few detections.
 
 **Run Map, step by step**
 
-This example does the buttons of the window one after the other for the seven H2 lines S(1) to S(7) of HH30. The
-lines are in seven MIRI cubes, so the cubes have different pixel scales. The example takes some minutes.
-``load_line_fluxes`` reads ``H2_lines.csv``, and each line gets the cube that covers it:
+This example does the buttons of the window one after the other for the H2 lines of HH30. The lines are in seven
+MIRI cubes, so the cubes have different pixel scales. The example takes some minutes. ``load_line_fluxes`` reads
+``H2_lines.csv`` (S(1) to S(7), for **Calculate Fluxes**). ``fetch_hitran_lines`` is **Fetch HITRAN**, and it
+gives S(1) to S(8) for the maps. Each line gets the cube that covers it:
 
 .. literalinclude:: ../_snippets/rotmap_lines.py
    :language: python

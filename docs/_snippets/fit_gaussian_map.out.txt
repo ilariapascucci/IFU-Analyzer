@@ -1,2 +1,2 @@
-center 6.90991 um, FWHM 0.00196 um, R2 0.9935
-596 detections in 1287 pixels
+center 6.90991 um, FWHM 0.00207 um, R2 0.9922
+522 detections in 1287 pixels

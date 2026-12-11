@@ -1,5 +1,5 @@
 ==================================================
-ROTATIONAL DIAGRAM ANALYSIS RESULTS -- PIXEL (14, 3)
+ROTATIONAL DIAGRAM ANALYSIS RESULTS -- PIXEL (15, 11)
 ==================================================
 
 Emitting area = one pixel
@@ -7,8 +7,8 @@ Distance = 140 pc
 OPR = 3.00 (fixed)
 
 --- 1T FIT ---
-T = 355.5 ± 24.9 K
-Ncol = 4.98e+18 ± 1.47e+18 cm⁻²
+T = 876.6 ± 10.6 K
+Ncol = 8.52e+18 ± 4.47e+17 cm⁻²
 
-Lines used: 3
+Lines used: 8
 ==================================================

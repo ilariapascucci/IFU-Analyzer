@@ -181,7 +181,7 @@ def build_custom_anchors(cube_data, anchor_wavelengths, half_width_sigma=DEFAULT
 
 
 def fit_continuum_cube(cube, wavelength, continuum_params=None, anchors=None, n_jobs=None,
-                       progress_callback=None, cancel_event=None):
+                       progress_callback=None, cancel_event=None, region_mask=None):
     """
     Fit a continuum at every pixel of a cube, automatic or from anchors.
     Rows run in separate processes. A pixel without enough valid data stays NaN.
@@ -196,6 +196,7 @@ def fit_continuum_cube(cube, wavelength, continuum_params=None, anchors=None, n_
         n_jobs (int): Number of worker processes. Defaults to auto-detect CPUs, capped by memory
         progress_callback (callable): Optional progress_callback(current, total), in pixels
         cancel_event (threading.Event): Optional event. When set, the run stops and returns None
+        region_mask (array): Optional boolean mask, shape (n_y, n_x). Only its True pixels are fitted
 
     Returns:
         result (tuple or None): (continuum_cube, n_failed), or None if cancelled.
@@ -203,7 +204,8 @@ def fit_continuum_cube(cube, wavelength, continuum_params=None, anchors=None, n_
             n_failed is the number of pixels that have data but got no continuum.
 
     Raises:
-        ValueError: if cube is not 3D, or wavelength does not match its first axis
+        ValueError: if cube is not 3D, wavelength does not match its first axis, or region_mask
+            has another size than the image or no pixel
     """
     if cube.ndim != 3:
         raise ValueError(f"Expected a 3D cube, got {cube.ndim}D")
@@ -211,6 +213,12 @@ def fit_continuum_cube(cube, wavelength, continuum_params=None, anchors=None, n_
     n_wave, n_y, n_x = cube.shape
     if len(wavelength) != n_wave:
         raise ValueError(f"Wavelength length {len(wavelength)} does not match cube spectral axis {n_wave}")
+    if region_mask is not None:
+        region_mask = np.asarray(region_mask, dtype=bool)
+        if region_mask.shape != (n_y, n_x):
+            raise ValueError(f"The region mask is {region_mask.shape}, and the image of the cube is {(n_y, n_x)}.")
+        if not region_mask.any():
+            raise ValueError("The region has no pixel.")
 
     if anchors is not None:
         row_worker, worker_arg = _custom_row_worker, anchors
@@ -218,8 +226,9 @@ def fit_continuum_cube(cube, wavelength, continuum_params=None, anchors=None, n_
         row_worker, worker_arg = _continuum_row_worker, continuum_params
 
     continuum_cube = np.full(cube.shape, np.nan, dtype=np.float32)
-    total_pixels = n_y * n_x
+    total_pixels = n_y * n_x if region_mask is None else int(region_mask.sum())
     completed = 0
+    rows_done = 0
     n_failed = 0
     cancelled = False
 
@@ -235,6 +244,10 @@ def fit_continuum_cube(cube, wavelength, continuum_params=None, anchors=None, n_
         while (next_row < n_y or pending) and not cancelled:
             while next_row < n_y and len(pending) < max_in_flight:
                 spectra_row = np.asarray(cube[:, next_row, :])
+                if region_mask is not None:
+                    # A pixel with no data is skipped, so it stays NaN and does not count as failed.
+                    spectra_row = spectra_row.copy()
+                    spectra_row[:, ~region_mask[next_row]] = np.nan
                 pending.add(ex.submit(row_worker, next_row, spectra_row, wavelength, worker_arg))
                 next_row += 1
             done, pending = wait(pending, return_when=FIRST_COMPLETED)
@@ -242,10 +255,11 @@ def fit_continuum_cube(cube, wavelength, continuum_params=None, anchors=None, n_
                 row_idx, row_continuum, row_failed = fut.result()
                 continuum_cube[:, row_idx, :] = row_continuum
                 n_failed += row_failed
-                completed += n_x
+                completed += n_x if region_mask is None else int(region_mask[row_idx].sum())
+                rows_done += 1
                 if progress_callback:
                     progress_callback(completed, total_pixels)
-                if completed % (n_x * 5) == 0:
+                if rows_done % 5 == 0:
                     print(f"  Progress: {completed}/{total_pixels} pixels ({100*completed/total_pixels:.1f}%)")
             if cancel_event is not None and cancel_event.is_set():
                 cancelled = True
@@ -291,7 +305,7 @@ def _write_cube_fits(data, header, instrument, output_path, history):
 
 def export_continuum_cubes(cube_data, continuum_path, contsub_path, continuum_params=None,
                            anchor_wavelengths=None, n_jobs=None, progress_callback=None,
-                           cancel_event=None):
+                           cancel_event=None, region_mask=None):
     """
     Fit the continuum at every pixel, then write the continuum cube and the continuum-subtracted cube.
     The subtracted cube is the original cube minus the continuum cube, so the two always sum to the original.
@@ -307,6 +321,8 @@ def export_continuum_cubes(cube_data, continuum_path, contsub_path, continuum_pa
         n_jobs (int): Number of worker processes. Defaults to auto-detect CPUs, capped by memory
         progress_callback (callable): Optional progress_callback(current, total), in pixels
         cancel_event (threading.Event): Optional event. When set, the run stops and nothing is written
+        region_mask (array): Optional boolean mask, shape (n_y, n_x). The pixels outside it are NaN
+            in both cubes
 
     Returns:
         n_failed (int or None): Number of pixels that have data but got no continuum.
@@ -330,9 +346,12 @@ def export_continuum_cubes(cube_data, continuum_path, contsub_path, continuum_pa
                           + ", ".join(f"{k}={v}" for k, v in continuum_params.items())]
     else:
         method_history = ["Automatic continuum parameters: defaults"]
+    if region_mask is not None:
+        method_history = method_history + [f"Region of {int(np.sum(region_mask))} pixels. "
+                                           "The pixels outside it are NaN."]
 
     result = fit_continuum_cube(cube_data.cube, cube_data.wavelength, continuum_params, anchors,
-                                n_jobs, progress_callback, cancel_event)
+                                n_jobs, progress_callback, cancel_event, region_mask)
     if result is None:
         return None
     continuum_cube, n_failed = result

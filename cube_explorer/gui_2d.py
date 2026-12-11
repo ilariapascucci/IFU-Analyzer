@@ -32,8 +32,9 @@ from .gui import CollapsibleButtonGroup, build_group_bar
 from .gui_sizing import fit_to_screen, ResponsiveButtonColumn
 from .visualization import SlicePlotter, apply_wcs_grid, hide_wcs_grid
 from .scale_dialog import ScaleSettings, build_norm
+from .convolution_result_window import ConvolutionResultWindow
 from .superimposition_dialog import (
-    SuperimpositionWindow, PairSuperimpositionWindow, check_layers, draw_layers,
+    SuperimpositionWindow, PairSuperimpositionWindow,
 )
 from .table_export import (
     contour_line_arrays, contour_segments, contour_source_lines, read_contour_groups, save_contour_file,
@@ -45,13 +46,13 @@ from .gui_mixins import DualPanelViewMixin, confirm_convolution_preview
 from .icon_loader import set_button_icon
 from .utils import (
     detect_instrument, detect_instrument_from_header, psf_fwhm_arcsec, get_pixel_size_arcsec, make_2d_wcs,
-    is_per_pixel_flux_unit, wcs_footprints_overlap, rotate_image_with_header,
+    is_per_pixel_flux_unit, wcs_footprints_overlap, rotate_image_with_header, rotated_header,
     ROTATION_KEY, header_rotation,
     SHIFT_RA_KEY, SHIFT_DEC_KEY, header_shift, shift_image_header,
     select_2d_image, CubeFileError, viewer_wcs, contour_levels, check_levels_inside_data,
 )
 from .unit_converter import clean_flux_unit, is_per_solid_angle_unit, has_sky_keywords, sky_wcs_problem
-from .fits_export import build_resample_header, build_coverage_extension, write_fits_product
+from .fits_export import build_resample_header, write_fits_product
 from .convolve_reproject import (
     EmptyConvolutionError,
     convolution_flux_totals,
@@ -793,17 +794,10 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
 
         self.pair_superimposition_btn = QPushButton("Pair Superimposition")
         self.pair_superimposition_btn.setToolTip(
-            "Draw one panel's image as a colormap or as contours over the other panel,\n"
-            "matched by sky coordinates."
+            "Draw the two panels over each other in a new window, matched by sky\n"
+            "coordinates. The left panel is the base. Rotation and Shift can be edited."
         )
         self.pair_superimposition_btn.clicked.connect(self._open_pair_superimposition_window)
-
-        # On only while a panel shows a superimposed layer.
-        self.clear_superimposition_btn = QPushButton("Clear Superimposition")
-        self.clear_superimposition_btn.setToolTip(
-            "Remove the superimposed layers from the panels, and show the panel contours again.")
-        self.clear_superimposition_btn.setEnabled(False)
-        self.clear_superimposition_btn.clicked.connect(self._clear_superimposition)
 
         self.batch_superimposition_btn = QPushButton("Batch Superimposition")
         self.batch_superimposition_btn.setToolTip(
@@ -816,10 +810,10 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         self.convolution_group.add_button(self.batch_convolution_btn)
         self.superimposition_group = CollapsibleButtonGroup("Superimposition")
         self.superimposition_group.add_button(self.pair_superimposition_btn)
-        self.superimposition_group.add_button(self.clear_superimposition_btn)
         self.superimposition_group.add_button(self.batch_superimposition_btn)
         self._pair_superimposition_window = None
         self._batch_superimposition_window = None
+        self._convolution_windows = []
 
     def _make_rotate_button(self, target):
         """Build a square button that opens the rotation dialog for one panel.
@@ -947,7 +941,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         header = (self.base_header_left if is_left else self.base_header_right).copy()
         turned = self.cum_angle_left if is_left else self.cum_angle_right
         if turned:
-            header = rotate_image_with_header(base_image, header, turned)[1]
+            header = rotated_header(base_image.shape, header, turned)
         if any(shift):
             header = shift_image_header(header, *shift)
         return header
@@ -973,7 +967,6 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             self.header_left = header
         else:
             self.header_right = header
-        self._clear_superimposition()
         self._remove_contours_from_other_panel("right" if target == "left" else "left")
         self.rebuild_axes(target, header)
         self.clear_region(target)
@@ -1421,7 +1414,6 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             self.slice2_canvas.draw()
             self.last_contour_right_img = None
             self.last_contour_right_level = None
-        self._update_clear_superimposition_button()
 
     def _save_contour_txt(self, target):
         """Write the coordinates of every contour set on a panel to a text/CSV file.
@@ -1558,13 +1550,17 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             traceback.print_exc()
 
     def _read_pair_panels(self):
-        """Give the two panel images as they are now, for Pair Superimposition.
+        """Give the two images of the panels as they were loaded, with the rotation and the shift
+        that each panel added. Pair Superimposition applies the rotation and the shift again from
+        the table, so the loaded image and header are used, and no change stacks.
 
         Args:
             None
 
         Returns:
-            panels (dict): The keys 'left' and 'right', each with the image, wcs, header and filename.
+            panels (dict): The keys 'left' and 'right', each with the image, wcs, header and
+                filename of the loaded file, the rotation (degrees, clockwise) and the shift
+                (RA east, Dec north, in arcseconds) that the panel added to it.
 
         Raises:
             ValueError: A panel has no image, or its image has no complete sky coordinates.
@@ -1572,21 +1568,23 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         if self.image_left is None or self.image_right is None:
             raise ValueError("Load an image in BOTH panels before superimposing.")
         panels = {}
-        for side, image, wcs, header, filename in (
-                ("left", self.image_left, self.wcs_left, self.header_left, self.filename_left),
-                ("right", self.image_right, self.wcs_right, self.header_right, self.filename_right)):
+        for side, image, header, filename, turned in (
+                ("left", self.base_image_left, self.base_header_left, self.filename_left, self.cum_angle_left),
+                ("right", self.base_image_right, self.base_header_right, self.filename_right, self.cum_angle_right)):
+            problem = sky_wcs_problem(header)
+            wcs = None if problem is not None else make_2d_wcs(header)
             if wcs is None or not wcs.has_celestial:
-                problem = self.sky_problem_left if side == "left" else self.sky_problem_right
                 raise ValueError(
                     "Both images must have complete sky coordinates to superimpose.\n\n"
                     f"{filename or side + ' panel'}: {problem or 'The header has no sky coordinates.'}")
-            panels[side] = {"image": image, "wcs": wcs, "header": header,
-                            "filename": filename or f"{side} panel"}
+            panels[side] = {"image": np.asarray(image, dtype=float), "wcs": wcs, "header": header,
+                            "filename": filename or f"{side} panel", "rotation": float(turned),
+                            "shift": tuple(self.panel_shift[side])}
         return panels
 
     def _open_pair_superimposition_window(self):
         """Open the Pair Superimposition window for the two images that the panels show.
-        An older Pair window is closed, so the window starts with the default rows.
+        An older Pair window is closed, so the window starts with the values of the panels.
 
         Args:
             None
@@ -1595,8 +1593,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             None
         """
         try:
-            window = PairSuperimpositionWindow(
-                self._read_pair_panels, self._draw_pair_superimposition, parent=self)
+            window = PairSuperimpositionWindow(self._read_pair_panels, parent=self)
         except ValueError as error:
             QMessageBox.warning(self, "Superimposition Error", str(error))
             return
@@ -1624,171 +1621,6 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         self._batch_superimposition_window.show()
         self._batch_superimposition_window.raise_()
         self._batch_superimposition_window.activateWindow()
-
-    def _superimposition_artists(self, plotter):
-        """Find the images, contour sets and shift note that Pair Superimposition drew on a panel.
-
-        Args:
-            plotter (SlicePlotter): Panel plotter to search.
-
-        Returns:
-            artists (list): The artists that carry the superimposition mark.
-        """
-        if plotter.ax is None:
-            return []
-        return [artist for artist in list(plotter.ax.images) + list(plotter.ax.collections) + list(plotter.ax.texts)
-                if getattr(artist, "_is_superimposition", False)]
-
-    def _panels_with_superimposition(self):
-        """Find the panels that Pair Superimposition changed.
-
-        Args:
-            None
-
-        Returns:
-            panels (list): Names of the panels, 'left' or 'right', with a layer, a faded image or a hidden contour.
-        """
-        return [side for side, plotter in (("left", self.slice1_plotter), ("right", self.slice2_plotter))
-                if self._superimposition_artists(plotter) or self._faded_base_images(plotter)
-                or self._hidden_contours(plotter)]
-
-    def _hidden_contours(self, plotter):
-        """Find the panel contours that Pair Superimposition hid.
-
-        Args:
-            plotter (SlicePlotter): Panel plotter to search.
-
-        Returns:
-            artists (list): The contour artists to show again.
-        """
-        return [artist for artist in self._contour_artists(plotter)
-                if getattr(artist, "_hidden_by_superimposition", False)]
-
-    def _faded_base_images(self, plotter):
-        """Find the panel image that Pair Superimposition made transparent.
-
-        Args:
-            plotter (SlicePlotter): Panel plotter to search.
-
-        Returns:
-            artists (list): The images that carry the opacity to give back.
-        """
-        if plotter.ax is None:
-            return []
-        return [artist for artist in plotter.ax.images if hasattr(artist, "_alpha_before_superimposition")]
-
-    def _update_clear_superimposition_button(self):
-        """Turn Clear Superimposition on when a panel shows a superimposition, and off when none does.
-
-        Args:
-            None
-
-        Returns:
-            None
-        """
-        self.clear_superimposition_btn.setEnabled(bool(self._panels_with_superimposition()))
-
-    def _remove_superimposition_layers(self):
-        """Remove the superimposition from every panel that shows one.
-
-        Args:
-            None
-
-        Returns:
-            panels (list): Names of the panels that had a superimposition.
-        """
-        sides = self._panels_with_superimposition()
-        for side in sides:
-            self._restore_panel(self.slice1_plotter if side == "left" else self.slice2_plotter)
-        return sides
-
-    def _restore_panel(self, plotter):
-        """Take the superimposed layers off one panel, and show its own image and contours again.
-
-        Args:
-            plotter (SlicePlotter): Panel plotter to restore.
-
-        Returns:
-            None
-        """
-        for artist in self._superimposition_artists(plotter):
-            artist.remove()
-        for artist in self._faded_base_images(plotter):
-            artist.set_alpha(artist._alpha_before_superimposition)
-            del artist._alpha_before_superimposition
-        # The newest contour is in this list twice, so the mark is set to False and not deleted.
-        for artist in self._hidden_contours(plotter):
-            artist.set_visible(True)
-            artist._hidden_by_superimposition = False
-
-    def _clear_superimposition(self):
-        """Remove the superimposed layers from the panels, and show the hidden contours again.
-        The rotation, region, color map and scale stay.
-
-        Args:
-            None
-
-        Returns:
-            None
-        """
-        for side in self._remove_superimposition_layers():
-            plotter = self.slice1_plotter if side == "left" else self.slice2_plotter
-            canvas = self.slice1_canvas if side == "left" else self.slice2_canvas
-            plotter.ax.set_aspect('equal')
-            canvas.draw()
-        self._update_clear_superimposition_button()
-
-    def _draw_pair_superimposition(self, images, rows):
-        """Draw the rows after row 1 on the panel of row 1, and hide the contours of that panel.
-        An earlier Produce is cleared first. If a row fails, no layer of this call stays.
-
-        Args:
-            images (dict): The keys 'left' and 'right', each with the image data of that panel.
-            rows (list): SuperimpositionRow objects. The source of row 1 names the base panel.
-
-        Returns:
-            None
-
-        Raises:
-            ValueError: There is no row, row 1 is not an Image row, or a row cannot be drawn.
-        """
-        if not rows:
-            raise ValueError("There is no row to draw.")
-        # Checked before anything changes, so a refused Produce keeps the earlier layers.
-        check_layers(images, rows)
-        side = rows[0].source
-        plotter = self.slice1_plotter if side == "left" else self.slice2_plotter
-        canvas = self.slice1_canvas if side == "left" else self.slice2_canvas
-        ax = plotter.ax
-        self._clear_superimposition()
-        xlim, ylim = ax.get_xlim(), ax.get_ylim()
-        before = set(ax.images) | set(ax.collections)
-        base_images = list(ax.images)
-        try:
-            artists = draw_layers(ax, images, rows)
-        except Exception:
-            for artist in (set(ax.images) | set(ax.collections)) - before:
-                artist.remove()
-            canvas.draw()
-            self._update_clear_superimposition_button()
-            raise
-        for artist in artists:
-            artist._is_superimposition = True
-        # The panel shows only what the table says, so its own contours are hidden until Clear.
-        for artist in self._contour_artists(plotter):
-            if hasattr(artist, "set_visible"):
-                artist.set_visible(False)
-                artist._hidden_by_superimposition = True
-        if rows[0].alpha < 1.0:
-            for artist in base_images:
-                artist._alpha_before_superimposition = artist.get_alpha()
-                artist.set_alpha(rows[0].alpha)
-        # The white grid lines hide the colors of a superimposition. The Grid button brings them back.
-        (self.grid_btn_l if side == "left" else self.grid_btn_r).setChecked(False)
-        ax.set_xlim(xlim)
-        ax.set_ylim(ylim)
-        canvas.draw()
-        self._update_clear_superimposition_button()
 
     def _make_source_label(self):
         """Make the line above a panel that names its instrument, map and file.
@@ -2330,7 +2162,6 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         scale_settings = self.slice1_scale if target == 'left' else self.slice2_scale
 
         ax = plotter.ax
-        self._restore_panel(plotter)
         # Contours stay on the axes. Every other collection and line is drawn again.
         kept = self._contour_artists(plotter)
         for artist in list(ax.images):
@@ -2374,8 +2205,6 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             self.slice1_canvas.draw()
         else:
             self.slice2_canvas.draw()
-        # The redraw removed any superimposition on this panel.
-        self._update_clear_superimposition_button()
 
     def _apply_grid_state(self, target):
         """Show or hide the RA/Dec grid on a panel, as its grid button says.
@@ -2695,29 +2524,24 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
                 line_header=fine_header,
             )
 
-            fname, _ = save_file_name(
-                self, "Save Convolved FITS", filter="FITS (*.fits)")
-            if fname:
-                if not fname.lower().endswith(".fits"):
-                    fname += ".fits"
-                write_fits_product(fname, result_img, out_header,
-                                   extensions=[build_coverage_extension(coverage)])
-
-                in_total, out_total = convolution_flux_totals(fine_img, fine_header, result_img, ref_header)
-                audit_unit = f"{bunit} x sr" if is_per_solid_angle_unit(bunit) else bunit
-                ratio = (out_total / in_total) if in_total != 0 else float('nan')
-                QApplication.restoreOverrideCursor()
-                QMessageBox.information(
-                    self, "Saved",
-                    f"Saved to:\n{fname}\n\n"
-                    f"Flux audit ({audit_unit}):\n"
-                    f"  Input  total : {in_total:.4e}\n"
-                    f"  Output total : {out_total:.4e}\n"
-                    f"  Ratio out/in : {ratio:.6f}\n"
-                    f"  (1.000000 means flux is exactly conserved.)"
-                )
-            else:
-                QApplication.restoreOverrideCursor()
+            in_total, out_total = convolution_flux_totals(fine_img, fine_header, result_img, ref_header)
+            audit_unit = f"{bunit} x sr" if is_per_solid_angle_unit(bunit) else bunit
+            ratio = (out_total / in_total) if in_total != 0 else float('nan')
+            audit_text = (
+                f"The {conv_side} image ({conv_wl:.4f} µm) is convolved to the PSF of the {ref_side} image "
+                f"({ref_wl:.4f} µm). Sigma of the kernel: {sigma_arcsec:.4f}\"\n"
+                f"Flux audit ({audit_unit}): input total {in_total:.4e}, output total {out_total:.4e}, "
+                f"ratio out/in {ratio:.6f} (1.000000 means flux is exactly conserved)."
+            )
+            source_name = self.filename_left if conv_side == "left" else self.filename_right
+            stem = os.path.splitext(os.path.basename(source_name or "convolved"))[0]
+            window = ConvolutionResultWindow(
+                f"Convolved: {source_name or conv_side + ' panel'}", result_img, out_header, coverage,
+                audit_text, default_name=f"{stem}_convolved.fits")
+            QApplication.restoreOverrideCursor()
+            self._convolution_windows.append(window)
+            window.show()
+            window.raise_()
 
         except Exception as e:
             QApplication.restoreOverrideCursor()

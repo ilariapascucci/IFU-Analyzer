@@ -11,8 +11,9 @@ from .flux_map_extractor import fit_auto_continuum
 from .continuum_dialog import ContinuumParametersDialog
 from .line_catalog import lines_to_catalog
 from .species_dialog import SpeciesDialog
-from .unit_converter import extract_units, clean_flux_unit
+from .unit_converter import extract_units
 from .utils import take_resolution_notes
+from .visualization import spectrum_axis_label
 
 class GuiFluxMapMixin:
     """
@@ -102,7 +103,10 @@ class GuiFluxMapMixin:
             params_match = (
                 self.flux_map_params_cache.get('wave_min') == wave_min and
                 self.flux_map_params_cache.get('wave_max') == wave_max and
-                self.flux_map_params_cache.get('continuum_params') == self.flux_map_continuum_params
+                self.flux_map_params_cache.get('continuum_params') == self.flux_map_continuum_params and
+                # A Doppler shift of the Full spectrum changes the wavelengths, so the old map is not valid.
+                np.array_equal(np.asarray(self.flux_map_params_cache.get('wavelength'), dtype=float),
+                               np.asarray(self.cube_data.wavelength, dtype=float))
             )
             selection_match = getattr(self, 'flux_map_hitran_cache', None) == self._flux_map_selection()
             
@@ -120,7 +124,7 @@ class GuiFluxMapMixin:
                         self.flux_map_result_cache['detection_map'],
                         header=self.flux_map_result_cache.get('header'),
                         wave_range=self.flux_map_result_cache.get('wave_range'),
-                        wavelength=getattr(self, 'flux_map_wavelength', None),
+                        wavelength=self.flux_map_params_cache['wavelength'],
                         cube_data=self.cube_data,
                         target_catalog=getattr(self, 'flux_map_catalog', None),
                         contam_catalog=getattr(self, 'flux_map_contam_catalog', None),
@@ -221,10 +225,11 @@ class GuiFluxMapMixin:
         ax = fig.add_subplot(111)
         # Raw spectrum + fitted continuum (pixel-inspect style) lets you judge
         # the continuum fit before committing to the full extraction.
-        ax.plot(spectrum_wave, spectrum_flux, 'k-', linewidth=1.2, label='Spectrum', alpha=0.8)
+        ax.plot(spectrum_wave, self.cube_data.to_spectrum_units(spectrum_flux), 'k-', linewidth=1.2,
+                label='Spectrum', alpha=0.8)
         if continuum is not None and not np.all(np.isnan(continuum)):
-            ax.plot(spectrum_wave, continuum, color='orange', linestyle='--', linewidth=1.8,
-                    label='Continuum', alpha=0.8)
+            ax.plot(spectrum_wave, self.cube_data.to_spectrum_units(continuum), color='orange', linestyle='--',
+                    linewidth=1.8, label='Continuum', alpha=0.8)
 
         wave_min, wave_max = float(self.min_wave_input.text()), float(self.max_wave_input.text())
         for line in lines:
@@ -235,8 +240,7 @@ class GuiFluxMapMixin:
                 ax.axvline(float(wave), color='red', alpha=0.3, linewidth=1)
         
         ax.set_xlabel('Wavelength (μm)')
-        flux_unit = clean_flux_unit(self.cube_data.flux_unit) if self.cube_data.flux_unit else ''
-        ax.set_ylabel(f'Flux ({flux_unit})' if flux_unit else 'Flux')
+        ax.set_ylabel(spectrum_axis_label(self.cube_data))
         ax.set_title(f'{species_label} Line Positions ({len(lines)} lines)')
         ax.grid(True, alpha=0.3)
         ax.legend()
@@ -322,6 +326,7 @@ class GuiFluxMapMixin:
             'wave_min': float(self.min_wave_input.text()),
             'wave_max': float(self.max_wave_input.text()),
             'continuum_params': self.flux_map_continuum_params,
+            'wavelength': self.flux_map_wavelength,
         }
 
         results_dialog = FluxMapResultsDialog(

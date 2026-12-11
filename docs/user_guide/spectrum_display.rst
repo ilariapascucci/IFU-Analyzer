@@ -55,18 +55,18 @@ not change the Full tab or the Right tab.
 
 A button stays pressed while its state is active for the tab that you see.
 
-This is a preview of 200 km/s on the Full tab. The orange line is the preview, over the total spectrum
+This is a preview of 500 km/s on the Full tab. The orange line is the preview, over the total spectrum
 without a shift:
 
 .. image:: /_static/shift_preview.png
-   :alt: Total Spectrum with an orange 200 km/s Doppler shift preview overlaid
+   :alt: Total Spectrum with an orange 500 km/s Doppler shift preview overlaid
 
 The application multiplies the wavelengths: :math:`\lambda_\mathrm{new} = \lambda / (1 + v/c)`. A new shift
 adds to the shift that the tab already has. It does not start again from the original wavelengths.
 
 After you click **Apply Shift**, the application draws the spectrum of the tab at the new wavelengths. The
-legend shows the total shift of the tab, for example **Shifted Spectrum (+200.0 km/s)** for the Full tab and
-**Left (shifted +200.0 km/s)** for a region:
+legend shows the total shift of the tab, for example **Shifted Spectrum (+500.0 km/s)** for the Full tab and
+**Left (shifted +500.0 km/s)** for a region:
 
 .. image:: /_static/shifted_spectrum.png
    :alt: The Full spectrum redrawn at its shifted wavelength after Apply Shift
@@ -98,7 +98,7 @@ Legend Labels
 
 The legend says what was done to a spectrum. A spectrum with its continuum subtracted has this in its label,
 for example **Total Spectrum (continuum subtracted)**. A shifted and subtracted spectrum shows both, for
-example **Shifted Spectrum (+200.0 km/s, continuum subtracted)**.
+example **Shifted Spectrum (+500.0 km/s, continuum subtracted)**.
 
 Show and Hide Lines
 ===================
@@ -134,6 +134,59 @@ The spectrum and the other line markers always show. A hidden group shows again 
 it, for example when you place a **Fit Left** marker.
 
 **Legend box**, at the end of the menu, hides only the box of the legend. The lines stay.
+
+Saving a Spectrum
+=================
+
+1. Select the tab (**Full**, **Left Region**, or **Right Region**)
+2. Click **Save Spectrum** above the spectrum plot
+3. Type a file name
+
+The file starts with header lines about the source file, the tab, the pixels of the sum, the units, the
+wavelength shift, and the continuum. Then the columns follow, separated by tabs:
+
+.. code-block:: text
+
+   # IFU Analyzer spectrum file, format 1
+   # Source file: jw01282-c1024_t029_miri_ch1-long_s3d.fits
+   # Instrument: MIRI
+   # Spectrum tab: full
+   # Spaxels: sum over all 33 x 39 spaxels
+   # Wavelength unit: um
+   # Wavelength medium: vacuum
+   # Wavelength shift: 0 km/s
+   # Wavelength shift factor: 1
+   # Flux unit: Jy
+   # Continuum: none
+   # Plotted: same as Original (no subtraction, no normalization)
+   # Columns: wavelength, original, continuum, subtracted, plotted
+   6.5304002098e+00    -4.228760e-03    nan    nan    -4.228760e-03
+   6.5312002098e+00    -1.396657e-03    nan    nan    -1.396657e-03
+   ...
+
+- **continuum** and **subtracted** have values only if the tab has a continuum. Without one, they are ``nan``
+- **plotted** is the spectrum as the plot shows it, with the subtraction and the normalization that are on
+- A spectrum that you loaded with flux errors also has an error column
+
+**Load Spectrum** reads the file again (:doc:`1d_spectrum`).
+
+Using the API
+=============
+
+The code comes from the notebook ``notebooks/api_tutorial.ipynb``, which runs on the sample data in
+``docs_data/``. The page :doc:`api_tutorial` explains the first lines that every example needs. ``cube`` is the
+result of the example of :doc:`loading_data`, and the files go to the folder that ``out(...)`` gives.
+
+``save_spectrum`` is **Save Spectrum**, and ``load_spectrum`` reads the file again:
+
+.. literalinclude:: ../_snippets/save_spectrum.py
+   :language: python
+
+A spectrum file can have a column with the flux error, and ``plot`` draws it with ``error_bars=True``. This
+example uses a MIRI x1d file of V4046 Sgr, which has the errors of the pipeline:
+
+.. literalinclude:: ../_snippets/spectrum_error.py
+   :language: python
 
 Next Steps
 ==========

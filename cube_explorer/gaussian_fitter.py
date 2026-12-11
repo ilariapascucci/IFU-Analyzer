@@ -319,13 +319,13 @@ class GaussianFitResult:
             None
 
         Returns:
-            ew (float): Equivalent width in wavelength units, or 0.0 if the fit failed or the mean continuum is not above 0
+            ew (float): Equivalent width in wavelength units, or NaN if the fit failed or the mean continuum is not above 0
         """
         if not self.success:
-            return 0.0
+            return float('nan')
         continuum_level = np.mean(self.fitted_baseline)
         if continuum_level <= 0:
-            return 0.0
+            return float('nan')
         return self.area_native / continuum_level
 
     def __str__(self):
@@ -1216,7 +1216,7 @@ def _fit_row_worker(row_idx: int, spectra_row: np.ndarray, spectra_noise_row: Op
 
     Returns:
         row (tuple): (row_idx, amp_row, ctr_row, sig_row, fwhm_row, area_row,
-            amp_err_row, area_err_row, qual_row, succ_row, det_row, uplim_row,
+            amp_err_row, area_err_row, qual_row, det_row, uplim_row,
             fail_row, residuals_row, cont_row), each a length-n_x array except row_idx
             and residuals_row (shape (n_wave_sel, n_x))
     """
@@ -1240,7 +1240,6 @@ def _fit_row_worker(row_idx: int, spectra_row: np.ndarray, spectra_noise_row: Op
     amp_err_row = np.full(n_x, np.nan)
     area_err_row = np.full(n_x, np.nan)
     qual_row = np.full(n_x, np.nan)
-    succ_row = np.zeros(n_x, dtype=bool)
     det_row = np.zeros(n_x, dtype=bool)  # Detection flag
     uplim_row = np.zeros(n_x, dtype=bool)  # Upper limit flag
     fail_row = np.zeros(n_x, dtype=bool)  # Fit-could-not-be-made flag (subset of uplim_row)
@@ -1274,7 +1273,6 @@ def _fit_row_worker(row_idx: int, spectra_row: np.ndarray, spectra_noise_row: Op
         sig_row[ix] = np.nan
         fwhm_row[ix] = np.nan
         qual_row[ix] = np.nan
-        succ_row[ix] = False
         uplim_row[ix] = True
         if fit_failed:
             fail_row[ix] = True
@@ -1447,7 +1445,6 @@ def _fit_row_worker(row_idx: int, spectra_row: np.ndarray, spectra_noise_row: Op
                 amp_err_row[ix] = amp_err if amp_err is not None else np.nan
                 area_err_row[ix] = area_err if area_err is not None else np.nan
                 qual_row[ix] = chi_squared_red
-                succ_row[ix] = True
                 det_row[ix] = True
 
                 # Cache normalized residuals (residual/std) for later analysis
@@ -1466,7 +1463,7 @@ def _fit_row_worker(row_idx: int, spectra_row: np.ndarray, spectra_noise_row: Op
             _mark_upper_limit(ix, std_val, center_guess if 'center_guess' in locals() else (x1 + x2) / 2)
 
     return (row_idx, amp_row, ctr_row, sig_row, fwhm_row, area_row, amp_err_row, area_err_row,
-            qual_row, succ_row, det_row, uplim_row, fail_row, residuals_row, cont_row)
+            qual_row, det_row, uplim_row, fail_row, residuals_row, cont_row)
 
 
 
@@ -1647,8 +1644,7 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
             'area': Integrated area map, in erg/s/cm**2 if header is given, else cube units
             'amplitude_error': Amplitude uncertainty map, from curve_fit's covariance
             'area_error': Area uncertainty map (_propagate_area_error, NaN where undetected)
-            'r_squared': Reduced chi-squared (chi2_red) fit quality map
-            'success': Boolean mask of successful fits
+            'chi2': Reduced chi-squared (chi2_red) fit quality map
             'is_detection': Boolean mask of true detections (amplitude > fac_above_stdres * noise)
             'is_upper_limit': Boolean mask of upper limits (failed the detection threshold)
             'fit_failed': Subset of 'is_upper_limit' whose limit came from a fit that never ran
@@ -1704,8 +1700,7 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
     area_map = np.full((n_y, n_x), np.nan)
     amplitude_error_map = np.full((n_y, n_x), np.nan)
     area_error_map = np.full((n_y, n_x), np.nan)
-    r_squared_map = np.full((n_y, n_x), np.nan)
-    success_map = np.zeros((n_y, n_x), dtype=bool)
+    chi2_map = np.full((n_y, n_x), np.nan)
     is_detection_map = np.zeros((n_y, n_x), dtype=bool)  # True if SNR threshold passed
     is_upper_limit_map = np.zeros((n_y, n_x), dtype=bool)  # True if upper limit computed
     fit_failed_map = np.zeros((n_y, n_x), dtype=bool)  # True if the fit could not be attempted/converged
@@ -1779,7 +1774,7 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
                 cancelled = True
                 break
             (_, amp_row, ctr_row, sig_row, f_row, a_row, ae_row, aee_row, q_row,
-             s_row, d_row, u_row, fl_row, res_row, c_row) = _fit_row_worker(*_row_inputs(iy))
+             d_row, u_row, fl_row, res_row, c_row) = _fit_row_worker(*_row_inputs(iy))
             amplitude_map[iy, :] = amp_row
             center_map[iy, :] = ctr_row
             sigma_map[iy, :] = sig_row
@@ -1787,8 +1782,7 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
             area_map[iy, :] = a_row
             amplitude_error_map[iy, :] = ae_row
             area_error_map[iy, :] = aee_row
-            r_squared_map[iy, :] = q_row
-            success_map[iy, :] = s_row
+            chi2_map[iy, :] = q_row
             is_detection_map[iy, :] = d_row
             is_upper_limit_map[iy, :] = u_row
             fit_failed_map[iy, :] = fl_row
@@ -1819,7 +1813,7 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
                 done, pending = wait(pending, return_when=FIRST_COMPLETED)
                 for fut in done:
                     (row_idx, amp_row, ctr_row, sig_row, f_row, a_row, ae_row, aee_row, q_row,
-                     s_row, d_row, u_row, fl_row, res_row, c_row) = fut.result()
+                     d_row, u_row, fl_row, res_row, c_row) = fut.result()
                     amplitude_map[row_idx, :] = amp_row
                     center_map[row_idx, :] = ctr_row
                     sigma_map[row_idx, :] = sig_row
@@ -1827,8 +1821,7 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
                     area_map[row_idx, :] = a_row
                     amplitude_error_map[row_idx, :] = ae_row
                     area_error_map[row_idx, :] = aee_row
-                    r_squared_map[row_idx, :] = q_row
-                    success_map[row_idx, :] = s_row
+                    chi2_map[row_idx, :] = q_row
                     is_detection_map[row_idx, :] = d_row
                     is_upper_limit_map[row_idx, :] = u_row
                     fit_failed_map[row_idx, :] = fl_row
@@ -1854,11 +1847,10 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
         return None
 
     # Final summary
-    n_success = np.sum(success_map)
     n_detections = np.sum(is_detection_map)
     n_upper_limits = np.sum(is_upper_limit_map)
     n_failed = np.sum(fit_failed_map)
-    print(f"Fitting complete: {n_success}/{total_pixels} successful fits ({100*n_success/total_pixels:.1f}%)")
+    print(f"Fitting complete: {total_pixels} pixels")
     print(f"  Detections: {n_detections} ({100*n_detections/total_pixels:.1f}%)")
     print(f"  Upper limits: {n_upper_limits} ({100*n_upper_limits/total_pixels:.1f}%)")
     print(f"    of which the fit itself failed: {n_failed} ({100*n_failed/total_pixels:.1f}%)")
@@ -1872,8 +1864,7 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
         'area': area_map,
         'amplitude_error': amplitude_error_map,
         'area_error': area_error_map,  # Pascucci's formula -- see _propagate_area_error
-        'r_squared': r_squared_map,
-        'success': success_map,
+        'chi2': chi2_map,  # Reduced chi-squared
         'is_detection': is_detection_map,  # True detections (passed SNR threshold)
         'is_upper_limit': is_upper_limit_map,  # Upper limits (failed detection)
         'fit_failed': fit_failed_map,  # Subset of is_upper_limit: the fit itself never ran/converged

@@ -56,7 +56,7 @@ arviz==0.23.4              # Posterior diagnostics; imported directly by rotatio
 hitran-api==1.3.0.0        # HITRAN line lists (>=1.3.0.0 adds molecules 56-61; renamed purgeCache -> dropTable)
 
 # ============================================================================
-# NOTEBOOKS (only to open notebooks/api_tutorial.ipynb in an editor; not needed to run the app or the tests)
+# NOTEBOOKS (to use the API in a notebook; not needed to run the app or the tests)
 # ============================================================================
 ipykernel==6.30.1           # Kernel that VS Code and Jupyter use to run a notebook
 

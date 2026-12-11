@@ -353,8 +353,8 @@ class FluxMapResultsDialog(MapResultsDialogMixin, QDialog):
                 # Create canvas FIRST so figure has a canvas for events
                 canvas = FigureCanvasQTAgg(fig)
                 
-                draw_flux_pixel_spectrum(ax, self.wavelength, spectrum, result, self.wave_range,
-                                         self.excluded_wavelengths, self.species_label, self.bunit_label, x, y)
+                draw_flux_pixel_spectrum(ax, self.cube_data, spectrum, result, self.wave_range,
+                                         self.excluded_wavelengths, self.species_label, x, y)
                 
                 canvas.draw()
 

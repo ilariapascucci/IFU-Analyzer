@@ -1,0 +1,2 @@
+saved fit: center 6.90991 um, area 4.0936e-15, R2 0.9922
+new fit:   center 6.90991 um, area 4.0936e-15, R2 0.9922

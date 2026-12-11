@@ -2,46 +2,46 @@ AREA (AUC) STATISTICS
 ==================================================
 
 PIXEL TYPES:
-  Successfully fit: 596 / 1,287 (46.3%)
-  Detections:       596
-    of which line center at the fit limit (6.9078 to 6.9120 um): 0
-  Upper limits: 494 (115 from fits that never ran)
+  Successfully fit: 522 / 1,287 (40.6%)
+  Detections:       522
+    of which line center at the fit limit (6.9077 to 6.9121 um): 4
+  Upper limits: 568 (132 from fits that never ran)
   No data:          197
 
 AREA (AUC) VALUES:
   Units:   erg s⁻¹ cm⁻²
   Count:   1,090 / 1,287 valid (84.7%)
-  Min/Max: 0.0000e+00 / 7.5901e-17
-  Mean:    4.3123e-18
-  Median:  2.0909e-18
-  Std:     7.3566e-18
-  Sum (detections only):           3.7600e-15
-  Sum (detections + upper limits): 4.7004e-15
+  Min/Max: 0.0000e+00 / 7.7403e-17
+  Mean:    4.6277e-18
+  Median:  2.2969e-18
+  Std:     7.4005e-18
+  Sum (detections only):           3.8600e-15
+  Sum (detections + upper limits): 5.0442e-15
 Pixel (x=16, y=12)   |   DETECTION - fitted, and passed the detection test
 
 FIT PARAMETERS
 --------------------------------
- Center     6.909827 µm
- Amplitude  1.422681e+03
-            MJy/sr
- Sigma      0.000853 µm
- FWHM       0.002009 µm
+ Center     6.909818 µm
+ Amplitude  5.692816e-04
+            Jy
+ Sigma      0.000864 µm
+ FWHM       0.002034 µm
 
 INTEGRATED
 --------------------------------
- Area       7.590109e-17
+ Area       7.740330e-17
             erg s⁻¹ cm⁻²
 
 FIT QUALITY
 --------------------------------
- chi2_red   196.6084
- Points     8 finite / 8
- R^2        0.9849
+ chi2_red   66.5097
+ Points     10 finite / 10
+ R^2        0.9877
 
 NOISE
 --------------------------------
- 3σ level   1.709992e+01
+ 3σ level   9.662617e-06
 
 FIT WINDOW
 --------------------------------
- 6.906519 - 6.913317 µm
+ 6.906174 - 6.913741 µm

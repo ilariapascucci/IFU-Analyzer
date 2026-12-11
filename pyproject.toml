@@ -35,16 +35,15 @@ dependencies = [
     "nutpie==0.16.11",
     "arviz==0.23.4",
     "hitran-api==1.3.0.0",
+    # So that the API works in a notebook right after the install.
+    "ipykernel==6.30.1",
+    "matplotlib-inline==0.1.7",
     # From requirements-lock.txt. Intel Macs get older versions, because the newest have no prebuilt files for them.
     "llvmlite==0.47.0; sys_platform != 'darwin' or platform_machine != 'x86_64'",
     "llvmlite==0.45.1; sys_platform == 'darwin' and platform_machine == 'x86_64'",
     "numba==0.65.1; sys_platform != 'darwin' or platform_machine != 'x86_64'",
     "numba==0.62.1; sys_platform == 'darwin' and platform_machine == 'x86_64'",
 ]
-
-[project.optional-dependencies]
-# To open notebooks/api_tutorial.ipynb in an editor.
-notebook = ["ipykernel==6.30.1", "matplotlib-inline==0.1.7"]
 
 [project.urls]
 Repository = "https://github.com/ilariapascucci/IFU-Analyzer"

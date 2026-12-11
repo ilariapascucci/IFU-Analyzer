@@ -44,7 +44,8 @@ clears the work of the other mode.
    :alt: Spectrum with an automatically-fitted continuum overlaid in orange
    :width: 100%
 
-   The fitted continuum (orange) on the total spectrum (blue), before the subtraction.
+   The fitted continuum (orange) on the total spectrum (blue) of a NIRSpec G395H cube, before the
+   subtraction.
 
 .. figure:: ../_static/subtract_continuum.png
    :alt: Continuum-subtracted spectrum, centered near zero flux
@@ -64,6 +65,19 @@ is not measured data.
   lower the continuum. To remove one range, click inside it
 - **Clear Masks**: Remove all ranges of the spectrum that you see
 - **Save Masks** and **Load Masks**: Write the ranges to a text file, and read them again
+
+.. figure:: ../_static/automatic_continuum_mask.png
+   :alt: A grey masked range over the dips between 4.05 and 4.3 micrometers, with the continuum crossing it
+   :width: 100%
+
+   The automatic continuum with one mask (grey) over the dips near 4.1 and 4.26 µm. The continuum crosses the
+   range and does not follow the dips.
+
+.. figure:: ../_static/subtract_continuum_mask.png
+   :alt: The continuum-subtracted spectrum, where the dips stay below zero inside the grey masked range
+   :width: 100%
+
+   The same spectrum after the subtraction. The dips stay in the data, below zero.
 
 A change of the masks removes the fitted automatic continuum, so click **Fit Continuum** again. Each tab has
 its own masks:
@@ -88,6 +102,18 @@ application fits a cubic spline through them.
    last point. The points stay, so you can add or remove points and fit again
 6. When the curve is correct, click **Subtract Continuum**. To undo the subtraction, click it again
 
+.. figure:: ../_static/custom_preview.png
+   :alt: Black continuum points along the spectrum, with the orange spline through them
+   :width: 100%
+
+   The selected points (black) and the fitted continuum (orange).
+
+.. figure:: ../_static/custom_subtracted.png
+   :alt: The spectrum after the subtraction of the custom continuum
+   :width: 100%
+
+   The same spectrum after the subtraction.
+
 **Save Points** writes the wavelength and the flux of each point to a text file. **Load Points** reads such a
 file. The loaded points keep the flux values of the file. Thus use them only on the same data. In the
 **Pixel-by-Pixel** window, only the wavelengths of the points matter, so you can use the file on a different
@@ -98,6 +124,10 @@ Save Continuum Cubes
 
 The **Pixel-by-Pixel** window fits the continuum at **every pixel** and writes two cubes. The two cubes add up
 to the original cube.
+
+The selected tab sets the pixels. On the **Full** tab, the fit uses the whole image. On the **Left** or
+**Right** tab, it uses only the pixels of that region, and the other pixels are NaN in both cubes. Draw a
+region of more than one pixel first.
 
 1. Click **Continuum Fit**, then **Pixel-by-Pixel**
 2. Select the method:
@@ -167,7 +197,8 @@ application, and ``save_continuum_points`` is **Save Points**.
 
 ``save_continuum_cubes`` does the same as the **Pixel-by-Pixel** window. Without ``anchor_wavelengths``, it
 uses the automatic fit at every pixel. With them, it uses the custom method. Give the wavelengths of the
-points that you want to click. The function returns the number of pixels that have data but get no continuum.
+points that you want to click. ``region_mask`` limits the fit to a region, as the **Left** and **Right** tabs
+do. The function returns the number of pixels that have data but get no continuum.
 This example uses the MIRI cube.
 Each call takes about 15 seconds. It uses several processes, so a script needs an
 ``if __name__ == "__main__":`` guard on Windows and macOS. A notebook does not need it.
