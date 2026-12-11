@@ -2157,7 +2157,8 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
         if event.button == 1 and not fit_done and hasattr(self, 'plotted_lines') and self.plotted_lines:
             # Tolerance is in screen pixels, not wavelength, so it stays small
             # and consistent across zoom; a wavelength tolerance would over-trigger when zoomed in.
-            CLICK_HIT_RADIUS_PX = 5
+            # Mouse positions are in screen pixels, and a Retina screen has 2 of them for 1.
+            CLICK_HIT_RADIUS_PX = 5 * self.spec_canvas.device_pixel_ratio
             mouse_x = event.xdata
             if mouse_x is not None and event.x is not None:
                 # Find nearest line within threshold
@@ -2867,7 +2868,10 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
             )
 
             # Use QToolTip for floating box - convert matplotlib event coords to global screen coords
-            cursor_pos = self.spec_canvas.mapToGlobal(QPoint(int(event.x), int(self.spec_canvas.height() - event.y)))
+            # The event is in screen pixels, but Qt positions are not scaled on a Retina screen.
+            ratio = self.spec_canvas.device_pixel_ratio
+            cursor_pos = self.spec_canvas.mapToGlobal(
+                QPoint(int(event.x / ratio), int(self.spec_canvas.height() - event.y / ratio)))
             QToolTip.showText(cursor_pos, tooltip_text, self.spec_canvas)
         else:
             # Hide tooltip when not hovering over a line
@@ -3462,7 +3466,7 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
             ax = self.spec_plotter.ax
             click_x_px = ax.transData.transform((wavelength, 0))[0]
             for wl in self.contam_lines['line_wave_um'].astype(float):
-                if abs(ax.transData.transform((wl, 0))[0] - click_x_px) < 5:
+                if abs(ax.transData.transform((wl, 0))[0] - click_x_px) < 5 * self.spec_canvas.device_pixel_ratio:
                     return
 
         new_row = pd.DataFrame([{'line_wave_um': float(wavelength), 'species': 'N/A', 'origin': 'manual'}])

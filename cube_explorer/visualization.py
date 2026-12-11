@@ -942,7 +942,10 @@ class SlicePlotter:
         Returns:
             rect (list): Left, bottom, width and height as fractions of the figure.
         """
-        left, bottom, right, top = self._MARGINS_GRID if self.grid_on else self._MARGINS_PLAIN
+        margins = self._MARGINS_GRID if self.grid_on else self._MARGINS_PLAIN
+        # The figure size is in screen pixels, and a Retina screen has 2 of them for 1 margin pixel.
+        ratio = self.fig.canvas.device_pixel_ratio
+        left, bottom, right, top = (margin * ratio for margin in margins)
         width = max(self.fig.bbox.width, 1)
         height = max(self.fig.bbox.height, 1)
         # A figure smaller than its margins keeps a thin axes, not a negative size.

@@ -480,10 +480,11 @@ class InteractivePatch:
         # radius is consistent regardless of the image's data pixel scale or zoom)
         click_x, click_y = event.xdata, event.ydata
         click_disp = self.ax.transData.transform((click_x, click_y))
+        hit_radius = self.HANDLE_HIT_RADIUS_PX * self.ax.figure.canvas.device_pixel_ratio
         for i, (handle_x, handle_y) in enumerate(self.handle_positions):
             handle_disp = self.ax.transData.transform((handle_x, handle_y))
             distance = np.hypot(click_disp[0] - handle_disp[0], click_disp[1] - handle_disp[1])
-            if distance < self.HANDLE_HIT_RADIUS_PX:
+            if distance < hit_radius:
                 self.active_handle = i
                 self.press_data = {
                     'xpress': event.xdata,
