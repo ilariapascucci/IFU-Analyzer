@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Rotational Diagram &mdash; IFU Analyzer 1.0 documentation</title>
+  <title>Rotational Diagram &mdash; IFU Analyzer 0.1.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=d667c02a" />
@@ -14,15 +14,16 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=f2a433a1"></script>
+      <script src="../_static/documentation_options.js?v=01f34227"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+      <script src="../_static/new_tab_images.js?v=f266e49b"></script>
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="Exporting Data" href="exporting_data.html" />
-    <link rel="prev" title="Flux Extraction" href="flux_extraction.html" /> 
+    <link rel="next" title="1D Spectra" href="1d_spectrum.html" />
+    <link rel="prev" title="Flux Map" href="flux_map.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -60,24 +61,29 @@
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_1d.html">1D Spectrum Fitting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_cube.html">Pixel-by-Pixel Cube Fitting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="continuum_subtraction.html">Continuum Subtraction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="flux_extraction.html">Flux Extraction</a></li>
+<li class="toctree-l2"><a class="reference internal" href="multi_gaussian_fit.html">Multi-Gaussian Fit</a></li>
+<li class="toctree-l2"><a class="reference internal" href="flux_map.html">Flux Map</a></li>
 <li class="toctree-l2 current"><a class="current reference internal" href="#">Rotational Diagram</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#using-the-rotational-diagram-tool">Using the Rotational Diagram Tool</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#worked-examples">Worked Examples</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#worked-examples">Worked Examples</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#fluxes-from-a-file">Fluxes from a file</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#fit-opr">Fit OPR</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#fluxes-from-calculate-fluxes">Fluxes from Calculate Fluxes</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#fluxes-of-a-region">Fluxes of a region</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#upper-limits">Upper limits</a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="#creating-a-rotational-diagram-map">Creating a Rotational Diagram Map</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#using-the-api">Using the API</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#next-steps">Next Steps</a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="exporting_data.html">Exporting Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="1d_spectrum.html">1D Spectra</a></li>
 <li class="toctree-l2"><a class="reference internal" href="2d_viewer.html">2D FITS Dual Image Viewer</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting_data.html">Exporting Data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api_tutorial.html">Using IFU Analyzer Without the GUI</a></li>
 </ul>
 </li>
-</ul>
-<p class="caption" role="heading"><span class="caption-text">Features &amp; Analysis</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="../features.html">Features</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
@@ -108,8 +114,8 @@
             <a href="../_sources/user_guide/rotational_diagram.rst.txt" rel="nofollow"> View page source</a>
       </li>
   </ul><div class="rst-breadcrumbs-buttons" role="navigation" aria-label="Sequential page navigation">
-        <a href="flux_extraction.html" class="btn btn-neutral float-left" title="Flux Extraction" accesskey="p"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="exporting_data.html" class="btn btn-neutral float-right" title="Exporting Data" accesskey="n">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="flux_map.html" class="btn btn-neutral float-left" title="Flux Map" accesskey="p"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="1d_spectrum.html" class="btn btn-neutral float-right" title="1D Spectra" accesskey="n">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
   </div>
   <hr/>
 </div>
@@ -118,277 +124,320 @@
              
   <section id="rotational-diagram">
 <h1>Rotational Diagram<a class="headerlink" href="#rotational-diagram" title="Link to this heading"></a></h1>
-<p>Fit rotational excitation temperatures from a set of line fluxes (H2 or CO), using a
-single-temperature (1T) or two-temperature (2T) model, with an optional grid search over
-the ortho-to-para ratio (OPR) for H2.</p>
+<p>Find the temperature of H2 or CO gas from the fluxes of its emission lines. The model has one temperature (1T)
+or two temperatures (2T). For H2, the application can also search the ortho-to-para ratio (OPR).</p>
 <section id="using-the-rotational-diagram-tool">
 <h2>Using the Rotational Diagram Tool<a class="headerlink" href="#using-the-rotational-diagram-tool" title="Link to this heading"></a></h2>
-<p><strong>Accessing the Tool</strong></p>
-<ol class="arabic simple">
-<li><p>Click the <strong>Rotational Diagram</strong> button in the top bar of the main window. The analyzer
-window opens. The molecule (H2 or CO) shows above the table.</p></li>
-</ol>
-<p>The buttons of the window are in five collapsible groups:</p>
+<p><strong>Opening the Tool</strong></p>
+<p>Click the <strong>Rotational Diagram</strong> button in the top bar of the main window. The analyzer window opens. The
+molecule (H2 or CO) shows above the table.</p>
+<p>The buttons of the window are in five groups that you can open and close:</p>
 <ul class="simple">
 <li><p><strong>Lines</strong>: <strong>Fetch from HITRAN</strong> and <strong>Import from CSV</strong></p></li>
-<li><p><strong>Source</strong>: <strong>Load Cubes</strong>, <strong>Load Maps</strong>, and <strong>Load Contaminating Lines</strong></p></li>
+<li><p><strong>Source</strong>: <strong>Load Cubes</strong>, <strong>Clear Cubes</strong>, <strong>Load Maps</strong>, and <strong>Load Contaminating Lines</strong></p></li>
 <li><p><strong>Flux</strong>: <strong>Calculate Fluxes</strong> and <strong>Save Fluxes</strong></p></li>
 <li><p><strong>Maps</strong>: <strong>Calculate Maps</strong>, <strong>Convolve Maps</strong>, and <strong>Save Maps</strong></p></li>
-<li><p><strong>Region</strong>: <strong>Draw Region</strong>, <strong>Import Region</strong>, and <strong>Delete Region</strong></p></li>
+<li><p><strong>Region</strong>: <strong>Draw Region</strong>, <strong>Import Region</strong>, <strong>Save Region</strong>, and <strong>Delete Region</strong></p></li>
 </ul>
 <p><strong>Step 1: Get Line Data</strong></p>
-<p>Two ways to populate the line table:</p>
+<p>There are two ways to fill the line table:</p>
 <ul class="simple">
-<li><p><strong>Fetch from HITRAN</strong>: set the wavelength range (μm), molecule (<strong>H2</strong> or <strong>CO</strong>) and
-isotopologue, and either check <strong>All transitions</strong> or specify <code class="docutils literal notranslate"><span class="pre">v_upper</span></code>/<code class="docutils literal notranslate"><span class="pre">v_lower</span></code>,
-then click <strong>Fetch from HITRAN</strong>. Populates the table with every matching line’s
-wavelength, A coefficient, E<sub>upper</sub> and statistical weight. The flux columns are
-left blank for you to fill in.</p></li>
-<li><p><strong>Import from CSV</strong>: load a file with <code class="docutils literal notranslate"><span class="pre">species</span></code>, <code class="docutils literal notranslate"><span class="pre">wavelength</span></code> and <code class="docutils literal notranslate"><span class="pre">flux</span></code> columns
-(a column with “error” in its name is optional, and so is <code class="docutils literal notranslate"><span class="pre">upper_limit</span></code> – the format
-<strong>Save Fluxes</strong> writes), e.g. <code class="docutils literal notranslate"><span class="pre">data/H2_lines.csv</span></code>. Each row is matched to the nearest
-HITRAN line by wavelength to fill in A/E<sub>upper</sub>/g<sub>upper</sub> automatically, and
-its flux (and error/upper-limit, if present) populate the table directly. If every row is
-the same molecule and it isn’t the one currently selected above, the <strong>Molecule</strong> dropdown
-switches to match.</p></li>
+<li><p><strong>Fetch from HITRAN</strong>: In the window that opens, select the molecule (<strong>H2</strong> or <strong>CO</strong>), the wavelength range
+(µm), and the isotopologue. Check <strong>All transitions</strong>, or give <code class="docutils literal notranslate"><span class="pre">v_upper</span></code> and <code class="docutils literal notranslate"><span class="pre">v_lower</span></code>. Then click
+<strong>Fetch</strong>. The table gets the wavelength, A coefficient, E<sub>u</sub>, and statistical weight of each line.
+The flux columns are empty</p></li>
+<li><p><strong>Import from CSV</strong>: Load a file with the columns <code class="docutils literal notranslate"><span class="pre">species</span></code> and <code class="docutils literal notranslate"><span class="pre">wavelength</span></code>. The <code class="docutils literal notranslate"><span class="pre">flux</span></code> column, a
+column with “error” in its name, and the <code class="docutils literal notranslate"><span class="pre">upper_limit</span></code> column are optional. <strong>Save Fluxes</strong> writes this
+format. An example is <code class="docutils literal notranslate"><span class="pre">docs_data/lines/H2_lines_flux.csv</span></code></p></li>
 </ul>
-<p>The <strong>Source</strong> and <strong>Flux</strong> groups unlock once lines are in the table. Click <strong>Load Cubes</strong>
-to choose the FITS cube or cubes. Then click <strong>Calculate Fluxes</strong> to measure the fluxes
-from the cubes instead of entering them by hand. Every line covered by
-the same FITS file is fit simultaneously via <code class="docutils literal notranslate"><span class="pre">curve_fit</span></code> (the same chunked engine as
-<a class="reference internal" href="flux_extraction.html"><span class="doc">Flux Extraction</span></a>’s <strong>Multi-Gauss</strong>, not a separate implementation), and the
-results, including flux error, upper-limit status, and fit quality, are written straight
-into the table below.</p>
-<p>Once fluxes are in the table, <strong>Save Fluxes</strong> writes every checked line’s species,
-wavelength, flux, flux error, and upper-limit flag to a CSV – the same format
-<strong>Import from CSV</strong> reads. Selecting the same lines again later is then an import, not a
-re-run of Calculate Fluxes. An upper limit’s real flux error is saved too, not lost just
-because the checkbox hides it from the table – and re-importing checks <strong>Upper Limit?</strong>
-again automatically instead of showing it as a plain detection.</p>
-<p><strong>Step 2: Select Lines and Enter Flux Data</strong></p>
+<p>For an imported file, the application finds the nearest HITRAN line of each row. It takes A<sub>ul</sub>,
+E<sub>u</sub>, and g<sub>u</sub> from that line. A row with no HITRAN match shows in red and is off. To use it, type
+A<sub>ul</sub>, E<sub>u</sub>, and g<sub>u</sub> yourself. If all rows are of one molecule, the window changes to
+that molecule.</p>
+<p><strong>Step 2: Get the Fluxes</strong></p>
+<p>You can type the fluxes, or let the application measure them. The <strong>Source</strong> and <strong>Flux</strong> groups become
+available when the table has lines.</p>
+<ol class="arabic simple">
+<li><p>Click <strong>Load Cubes</strong> and select the FITS cube or cubes</p></li>
+<li><p>Click <strong>Calculate Fluxes</strong></p></li>
+</ol>
+<p>For each cube, the application takes its summed spectrum and an automatic continuum. It fits all lines of that
+cube at the same time, with the method of <a class="reference internal" href="multi_gaussian_fit.html"><span class="doc">Multi-Gaussian Fit</span></a>. It writes the flux, the flux error, the
+upper-limit status, and the fit quality into the table.</p>
+<p><strong>Save Fluxes</strong> writes the species, wavelength, flux, flux error, and upper-limit flag of each checked line to
+a CSV file. <strong>Import from CSV</strong> reads this file, so you do not have to measure the fluxes again.</p>
 <figure class="align-default" id="id1">
 <a class="reference internal image-reference" href="../_images/rotdiag_overview.png"><img alt="The Rotational Diagram Analyzer window, showing the line table and the Run Fit / Run Map buttons side by side" src="../_images/rotdiag_overview.png" style="width: 100%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">The line table – Use, HITRAN columns, flux/error columns, and the Calculate-Fluxes-only
-columns described below – with <strong>Run Fit</strong> and <strong>Run Map</strong> at the bottom right.</span><a class="headerlink" href="#id1" title="Link to this image"></a></p>
+<p><span class="caption-text">The line table, with <strong>Run Fit</strong> and <strong>Run Map</strong> at the bottom right.</span><a class="headerlink" href="#id1" title="Link to this image"></a></p>
 </figcaption>
 </figure>
-<p>The table shows every fetched/imported line, in three groups of columns:</p>
+<p><strong>The Table</strong></p>
+<p>The table has three groups of columns:</p>
+<ul class="simple">
+<li><p><strong>Use</strong>, <strong>λ (μm)</strong>, <strong>Transition</strong>, <strong>A_ul (s⁻¹)</strong>, <strong>E_u (K)</strong>, <strong>g_u</strong>: the line data. <strong>Use</strong> includes
+the line in the fit. <strong>Select All</strong> and <strong>Deselect All</strong> change all lines</p></li>
+<li><p><strong>Flux</strong>, <strong>Flux Error</strong>, <strong>Error %</strong>, <strong>Upper Limit?</strong>: type them, or let <strong>Calculate Fluxes</strong> fill them.
+Type the flux error or the error percentage, and the application calculates the other. For a non-detection,
+check <strong>Upper Limit?</strong>. A calculated flux cannot be edited</p></li>
+<li><p><strong>UL Flux (3σ)</strong>, <strong>Calculated?</strong>, <strong>Source</strong>, <strong>Fit R²</strong>, <strong>Fit</strong>: only <strong>Calculate Fluxes</strong> fills these:</p>
 <ul>
-<li><p><strong>Use</strong>, <strong>λ (μm)</strong>, <strong>Transition</strong>, <strong>A_ul (s⁻¹)</strong>, <strong>E_u (K)</strong>, <strong>g_u</strong>: from HITRAN, not
-editable. <strong>Use</strong> controls whether the line is included in the fit. <strong>Select All</strong> and
-<strong>Deselect All</strong> above the table set every line at once.</p></li>
-<li><p><strong>Flux</strong>, <strong>Flux Error</strong>, <strong>Error %</strong>, <strong>Upper Limit?</strong>: enter by hand, or let
-<strong>Calculate Fluxes</strong> fill them in. A flux and either an absolute error or a percentage
-auto-calculate from each other as you type (toggle which one drives the calculation with
-the <strong>Error input</strong> dropdown above the table: <strong>Flux Error</strong> or <strong>Error %</strong>). Check <strong>Upper Limit?</strong> instead of entering
-an error for a non-detection.</p></li>
-<li><p><strong>UL Flux (3σ)</strong>, <strong>Calculated?</strong>, <strong>Source</strong>, <strong>Fit R²</strong>, <strong>Fit</strong>: only
-filled in by <strong>Calculate Fluxes</strong>:</p>
-<ul>
-<li><p><strong>UL Flux (3σ)</strong>: the 3σ upper-limit flux for this line, computed the same way whether
-the line is a detection or not:</p>
-<div class="math notranslate nohighlight">
-\[F_{UL} = 3 \sigma_{noise} \cdot \sigma \cdot \sqrt{2\pi}\]</div>
-<p>the same area formula every fit in this app uses (<span class="math notranslate nohighlight">\(A \sigma \sqrt{2\pi}\)</span>), but
-with <span class="math notranslate nohighlight">\(3 \sigma_{noise}\)</span> (three times the noise level) standing in for the
-fitted amplitude <span class="math notranslate nohighlight">\(A\)</span>, and <span class="math notranslate nohighlight">\(\sigma\)</span> the line’s real instrumental width</p>
-</li>
-<li><p><strong>Calculated?</strong>: checked if this row’s flux came from <strong>Calculate Fluxes</strong> rather than
-manual entry</p></li>
-<li><p><strong>Source</strong>: which instrument and FITS file the flux was measured from</p></li>
-<li><p><strong>Fit R²</strong>: quality of the underlying Gaussian fit, flagged red below 0.5 (the same
-threshold used elsewhere in the app)</p></li>
-<li><p><strong>Fit</strong>: click to open a plot of this line’s own fit (spectrum, baseline, fitted curve,
-flux, amplitude, R², FWHM), the same style as <strong>Multi-Gauss</strong>’s display</p></li>
+<li><p><strong>UL Flux (3σ)</strong>: the 3σ upper-limit flux of the line. It is the area of a Gaussian with a height of 3
+times the noise and the instrumental width of the line. Every line has this value, also a detection</p></li>
+<li><p><strong>Calculated?</strong>: the flux of this row comes from <strong>Calculate Fluxes</strong></p></li>
+<li><p><strong>Source</strong>: the instrument and FITS file of the flux</p></li>
+<li><p><strong>Fit R²</strong>: the quality of the Gaussian fit. A value below 0.5 shows in red</p></li>
+<li><p><strong>Fit</strong>: click to see the fit of the line, with the spectrum, baseline, curve, flux, amplitude, R², and
+FWHM</p></li>
 </ul>
 </li>
-<li><p><strong>Map</strong>, <strong>Convolved Map</strong>: filled by <strong>Calculate Maps</strong> and <strong>Convolve Maps</strong>. Double-click
-<strong>View</strong> to see the map of a line (see <em>Creating a Rotational Diagram Map</em> below). These two
-columns always use the whole cube, even if you set a region.</p></li>
+<li><p><strong>Map</strong> and <strong>Convolved Map</strong>: <strong>Calculate Maps</strong> and <strong>Convolve Maps</strong> fill these. Double-click <strong>View</strong> to
+see a map (see <em>Creating a Rotational Diagram Map</em>)</p></li>
 </ul>
 <figure class="align-default" id="id2">
 <a class="reference internal image-reference" href="../_images/chunk_wide_rotdiag.png"><img alt="Individual line fit plot opened from the Fit column, showing spectrum, baseline, and Gaussian fit" src="../_images/chunk_wide_rotdiag.png" style="width: 90%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">Clicking <strong>Fit</strong> for one row opens this plot – spectrum, fitted baseline, and the
-Gaussian fit shaded to show the integrated area.</span><a class="headerlink" href="#id2" title="Link to this image"></a></p>
+<p><span class="caption-text">The plot that <strong>Fit</strong> opens for one line: the spectrum, the fitted baseline, and the Gaussian fit with its
+area shaded.</span><a class="headerlink" href="#id2" title="Link to this image"></a></p>
 </figcaption>
 </figure>
 <div class="admonition important">
 <p class="admonition-title">Important</p>
-<p>Detections need a flux error. A detection with no error entered is silently dropped
-from the fit rather than assigned a made-up default (you’ll get a popup listing which
-lines were excluded, if any). Upper limits are the exception: they don’t need an error,
-just the checkbox.</p>
-<p>If <em>any</em> line is marked as an upper limit, the fit automatically switches from
-<code class="docutils literal notranslate"><span class="pre">curve_fit</span></code> to a Bayesian censored regression that treats upper limits as one-sided
-constraints rather than dropping them. The model itself is built in PyMC, but sampled
-with <a class="reference external" href="https://github.com/pymc-devs/nutpie">nutpie</a>, a faster compiled NUTS sampler –
-the results text still labels diagnostics <code class="docutils literal notranslate"><span class="pre">[PyMC:</span> <span class="pre">...]</span></code> since PyMC is what defines the
-model either way.</p>
+<p>Each checked detection needs a flux error. <strong>Run Fit</strong> stays off until every one has it. A script drops a
+detection with no error and tells you. An upper limit does not need an error.</p>
+<p>If a line is an upper limit, the application uses Bayesian censored regression, not <code class="docutils literal notranslate"><span class="pre">curve_fit</span></code>. It uses
+an upper limit as a one-sided constraint. The model is built in PyMC and sampled with
+<a class="reference external" href="https://github.com/pymc-devs/nutpie">nutpie</a>. The results text shows <code class="docutils literal notranslate"><span class="pre">[PyMC:</span> <span class="pre">...]</span></code>.</p>
 </div>
-<p><strong>How Calculate Fluxes measures a line</strong></p>
-<p>Flux error combines two terms in quadrature:</p>
+<p><strong>How Calculate Fluxes Measures a Line</strong></p>
+<p>The flux error has two parts, added in quadrature:</p>
 <ul>
-<li><p><strong>Statistical</strong>: from the error-propagation formula for
-<span class="math notranslate nohighlight">\(\text{area} = A \sigma \sqrt{2\pi}\)</span>, assuming amplitude and sigma are
-uncorrelated:</p>
+<li><p><strong>Statistical</strong>: from the error of <span class="math notranslate nohighlight">\(\text{area} = A \sigma \sqrt{2\pi}\)</span>, with an amplitude and a sigma
+that are not correlated:</p>
 <div class="math notranslate nohighlight">
-\[\sigma_{area} = \sqrt{2\pi \left(\sigma^2 \sigma_A^2 + A^2 \sigma_\sigma^2\right)}\]</div>
-<p>using <code class="docutils literal notranslate"><span class="pre">curve_fit</span></code>’s own covariance for <span class="math notranslate nohighlight">\(\sigma_A\)</span> and <span class="math notranslate nohighlight">\(\sigma_\sigma\)</span>.</p>
+\[\sigma_\mathrm{area} = \sqrt{2\pi \left(\sigma^2 \sigma_A^2 + A^2 \sigma_\sigma^2\right)}\]</div>
+<p><span class="math notranslate nohighlight">\(\sigma_A\)</span> and <span class="math notranslate nohighlight">\(\sigma_\sigma\)</span> come from the covariance of <code class="docutils literal notranslate"><span class="pre">curve_fit</span></code>.</p>
 </li>
-<li><p><strong>Systematic</strong>: a fixed 5% of the flux, representing flux-calibration and
-continuum-estimation uncertainty that doesn’t shrink just because a particular fit was
-well-constrained.</p></li>
+<li><p><strong>Systematic</strong>: 5% of the flux, for the uncertainty of the flux calibration and the continuum</p></li>
 </ul>
-<p>A line is classified as an upper limit if its fitted flux doesn’t clear the 3σ threshold
-above. <strong>Calculate Fluxes</strong> auto-checks <strong>Upper Limit?</strong> for those lines, though you can
-still override the checkbox by hand afterward.</p>
-<p><strong>Step 3: Set Physical Parameters and Fit Options</strong></p>
+<p>A line is an upper limit if its fitted flux is below the 3σ upper-limit flux. <strong>Calculate Fluxes</strong> then checks
+<strong>Upper Limit?</strong>. You can change the check box yourself.</p>
+<p><strong>Step 3: Set the Parameters</strong></p>
 <ul class="simple">
-<li><p><strong>Emitting Radius (au)</strong>: optional. With a radius, N<sub>u</sub> is a column density. Without
-it, N<sub>u</sub> is a total molecule count.</p></li>
-<li><p><strong>Distance (pc)</strong>: required.</p></li>
-<li><p>Both fields start empty. A blank radius means “not provided”. A blank distance, or a value
-that is not a number, stops <strong>Run Fit</strong> and shows a message.</p></li>
+<li><p><strong>Emitting Radius (au)</strong>: optional. With a radius, N<sub>u</sub> is a column density. Without it, N<sub>u</sub>
+is a total number of molecules</p></li>
+<li><p><strong>Distance (pc)</strong>: required. If it is empty or not a number, <strong>Run Fit</strong> shows a message</p></li>
 <li><p><strong>Fit</strong>: <strong>1T</strong> or <strong>2T</strong></p></li>
-<li><p><strong>Fit OPR</strong>: grid-search the ortho-to-para ratio to minimize χ² instead of assuming the
-fixed equilibrium value <strong>OPR = 3</strong>. Only affects H2 S-branch lines. Click <strong>▸ Advanced</strong>
-to override the search grid (default: OPR from 0.1 to 3.0 in 400 steps).</p></li>
+<li><p><strong>Fit OPR</strong>: search a grid of OPR values for the lowest χ², with the detections only. Without it, the OPR is
+3. Click <strong>▸ Advanced</strong> to set the grid. The default goes from 0.1 to 3.0 in 400 steps</p></li>
 </ul>
-<p><strong>Step 4: Run Fit → Results</strong></p>
-<p>Click <strong>Run Fit</strong>. The results window shows both text and a plot:</p>
+<p>The fit needs a minimum number of lines:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Fit</p></th>
+<th class="head"><p>1T</p></th>
+<th class="head"><p>2T</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Checked lines</p></td>
+<td><p>at least 2</p></td>
+<td><p>at least 5</p></td>
+</tr>
+<tr class="row-odd"><td><p>With <strong>Fit OPR</strong></p></td>
+<td><p>3 detections</p></td>
+<td><p>5 detections</p></td>
+</tr>
+</tbody>
+</table>
+<p>A 2T model has 4 unknowns, so fewer than 5 lines cannot test it.</p>
+<p><strong>Step 4: Run the Fit</strong></p>
+<p>Click <strong>Run Fit</strong>. The results window shows text and a plot:</p>
 <ul class="simple">
 <li><p><strong>Detections</strong>: black points with error bars</p></li>
-<li><p><strong>Upper limits</strong>: red downward-pointing arrows (no error bar, since the constraint is
-one-sided)</p></li>
-<li><p><strong>1T mode</strong>: a single dashed line through the points</p></li>
-<li><p><strong>2T mode</strong>: dotted <strong>Warm</strong>/<strong>Hot</strong> lines for each component, plus a solid red
-<strong>2-component model</strong> line for their sum</p></li>
-<li><p>Y-axis is log<sub>10</sub>(N<sub>u</sub> / g<sub>u</sub>), not natural log, despite the fit
-internally working in ln space</p></li>
+<li><p><strong>Upper limits</strong>: red arrows that point down</p></li>
+<li><p><strong>1T</strong>: one dashed line</p></li>
+<li><p><strong>2T</strong>: a dotted line for each temperature, <strong>T1</strong> and <strong>T2</strong> in the legend, and a solid red <strong>2-component
+model</strong> line for their sum</p></li>
+<li><p>The y-axis is log<sub>10</sub>(N<sub>u</sub> / g<sub>u</sub>)</p></li>
 </ul>
-<p>If <strong>Fit OPR</strong> was checked, the text results also report the best-fit OPR and its 1σ range.</p>
-<p>When any line is an upper limit, the censored (PyMC) fit also reports its own convergence
-diagnostics: <code class="docutils literal notranslate"><span class="pre">divergence(s)</span></code> (ideally 0) and <code class="docutils literal notranslate"><span class="pre">max</span> <span class="pre">r_hat</span></code> (should be at most 1.01), so a
-fit that struggled to sample doesn’t look identical to one that converged cleanly.</p>
-<p><strong>Run Map</strong>, next to <strong>Run Fit</strong>, repeats this exact fit at every pixel of the loaded cube
-instead of once on the whole-cube summed spectrum – see <em>Creating a Rotational Diagram Map</em>
-below.</p>
-<p><strong>Restrict the fit to a region (optional)</strong></p>
-<p>By default, <strong>Calculate Fluxes</strong> and <strong>Run Fit</strong> use the whole cube. To use only part of
-the field:</p>
+<p>With <strong>Fit OPR</strong>, the text gives the best OPR and its 1σ range. With an upper limit, the text gives the
+<code class="docutils literal notranslate"><span class="pre">divergence(s)</span></code> of the sampler (0 is best) and <code class="docutils literal notranslate"><span class="pre">max</span> <span class="pre">r_hat</span></code> (1.01 or less). For fluxes from <strong>Calculate
+Fluxes</strong>, the text also says which pixels they used, for example <code class="docutils literal notranslate"><span class="pre">Region</span> <span class="pre">=</span> <span class="pre">polygon</span></code> or
+<code class="docutils literal notranslate"><span class="pre">Region</span> <span class="pre">=</span> <span class="pre">whole</span> <span class="pre">cube</span></code>.</p>
+<p><strong>Save Fit</strong> writes the text and the fit line to a text file.</p>
+<p><strong>Use a Region (optional)</strong></p>
+<p>By default, <strong>Calculate Fluxes</strong> and <strong>Run Fit</strong> use the whole cube. To use only a part of the field:</p>
 <ul class="simple">
-<li><p><strong>Draw Region</strong>: draw a region on the flux map of one line. It needs <strong>Calculate Maps</strong>
-first, because the region is drawn on a map</p></li>
-<li><p><strong>Import Region</strong>: load a region that you saved with <strong>Save Region</strong> in the main window or
-in the 2D viewer. The region is applied to each cube through that cube’s own WCS, so one
-region works for cubes with different pixel scales</p></li>
-<li><p><strong>Delete Region</strong>: go back to the whole cube</p></li>
+<li><p><strong>Draw Region</strong>: draw a region on the flux map of one line. This needs <strong>Calculate Maps</strong> first</p></li>
+<li><p><strong>Import Region</strong>: load a region file from <strong>Save Region</strong> in this window, the main window, or the 2D viewer.
+The application applies the region to each cube with the WCS of that cube</p></li>
+<li><p><strong>Save Region</strong>: save the region as a text file</p></li>
+<li><p><strong>Delete Region</strong>: use the whole cube again</p></li>
 </ul>
-<p><strong>Calculate Maps</strong>, <strong>Convolve Maps</strong>, and <strong>Run Map</strong> always use the whole cube.</p>
+<p>While a region is active, <strong>Calculate Maps</strong>, <strong>Convolve Maps</strong>, and <strong>Run Map</strong> are off.</p>
 </section>
 <section id="worked-examples">
 <h2>Worked Examples<a class="headerlink" href="#worked-examples" title="Link to this heading"></a></h2>
-<p>The dataset here is the standard H2 v=0→0 S(1)–S(7) pure-rotational line set (5.5–17 µm),
-imported from <code class="docutils literal notranslate"><span class="pre">data/H2_lines.csv</span></code>.</p>
+<p>These examples use the H2 v=0→0 pure rotational lines of HH30 (5 to 17 µm). The line files are in
+<code class="docutils literal notranslate"><span class="pre">docs_data/lines/</span></code>.</p>
+<section id="fluxes-from-a-file">
+<h3>Fluxes from a file<a class="headerlink" href="#fluxes-from-a-file" title="Link to this heading"></a></h3>
+<p>These two fits use the seven lines S(1) to S(7) of <code class="docutils literal notranslate"><span class="pre">H2_lines_flux.csv</span></code>, a distance of 140 pc, an emitting
+radius of 17.5 au, and an OPR of 3.</p>
 <figure class="align-default" id="id3">
-<a class="reference internal image-reference" href="../_images/1TFit.png"><img alt="1T rotational diagram fit on seven H2 lines, showing poor agreement at high E_u" src="../_images/1TFit.png" style="width: 100%;" />
+<a class="reference internal image-reference" href="../_images/1TFit.png"><img alt="1T rotational diagram fit on seven H2 lines, with the points on a curve around one straight line" src="../_images/1TFit.png" style="width: 80%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">1T fit on all 7 lines: T = 536.6 ± 4.8 K. The single line can’t track the curvature,
-since the highest-E<sub>u</sub> points sit well below it, which is exactly the signature
-that motivates using 2T here instead.</span><a class="headerlink" href="#id3" title="Link to this image"></a></p>
+<p><span class="caption-text">1T fit: T = 535.1 ± 4.8 K. The points make a curve, so one straight line cannot follow them. This is why
+2T is better here.</span><a class="headerlink" href="#id3" title="Link to this image"></a></p>
 </figcaption>
 </figure>
 <figure class="align-default" id="id4">
-<a class="reference internal image-reference" href="../_images/2TFit.png"><img alt="2T rotational diagram fit with OPR fixed at 3, seven H2 lines" src="../_images/2TFit.png" style="width: 100%;" />
+<a class="reference internal image-reference" href="../_images/2TFit.png"><img alt="2T rotational diagram fit on the same seven H2 lines, following the points" src="../_images/2TFit.png" style="width: 80%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">2T fit (OPR fixed at 3) on the <em>same</em> 7 lines: Warm (T = 273.3 ± 9.6 K) and Hot
-(T = 863.2 ± 34.1 K) components, tracking the curvature the 1T fit missed.</span><a class="headerlink" href="#id4" title="Link to this image"></a></p>
-</figcaption>
-</figure>
-<figure class="align-default" id="id5">
-<a class="reference internal image-reference" href="../_images/2TOPRFit.png"><img alt="2T rotational diagram fit with OPR fitted, five highest lines, larger error bars" src="../_images/2TOPRFit.png" style="width: 100%;" />
-</a>
-<figcaption>
-<p><span class="caption-text">2T fit with <strong>Fit OPR</strong> enabled, on the 5 highest-E<sub>u</sub> lines only and larger
-flux errors, a messier, more realistic case. The OPR search converged to 1.859 ± 1.072;
-with only 5 points feeding a 4-parameter 2T model plus OPR, T1’s own uncertainty balloons
-(202.9 ± 937.3 K) even though the fit still runs.</span><a class="headerlink" href="#id5" title="Link to this image"></a></p>
-</figcaption>
-</figure>
-<figure class="align-default" id="id6">
-<a class="reference internal image-reference" href="../_images/1TULFit.png"><img alt="1T rotational diagram fit with two upper limits, shown as red downward arrows" src="../_images/1TULFit.png" style="width: 100%;" />
-</a>
-<figcaption>
-<p><span class="caption-text">1T fit on <code class="docutils literal notranslate"><span class="pre">data/H2_lines_noflux.csv</span></code> (flux and flux error left blank for every line;
-each is instead measured via <strong>Calculate Fluxes</strong>): 6 lines measured, 4 clearing the 3σ
-threshold as detections and 2 falling below it, auto-marked as upper limits (red arrows).
-T = 394.6 ± 8.4 K. The results text reports <code class="docutils literal notranslate"><span class="pre">[PyMC:</span> <span class="pre">0</span> <span class="pre">divergence(s),</span> <span class="pre">max</span> <span class="pre">r_hat</span> <span class="pre">=</span> <span class="pre">1.010]</span></code>
-since marking any line as an upper limit switches this to the censored PyMC fit
-automatically.</span><a class="headerlink" href="#id6" title="Link to this image"></a></p>
-</figcaption>
-</figure>
-<figure class="align-default" id="id7">
-<a class="reference internal image-reference" href="../_images/2TULFit.png"><img alt="2T rotational diagram fit with upper limits, shown as red downward arrows" src="../_images/2TULFit.png" style="width: 100%;" />
-</a>
-<figcaption>
-<p><span class="caption-text">2T fit on the same dataset: Warm (T = 340.4 ± 17.3 K) and Hot
-(T = 1009.7 ± 153.8 K) components, again via the censored PyMC fit
-(<code class="docutils literal notranslate"><span class="pre">max</span> <span class="pre">r_hat</span> <span class="pre">=</span> <span class="pre">1.010</span></code>).</span><a class="headerlink" href="#id7" title="Link to this image"></a></p>
+<p><span class="caption-text">2T fit on the same lines: T1 = 273.2 ± 9.6 K and T2 = 862.7 ± 34.1 K. It follows the points.</span><a class="headerlink" href="#id4" title="Link to this image"></a></p>
 </figcaption>
 </figure>
 </section>
-<section id="creating-a-rotational-diagram-map">
-<h2>Creating a Rotational Diagram Map<a class="headerlink" href="#creating-a-rotational-diagram-map" title="Link to this heading"></a></h2>
-<p><strong>Run Map</strong> repeats the same fit at every spaxel instead of once on the whole-cube summed
-spectrum. It uses the same line selection (Use), and physical parameters (R, distance, 1T/2T,
-Fit OPR) as <strong>Run Fit</strong> – the only difference is that the fit runs independently at every
-pixel. The flux of each line at each pixel comes from a flux map, so <strong>Run Map</strong> needs these
-steps in order:</p>
-<ol class="arabic simple">
-<li><p>Click <strong>Load Cubes</strong> and choose the cubes. To add a flux map that you made in another tool,
-click <strong>Load Maps</strong>.</p></li>
-<li><p>Check the lines to use (<strong>Use</strong> column). A 1T map needs at least 3 lines. A 2T map needs
-at least 5 lines.</p></li>
-<li><p>Click <strong>Calculate Maps</strong>. The application asks for the detection threshold (3σ is the
-default; any number of 0 or more is allowed). It fits each checked line at every pixel and
-makes one flux map for each line. A line fitted below the threshold is an upper limit and
-stays NaN in the maps. Double-click <strong>View</strong> in the <strong>Map</strong> column to see a map.</p></li>
-<li><p>Click <strong>Convolve Maps</strong>. It puts all maps on one grid at the coarsest resolution among them
-and shows its plan first. It needs two or more lines. Double-click <strong>View</strong> in the
-<strong>Convolved Map</strong> column to see a map.</p></li>
-<li><p>Click <strong>Run Map</strong>. It is available after steps 3 and 4. The results window shows the
-temperature map, and a click on a pixel refits the diagram of that pixel.</p></li>
-<li><p>Click <strong>Save Maps</strong> to save the maps in a ZIP file (FITS and PNG files).</p></li>
-</ol>
-<p>The tooltip of a button that is not available says what is missing.</p>
-<figure class="align-default" id="id8">
-<a class="reference internal image-reference" href="../_images/rotdiag_overview.png"><img alt="The Rotational Diagram Analyzer window, showing the line table and the Run Fit / Run Map buttons side by side" src="../_images/rotdiag_overview.png" style="width: 100%;" />
+<section id="fit-opr">
+<h3>Fit OPR<a class="headerlink" href="#fit-opr" title="Link to this heading"></a></h3>
+<p>This example uses <code class="docutils literal notranslate"><span class="pre">H2_lines_fitOPR.csv</span></code>: the five lines S(1) to S(5), each with a flux error of 75%. The
+distance is <span class="math notranslate nohighlight">\(10^{-9}\)</span> pc and the radius is empty, so N is a number of molecules.</p>
+<figure class="align-default" id="id5">
+<a class="reference internal image-reference" href="../_images/rotdiag_fitopr_table.png"><img alt="The line table with five lines, the Fit OPR box set, and the Advanced grid open" src="../_images/rotdiag_fitopr_table.png" style="width: 100%;" />
 </a>
 <figcaption>
-<p><span class="caption-text"><strong>Run Fit</strong> and <strong>Run Map</strong> sit side by side at the bottom right, sharing the same line
-table, flux data, and physical parameters above them.</span><a class="headerlink" href="#id8" title="Link to this image"></a></p>
+<p><span class="caption-text">The five lines, with <strong>Fit OPR</strong> checked and <strong>Advanced</strong> open.</span><a class="headerlink" href="#id5" title="Link to this image"></a></p>
 </figcaption>
 </figure>
-<p><strong>Per-pixel detection gating</strong></p>
-<p>At each pixel, only lines whose flux clears the detection threshold (3σ by default) <em>at that
-specific pixel</em> count as detections; a pixel needs at least the configured minimum number of detected lines (3 by
-default) before a fit is attempted there. Every pixel ends up in exactly one status:</p>
+<figure class="align-default" id="id6">
+<a class="reference internal image-reference" href="../_images/2TOPRFit.png"><img alt="2T rotational diagram fit with OPR fitted on five lines" src="../_images/2TOPRFit.png" style="width: 80%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">2T fit with <strong>Fit OPR</strong>. The OPR is 1.859 ± 1.072. With only 5 points for a 2T model and the OPR, the
+uncertainty of T1 is very large (202.7 ± 936.5 K).</span><a class="headerlink" href="#id6" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+</section>
+<section id="fluxes-from-calculate-fluxes">
+<h3>Fluxes from Calculate Fluxes<a class="headerlink" href="#fluxes-from-calculate-fluxes" title="Link to this heading"></a></h3>
+<p><strong>Calculate Fluxes</strong> measured the eight H2 lines S(1) to S(8), from <strong>Fetch HITRAN</strong>, in the seven MIRI cubes. The
+distance is 140 pc, the radius is 17.5 au, and the OPR is 3.</p>
+<figure class="align-default" id="id7">
+<a class="reference internal image-reference" href="../_images/rotdiag_calc_1T.png"><img alt="1T fit on eight measured H2 line fluxes" src="../_images/rotdiag_calc_1T.png" style="width: 80%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">1T fit: T = 738.8 ± 7.1 K.</span><a class="headerlink" href="#id7" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="id8">
+<a class="reference internal image-reference" href="../_images/rotdiag_calc_2T.png"><img alt="2T fit on eight measured H2 line fluxes" src="../_images/rotdiag_calc_2T.png" style="width: 80%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">2T fit: T1 = 360.7 ± 13.1 K and T2 = 1228.5 ± 58.9 K.</span><a class="headerlink" href="#id8" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+</section>
+<section id="fluxes-of-a-region">
+<h3>Fluxes of a region<a class="headerlink" href="#fluxes-of-a-region" title="Link to this heading"></a></h3>
+<p>The same eight lines, measured only inside a region that <strong>Draw Region</strong> made on the map of the 17 µm line:</p>
+<figure class="align-default" id="id9">
+<a class="reference internal image-reference" href="../_images/rotdiag_region_select.png"><img alt="A region outlined in green on the flux map of the 17 micrometer line" src="../_images/rotdiag_region_select.png" style="width: 60%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">The region on the map of the 17.0348 µm line.</span><a class="headerlink" href="#id9" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="id10">
+<a class="reference internal image-reference" href="../_images/rotdiag_region_table.png"><img alt="The line table with the fluxes of the region" src="../_images/rotdiag_region_table.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">The table after <strong>Calculate Fluxes</strong> with the region.</span><a class="headerlink" href="#id10" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="id11">
+<a class="reference internal image-reference" href="../_images/rotdiag_region_1T.png"><img alt="1T fit on the line fluxes of the region" src="../_images/rotdiag_region_1T.png" style="width: 80%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">1T fit of the region: T = 771.4 ± 7.9 K.</span><a class="headerlink" href="#id11" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="id12">
+<a class="reference internal image-reference" href="../_images/rotdiag_region_2T.png"><img alt="2T fit on the line fluxes of the region" src="../_images/rotdiag_region_2T.png" style="width: 80%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">2T fit of the region: T1 = 423.8 ± 16.4 K and T2 = 1360.4 ± 92.8 K.</span><a class="headerlink" href="#id12" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+</section>
+<section id="upper-limits">
+<h3>Upper limits<a class="headerlink" href="#upper-limits" title="Link to this heading"></a></h3>
+<figure class="align-default" id="id13">
+<a class="reference internal image-reference" href="../_images/1TULFit.png"><img alt="1T rotational diagram fit with two upper limits, shown as red downward arrows" src="../_images/1TULFit.png" style="width: 80%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">1T fit of a faint region. The two lines with the highest energy are too faint to detect, so they are upper
+limits (red arrows). T = 513.6 ± 17.1 K.</span><a class="headerlink" href="#id13" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+</section>
+</section>
+<section id="creating-a-rotational-diagram-map">
+<h2>Creating a Rotational Diagram Map<a class="headerlink" href="#creating-a-rotational-diagram-map" title="Link to this heading"></a></h2>
+<p><strong>Run Map</strong> fits a rotational diagram at every pixel. It uses the same checked lines, distance, 1T or 2T choice,
+and <strong>Fit OPR</strong> as <strong>Run Fit</strong>. It is different in these ways:</p>
 <ul class="simple">
-<li><p><strong>Fitted</strong> – enough lines detected, and the fit converged</p></li>
-<li><p><strong>No data</strong> – no valid spectrum at this pixel (e.g. outside the cube’s footprint)</p></li>
-<li><p><strong>Too few lines</strong> – some lines detected, but fewer than the minimum required</p></li>
-<li><p><strong>Fit failed</strong> – enough lines were detected, but the fit itself didn’t converge</p></li>
+<li><p>It uses <strong>detections only</strong>. It does not fit upper limits</p></li>
+<li><p>The flux of each line at each pixel comes from a convolved flux map</p></li>
+<li><p>The area of N<sub>u</sub> is one pixel. With a radius, N<sub>u</sub> is a column density in the pixel, and the
+value of the radius does not change the map. Without a radius, N<sub>u</sub> is the number of molecules in the
+pixel</p></li>
 </ul>
-<p>Worked example, the H2 S(1)-S(7) line set (<code class="docutils literal notranslate"><span class="pre">data/H2_lines_rotdiagmap.csv</span></code>) fit at every
-pixel of a 55×53 NIRSpec cube (2,915 spaxels total). The whole-cube summed-spectrum fit
-(the same number <strong>Run Fit</strong> would give) is T = 1721.8 ± 70.1 K, Ncol = 3.57e+18 ± 6.99e+17
-cm⁻² – one number averaging over everything the per-pixel map below resolves spatially:</p>
+<p>Do these steps in order:</p>
+<ol class="arabic simple">
+<li><p>Click <strong>Load Cubes</strong> and select the cubes. To add a flux map from a different tool, click <strong>Load Maps</strong></p></li>
+<li><p>Check the lines (<strong>Use</strong> column). A 1T map needs at least 3 lines. A 2T map needs at least 5 lines</p></li>
+<li><p>Click <strong>Calculate Maps</strong>. The application asks for the detection threshold (the default is 3σ, and any value
+of 0 or more is possible). It fits each checked line at every pixel and makes one flux map for each line. A
+line below the threshold is an upper limit, and the pixel is NaN in the map</p></li>
+<li><p>Click <strong>Convolve Maps</strong>. It puts all maps on one grid at the coarsest resolution. It shows its plan first. It
+needs two or more lines</p></li>
+<li><p>Click <strong>Run Map</strong>. It is available after steps 3 and 4. The results window shows the temperature map</p></li>
+<li><p>Click <strong>Save Maps</strong> to save the maps in a ZIP file (FITS and PNG files)</p></li>
+</ol>
+<p>The tooltip of a button that is off tells you what is missing.</p>
+<p><strong>Detections at Each Pixel</strong></p>
+<p>A line counts at a pixel only if its flux passes the threshold at that pixel. A pixel needs at least 3 detected
+lines for a 1T fit and 5 for a 2T fit. Each pixel has one status:</p>
+<ul class="simple">
+<li><p><strong>Fitted</strong>: enough lines, and the fit converged</p></li>
+<li><p><strong>No data</strong>: no valid spectrum, for example outside the cube</p></li>
+<li><p><strong>Too few lines</strong>: fewer detected lines than the minimum</p></li>
+<li><p><strong>Fit failed</strong>: enough lines, but the fit did not converge</p></li>
+</ul>
+<p>This example is a map of the eight lines S(1) to S(8) in the seven MIRI cubes of HH30, at 140 pc with an OPR
+of 3.</p>
+<figure class="align-default" id="id14">
+<a class="reference internal image-reference" href="../_images/rotdiag_convolution_table.png"><img alt="The convolution preview, with the pixel scale and the kernel of each line" src="../_images/rotdiag_convolution_table.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">The plan that <strong>Convolve Maps</strong> shows. All maps go to the grid and the resolution of the 17 µm line.</span><a class="headerlink" href="#id14" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="id15">
+<a class="reference internal image-reference" href="../_images/rotdiag_maps_table.png"><img alt="The line table with a View link in the Map and Convolved Map columns" src="../_images/rotdiag_maps_table.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">The table after <strong>Calculate Maps</strong> and <strong>Convolve Maps</strong>.</span><a class="headerlink" href="#id15" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<p><strong>A 1T map</strong></p>
+<p>The fit of the summed spectrum (the number that <strong>Run Fit</strong> gives) is T = 738.8 ± 7.1 K and
+Ncol = 1.12e+21 ± 5.52e+19 cm⁻².</p>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Pixel status</p></th>
@@ -396,95 +445,165 @@ cm⁻² – one number averaging over everything the per-pixel map below resolve
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>Fitted (of which pinned at the temperature ceiling: 104)</p></td>
-<td><p>630 (21.6%)</p></td>
+<tr class="row-even"><td><p>Fitted</p></td>
+<td><p>370 (27.1%)</p></td>
 </tr>
-<tr class="row-odd"><td><p>Not fitted – no data</p></td>
-<td><p>1,479</p></td>
+<tr class="row-odd"><td><p>Not fitted: no data</p></td>
+<td><p>221</p></td>
 </tr>
-<tr class="row-even"><td><p>Not fitted – too few lines (&lt; 3 detections)</p></td>
-<td><p>806</p></td>
+<tr class="row-even"><td><p>Not fitted: too few lines (fewer than 3 detections)</p></td>
+<td><p>774</p></td>
 </tr>
-<tr class="row-odd"><td><p>Not fitted – fit failed</p></td>
+<tr class="row-odd"><td><p>Not fitted: fit failed</p></td>
 <td><p>0</p></td>
 </tr>
 </tbody>
 </table>
-<figure class="align-default" id="id9">
-<a class="reference internal image-reference" href="../_images/rotdiagmap_temp.png"><img alt="Per-pixel temperature map, most pixels between 1000-2500 K" src="../_images/rotdiagmap_temp.png" style="width: 100%;" />
+<figure class="align-default" id="id16">
+<a class="reference internal image-reference" href="../_images/rotdiagmap_temp.png"><img alt="Temperature map of the 1T fit, hottest near the center of the source" src="../_images/rotdiagmap_temp.png" style="width: 80%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">Temperature map. Median 1892.4 K across fitted pixels (std 587.1 K, range
-629.8-3000 K) – values that would exceed the temperature ceiling are pinned at that
-ceiling rather than left unbounded. The fit now allows temperatures up to 10000 K, so
-a new run can show higher values than this older example.</span><a class="headerlink" href="#id9" title="Link to this image"></a></p>
+<p><span class="caption-text">Temperature map. The median of the fitted pixels is 499.6 K (standard deviation 170.6 K, range 93.1 to
+877.6 K).</span><a class="headerlink" href="#id16" title="Link to this image"></a></p>
 </figcaption>
 </figure>
-<figure class="align-default" id="id10">
-<a class="reference internal image-reference" href="../_images/rotdiagmap_colden_log.png"><img alt="Per-pixel column density map, log scale" src="../_images/rotdiagmap_colden_log.png" style="width: 100%;" />
+<figure class="align-default" id="id17">
+<a class="reference internal image-reference" href="../_images/rotdiagmap_colden_log.png"><img alt="Column density map of the 1T fit, log scale" src="../_images/rotdiagmap_colden_log.png" style="width: 80%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">Column density (N<sub>u</sub>) map, log scale. Median 2.054e+15 cm⁻² (range
-8.196e+13-3.803e+17 cm⁻²).</span><a class="headerlink" href="#id10" title="Link to this image"></a></p>
+<p><span class="caption-text">Column density (N<sub>u</sub>) map, log scale. Median 3.966e+18 cm⁻² (range 1.048e+18 to 1.424e+21 cm⁻²).</span><a class="headerlink" href="#id17" title="Link to this image"></a></p>
 </figcaption>
 </figure>
-<figure class="align-default" id="id11">
-<a class="reference internal image-reference" href="../_images/rotdiagmap_temperr_log.png"><img alt="Per-pixel temperature uncertainty map" src="../_images/rotdiagmap_temperr_log.png" style="width: 100%;" />
+<figure class="align-default" id="id18">
+<a class="reference internal image-reference" href="../_images/rotdiagmap_temperr_log.png"><img alt="Temperature uncertainty map of the 1T fit" src="../_images/rotdiagmap_temperr_log.png" style="width: 80%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">Temperature uncertainty (dT), log scale.</span><a class="headerlink" href="#id11" title="Link to this image"></a></p>
+<p><span class="caption-text">Temperature uncertainty (dT).</span><a class="headerlink" href="#id18" title="Link to this image"></a></p>
 </figcaption>
 </figure>
-<figure class="align-default" id="id12">
-<a class="reference internal image-reference" href="../_images/rotdiagmap_coldenerr_log.png"><img alt="Per-pixel column density uncertainty map" src="../_images/rotdiagmap_coldenerr_log.png" style="width: 100%;" />
+<figure class="align-default" id="id19">
+<a class="reference internal image-reference" href="../_images/rotdiagmap_coldenerr_log.png"><img alt="Column density uncertainty map of the 1T fit, log scale" src="../_images/rotdiagmap_coldenerr_log.png" style="width: 80%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">Column density uncertainty (dN<sub>u</sub>), log scale.</span><a class="headerlink" href="#id12" title="Link to this image"></a></p>
+<p><span class="caption-text">Column density uncertainty (dN<sub>u</sub>), log scale.</span><a class="headerlink" href="#id19" title="Link to this image"></a></p>
 </figcaption>
 </figure>
-<figure class="align-default" id="id13">
-<a class="reference internal image-reference" href="../_images/rotdiagmap_lines.png"><img alt="Per-pixel count of lines used in the fit" src="../_images/rotdiagmap_lines.png" style="width: 100%;" />
+<figure class="align-default" id="id20">
+<a class="reference internal image-reference" href="../_images/rotdiagmap_lines.png"><img alt="Number of lines used at each fitted pixel" src="../_images/rotdiagmap_lines.png" style="width: 80%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">Lines used per fitted pixel. Median 5.0 (range 3-6) – the diamond-shaped footprint
-reflects this NIRSpec cube’s rotated field of view, not a bug in the fit.</span><a class="headerlink" href="#id13" title="Link to this image"></a></p>
+<p><span class="caption-text">Lines used at each fitted pixel. Median 4.0 (range 3 to 8).</span><a class="headerlink" href="#id20" title="Link to this image"></a></p>
 </figcaption>
 </figure>
-<figure class="align-default" id="id14">
-<a class="reference internal image-reference" href="../_images/rotdiagmap_success.png"><img alt="Fit mask, white where a pixel was fitted, black where it wasn't" src="../_images/rotdiagmap_success.png" style="width: 100%;" />
+<figure class="align-default" id="id21">
+<a class="reference internal image-reference" href="../_images/rotdiagmap_success.png"><img alt="Fit mask, white where a pixel was fitted, black where it was not" src="../_images/rotdiagmap_success.png" style="width: 80%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">Fit mask: white = fitted, black = not fitted (no data or too few lines).</span><a class="headerlink" href="#id14" title="Link to this image"></a></p>
+<p><span class="caption-text">Fit mask: white pixels were fitted, black pixels were not.</span><a class="headerlink" href="#id21" title="Link to this image"></a></p>
 </figcaption>
 </figure>
-<p><strong>Inspecting a single pixel</strong></p>
-<p>Clicking a pixel on any of the maps above re-fits just that pixel from the per-line flux
-maps already built during <strong>Run Map</strong> – cheap, since it reuses that cached data instead of
-redoing any line fitting – and opens the same style of results plot <strong>Run Fit</strong> shows for
-the whole cube.</p>
-<figure class="align-default" id="id15">
-<a class="reference internal image-reference" href="../_images/rotdiagmap_pixel.png"><img alt="Rotational diagram fit for a single pixel, 6 detected lines" src="../_images/rotdiagmap_pixel.png" style="width: 100%;" />
+<p><strong>A 2T map</strong></p>
+<p>A 2T map of the same lines has two maps of each quantity: one for T1 (lower) and one for T2 (higher). The fit of
+the summed spectrum is T1 = 360.7 ± 13.1 K and T2 = 1228.5 ± 58.9 K.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Pixel status</p></th>
+<th class="head"><p>Count</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Fitted (21 of them at the highest temperature that the fit allows, 10000 K)</p></td>
+<td><p>174 (12.7%)</p></td>
+</tr>
+<tr class="row-odd"><td><p>Not fitted: no data</p></td>
+<td><p>221</p></td>
+</tr>
+<tr class="row-even"><td><p>Not fitted: too few lines (fewer than 5 detections)</p></td>
+<td><p>970</p></td>
+</tr>
+<tr class="row-odd"><td><p>Not fitted: fit failed</p></td>
+<td><p>0</p></td>
+</tr>
+</tbody>
+</table>
+<figure class="align-default" id="id22">
+<a class="reference internal image-reference" href="../_images/rotdiagmap_2T_temp.png"><img alt="The T1 and T2 temperature maps" src="../_images/rotdiagmap_2T_temp.png" style="width: 100%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">Pixel (21, 21): T = 1571.5 ± 53.5 K, Ncol = 1.10e+17 ± 1.99e+16 cm⁻², 6 lines used –
-an individual pixel’s fit, same style as the whole-cube <strong>Run Fit</strong> plot above.</span><a class="headerlink" href="#id15" title="Link to this image"></a></p>
+<p><span class="caption-text">Temperature maps. The median of T1 is 434.6 K (range 11.0 to 648.4 K). The median of T2 is 1357.0 K
+(range 370.9 to 10000.0 K).</span><a class="headerlink" href="#id22" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="id23">
+<a class="reference internal image-reference" href="../_images/rotdiagmap_2T_colden_log.png"><img alt="The column density maps of the two components, log scale" src="../_images/rotdiagmap_2T_colden_log.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">Column density maps, log scale.</span><a class="headerlink" href="#id23" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="id24">
+<a class="reference internal image-reference" href="../_images/rotdiagmap_2T_temperr.png"><img alt="The temperature uncertainty maps of the two components, almost all black" src="../_images/rotdiagmap_2T_temperr.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">Temperature uncertainty maps. A few pixels have a very large uncertainty, so on a linear scale the other
+pixels look black.</span><a class="headerlink" href="#id24" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="id25">
+<a class="reference internal image-reference" href="../_images/rotdiagmap_2T_coldenerr_log.png"><img alt="The column density uncertainty maps of the two components, log scale" src="../_images/rotdiagmap_2T_coldenerr_log.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">Column density uncertainty maps, log scale.</span><a class="headerlink" href="#id25" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="id26">
+<a class="reference internal image-reference" href="../_images/rotdiagmap_2T_lines.png"><img alt="Number of lines used at each pixel of the 2T map" src="../_images/rotdiagmap_2T_lines.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">Lines used at each fitted pixel.</span><a class="headerlink" href="#id26" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="id27">
+<a class="reference internal image-reference" href="../_images/rotdiagmap_2T_success.png"><img alt="Fit mask of the 2T map" src="../_images/rotdiagmap_2T_success.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">Fit mask.</span><a class="headerlink" href="#id27" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<p><strong>Inspecting a Single Pixel</strong></p>
+<p>Click a pixel on a map. The application fits that pixel again from the line maps that it already has, and shows
+the same type of plot as <strong>Run Fit</strong>.</p>
+<figure class="align-default" id="id28">
+<a class="reference internal image-reference" href="../_images/rotdiagmap_pixel.png"><img alt="1T rotational diagram of pixel (15, 11) with eight lines" src="../_images/rotdiagmap_pixel.png" style="width: 80%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">Pixel (15, 11) of the 1T map: T = 876.6 ± 10.6 K, Ncol = 8.52e+18 ± 4.47e+17 cm⁻², with 8 lines.</span><a class="headerlink" href="#id28" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="id29">
+<a class="reference internal image-reference" href="../_images/rotdiagmap_2T_pixel.png"><img alt="2T rotational diagram of pixel (15, 11)" src="../_images/rotdiagmap_2T_pixel.png" style="width: 80%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">The same pixel of the 2T map: T1 = 487.8 ± 28.5 K and T2 = 1369.7 ± 93.5 K.</span><a class="headerlink" href="#id29" title="Link to this image"></a></p>
 </figcaption>
 </figure>
 </section>
 <section id="using-the-api">
 <h2>Using the API<a class="headerlink" href="#using-the-api" title="Link to this heading"></a></h2>
-<p>Every step of the rotational diagram window has a function with the name of its button. The code on this
-page comes from the notebook <code class="docutils literal notranslate"><span class="pre">notebooks/api_tutorial.ipynb</span></code>, which runs on the sample data in
-<code class="docutils literal notranslate"><span class="pre">docs_data/</span></code>. The page <a class="reference internal" href="api_tutorial.html"><span class="doc">Using IFU Analyzer Without the GUI</span></a> explains the first lines that every example needs. The
-examples of one section continue the examples above them, so a name like <code class="docutils literal notranslate"><span class="pre">lines</span></code> or <code class="docutils literal notranslate"><span class="pre">pairs</span></code> is the
-result of an earlier example.</p>
+<p>Each step of the window has a function with the name of its button. The code on this page comes from the
+notebook <code class="docutils literal notranslate"><span class="pre">notebooks/api_tutorial.ipynb</span></code>, which runs on the sample data in <code class="docutils literal notranslate"><span class="pre">docs_data/</span></code>. The page
+<a class="reference internal" href="api_tutorial.html"><span class="doc">Using IFU Analyzer Without the GUI</span></a> explains the first lines that every example needs. The examples of one section continue each
+other, so a name such as <code class="docutils literal notranslate"><span class="pre">lines</span></code> or <code class="docutils literal notranslate"><span class="pre">pairs</span></code> is the result of an earlier example.</p>
 <p><strong>Run Fit, from line fluxes</strong></p>
-<p><code class="docutils literal notranslate"><span class="pre">load_line_fluxes</span></code> is <strong>Import from CSV</strong>: it reads a CSV file of lines and fluxes, and adds the
-HITRAN constants of each line. <code class="docutils literal notranslate"><span class="pre">run_fit</span></code> is <strong>Run Fit</strong>. The distance (<code class="docutils literal notranslate"><span class="pre">dist_pc</span></code>) is required, and the
-radius (<code class="docutils literal notranslate"><span class="pre">r_au</span></code>) is optional: without it, N is a total number of molecules and not a column density.
-<code class="docutils literal notranslate"><span class="pre">opr=3.0</span></code> is a fixed ortho-para ratio. <code class="docutils literal notranslate"><span class="pre">fit_opr=True</span></code> is the <strong>Fit OPR</strong> box, and <code class="docutils literal notranslate"><span class="pre">opr_grid</span></code> is its
-Advanced boxes. The default grid goes from 0.1 to 3.0 in 400 steps, the same as the window.
-<code class="docutils literal notranslate"><span class="pre">fit2t=True</span></code> is the <strong>2T</strong> fit.</p>
+<p><code class="docutils literal notranslate"><span class="pre">load_line_fluxes</span></code> is <strong>Import from CSV</strong>. It reads a CSV file of lines and fluxes, and adds the HITRAN data of
+each line. <code class="docutils literal notranslate"><span class="pre">run_fit</span></code> is <strong>Run Fit</strong>:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">dist_pc</span></code> (the distance) is required</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">r_au</span></code> (the radius) is optional. Without it, N is a total number of molecules</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">opr=3.0</span></code> is a fixed ortho-to-para ratio</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">fit_opr=True</span></code> is the <strong>Fit OPR</strong> box, and <code class="docutils literal notranslate"><span class="pre">opr_grid</span></code> is its <strong>Advanced</strong> grid</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">fit2t=True</span></code> is the <strong>2T</strong> fit</p></li>
+</ul>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">lines</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_line_fluxes</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;lines&quot;</span> <span class="o">/</span> <span class="s2">&quot;H2_lines_flux.csv&quot;</span><span class="p">))</span>
 
 <span class="n">fit_1t</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">run_fit</span><span class="p">(</span><span class="n">lines</span><span class="p">,</span> <span class="n">dist_pc</span><span class="o">=</span><span class="mf">140.0</span><span class="p">,</span> <span class="n">r_au</span><span class="o">=</span><span class="mf">17.5</span><span class="p">,</span> <span class="n">opr</span><span class="o">=</span><span class="mf">3.0</span><span class="p">)</span>
@@ -496,14 +615,17 @@ Advanced boxes. The default grid goes from 0.1 to 3.0 in 400 steps, the same as 
     <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
 </div>
-<div class="literal-block-wrapper docutils container" id="id16">
-<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id16" title="Link to this code"></a></div>
+<div class="literal-block-wrapper docutils container" id="id30">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id30" title="Link to this code"></a></div>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>1T: 535.1 K, 2T: 273.2 K and 862.7 K
 </pre></div>
 </div>
 </div>
-<p>A line that is an upper limit is fitted as one, with the Bayesian censored regression, as in the window.</p>
-<p><code class="docutils literal notranslate"><span class="pre">diagram_report</span></code> gives the text of the Rotational Diagram Results window:</p>
+<p>A line that is an upper limit is fitted with Bayesian censored regression, as in the window.</p>
+<p>The functions that fit a diagram take the molecule from the species of the lines, as the window does. Give
+<code class="docutils literal notranslate"><span class="pre">molecule</span></code> when the lines have no species or more than one species. A <code class="docutils literal notranslate"><span class="pre">molecule</span></code> that is not the species of
+the lines raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">diagram_report</span></code> gives the text of the results window:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">lines</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_line_fluxes</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;lines&quot;</span> <span class="o">/</span> <span class="s2">&quot;H2_lines_flux.csv&quot;</span><span class="p">))</span>
 
 <span class="n">fit_1t</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">run_fit</span><span class="p">(</span><span class="n">lines</span><span class="p">,</span> <span class="n">dist_pc</span><span class="o">=</span><span class="mf">140.0</span><span class="p">,</span> <span class="n">r_au</span><span class="o">=</span><span class="mf">17.5</span><span class="p">,</span> <span class="n">opr</span><span class="o">=</span><span class="mf">3.0</span><span class="p">)</span>
@@ -514,8 +636,8 @@ Advanced boxes. The default grid goes from 0.1 to 3.0 in 400 steps, the same as 
     <span class="nb">print</span><span class="p">(</span><span class="n">api</span><span class="o">.</span><span class="n">diagram_report</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">dist_pc</span><span class="o">=</span><span class="mf">140.0</span><span class="p">,</span> <span class="n">r_au</span><span class="o">=</span><span class="mf">17.5</span><span class="p">))</span>
 </pre></div>
 </div>
-<div class="literal-block-wrapper docutils container" id="id17">
-<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id17" title="Link to this code"></a></div>
+<div class="literal-block-wrapper docutils container" id="id31">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id31" title="Link to this code"></a></div>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>1T: 535.1 K, 2T: 273.2 K and 862.7 K
 
 ==================================================
@@ -558,104 +680,56 @@ N2 = 4.57e+20 ± 9.80e+19 cm⁻²
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;1T: </span><span class="si">{</span><span class="n">fit_1t</span><span class="p">[</span><span class="s1">&#39;1T&#39;</span><span class="p">][</span><span class="s1">&#39;T&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> K, 2T: </span><span class="si">{</span><span class="n">fit_2t</span><span class="p">[</span><span class="s1">&#39;2T&#39;</span><span class="p">][</span><span class="s1">&#39;T1&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> K and </span><span class="si">{</span><span class="n">fit_2t</span><span class="p">[</span><span class="s1">&#39;2T&#39;</span><span class="p">][</span><span class="s1">&#39;T2&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> K&quot;</span><span class="p">)</span>
 
 <span class="n">api</span><span class="o">.</span><span class="n">save_line_fluxes</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;fluxes.csv&quot;</span><span class="p">),</span> <span class="n">lines</span><span class="p">)</span>
-<span class="n">api</span><span class="o">.</span><span class="n">save_rotational_fit</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;diagram_fit.csv&quot;</span><span class="p">),</span> <span class="n">fit_1t</span><span class="p">)</span>
+<span class="n">api</span><span class="o">.</span><span class="n">save_rotational_fit</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;diagram_fit.txt&quot;</span><span class="p">),</span> <span class="n">fit_1t</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">rotational_diagram</span></code> is the function below <code class="docutils literal notranslate"><span class="pre">run_fit</span></code>. It takes the numbers of the lines in dicts, and
-it gives the same fit:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">lines</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_line_fluxes</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;lines&quot;</span> <span class="o">/</span> <span class="s2">&quot;H2_lines_flux.csv&quot;</span><span class="p">))</span>
-
-<span class="n">by_j</span> <span class="o">=</span> <span class="p">{</span><span class="n">line</span><span class="p">[</span><span class="s2">&quot;j_lower&quot;</span><span class="p">]:</span> <span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">}</span>
-<span class="n">molecular_data</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">&quot;wavelengths&quot;</span><span class="p">:</span> <span class="p">{</span><span class="n">j</span><span class="p">:</span> <span class="n">line</span><span class="p">[</span><span class="s2">&quot;wavelength&quot;</span><span class="p">]</span> <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">by_j</span><span class="o">.</span><span class="n">items</span><span class="p">()},</span>
-    <span class="s2">&quot;Aul&quot;</span><span class="p">:</span> <span class="p">{</span><span class="n">j</span><span class="p">:</span> <span class="n">line</span><span class="p">[</span><span class="s2">&quot;a_coeff&quot;</span><span class="p">]</span> <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">by_j</span><span class="o">.</span><span class="n">items</span><span class="p">()},</span>
-    <span class="s2">&quot;Eu&quot;</span><span class="p">:</span> <span class="p">{</span><span class="n">j</span><span class="p">:</span> <span class="n">line</span><span class="p">[</span><span class="s2">&quot;e_upper&quot;</span><span class="p">]</span> <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">by_j</span><span class="o">.</span><span class="n">items</span><span class="p">()},</span>
-    <span class="s2">&quot;gu&quot;</span><span class="p">:</span> <span class="p">{</span><span class="n">j</span><span class="p">:</span> <span class="mi">2</span> <span class="o">*</span> <span class="p">(</span><span class="n">j</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span> <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="n">by_j</span><span class="p">},</span>
-<span class="p">}</span>
-<span class="n">diagram</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">rotational_diagram</span><span class="p">({</span><span class="n">j</span><span class="p">:</span> <span class="n">line</span><span class="p">[</span><span class="s2">&quot;flux&quot;</span><span class="p">]</span> <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">by_j</span><span class="o">.</span><span class="n">items</span><span class="p">()},</span>
-                                 <span class="p">{</span><span class="n">j</span><span class="p">:</span> <span class="n">line</span><span class="p">[</span><span class="s2">&quot;flux_error&quot;</span><span class="p">]</span> <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">by_j</span><span class="o">.</span><span class="n">items</span><span class="p">()},</span>
-                                 <span class="n">molecular_data</span><span class="o">=</span><span class="n">molecular_data</span><span class="p">,</span> <span class="n">OPR</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">R</span><span class="o">=</span><span class="mf">17.5</span><span class="p">,</span> <span class="n">dist</span><span class="o">=</span><span class="mf">140.0</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;1T: </span><span class="si">{</span><span class="n">diagram</span><span class="p">[</span><span class="s1">&#39;1T&#39;</span><span class="p">][</span><span class="s1">&#39;T&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> K&quot;</span><span class="p">)</span>
+<p><code class="docutils literal notranslate"><span class="pre">fit_opr=True</span></code> searches for the OPR. This is the <strong>Fit OPR</strong> example above, in a script:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">opr_lines</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_line_fluxes</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;lines&quot;</span> <span class="o">/</span> <span class="s2">&quot;H2_lines_fitOPR.csv&quot;</span><span class="p">))</span>
+<span class="n">opr_fit</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">run_fit</span><span class="p">(</span><span class="n">opr_lines</span><span class="p">,</span> <span class="n">dist_pc</span><span class="o">=</span><span class="mf">1e-9</span><span class="p">,</span> <span class="n">fit_opr</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">fit2t</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">opr_fit</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;OPR </span><span class="si">{</span><span class="n">opr_fit</span><span class="p">[</span><span class="s1">&#39;OPR&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> ± </span><span class="si">{</span><span class="n">opr_fit</span><span class="p">[</span><span class="s1">&#39;OPR_err&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">, &quot;</span>
+      <span class="sa">f</span><span class="s2">&quot;T1 </span><span class="si">{</span><span class="n">opr_fit</span><span class="p">[</span><span class="s1">&#39;2T&#39;</span><span class="p">][</span><span class="s1">&#39;T1&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> K, T2 </span><span class="si">{</span><span class="n">opr_fit</span><span class="p">[</span><span class="s1">&#39;2T&#39;</span><span class="p">][</span><span class="s1">&#39;T2&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> K&quot;</span><span class="p">)</span>
 </pre></div>
 </div>
-<div class="literal-block-wrapper docutils container" id="id18">
-<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id18" title="Link to this code"></a></div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>1T: 535.1 K
+<div class="literal-block-wrapper docutils container" id="id32">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id32" title="Link to this code"></a></div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>OPR 1.859 ± 1.072, T1 202.7 K, T2 686.7 K
 </pre></div>
 </div>
 </div>
 <div class="admonition important">
 <p class="admonition-title">Important</p>
-<p>A 2T fit has 4 free parameters, so you need meaningfully more than 4 lines for the fit
-(and its uncertainties) to mean anything. Passing <code class="docutils literal notranslate"><span class="pre">fit2t=True</span></code> (<code class="docutils literal notranslate"><span class="pre">fit2T=True</span></code> in
-<code class="docutils literal notranslate"><span class="pre">rotational_diagram</span></code>) with too few points doesn’t raise an error; it just returns a bad fit.</p>
-</div>
-<p><strong>Calculate Fluxes, from the cubes</strong></p>
-<p><code class="docutils literal notranslate"><span class="pre">calculate_fluxes</span></code> is <strong>Calculate Fluxes</strong>. It takes the cubes and the lines, and gives the flux of each
-line from the summed spectrum of the cube that covers it. The lines of one cube are fitted together, and a
-line below the detection threshold is an upper limit. <code class="docutils literal notranslate"><span class="pre">run_fit</span></code> then fits the diagram to these fluxes.
-This example uses the CO lines of the NIRSpec cube, with the H2 lines as contaminating lines
-(<code class="docutils literal notranslate"><span class="pre">load_contaminating_lines</span></code> is <strong>Load Contaminating Lines</strong>):</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">nirspec</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_cube</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;cubes&quot;</span> <span class="o">/</span> <span class="s2">&quot;NIRSpec&quot;</span> <span class="o">/</span> <span class="s2">&quot;HH30&quot;</span> <span class="o">/</span> <span class="s2">&quot;Level3_g395h-f290lp_s3d.fits&quot;</span><span class="p">))</span>
-
-<span class="n">contam</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_contaminating_lines</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;lines&quot;</span> <span class="o">/</span> <span class="s2">&quot;H2_ContaminatingLines.csv&quot;</span><span class="p">))</span>
-
-<span class="n">co_lines</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fetch_hitran_lines</span><span class="p">(</span><span class="mf">4.40</span><span class="p">,</span> <span class="mf">5.00</span><span class="p">,</span> <span class="s2">&quot;CO&quot;</span><span class="p">,</span> <span class="n">v_upper</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">v_lower</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-
-<span class="n">co_fluxes</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">calculate_fluxes</span><span class="p">(</span><span class="n">nirspec</span><span class="p">,</span> <span class="n">co_lines</span><span class="p">,</span> <span class="n">contam_lines</span><span class="o">=</span><span class="n">contam</span><span class="p">)</span>
-<span class="n">co_detected</span> <span class="o">=</span> <span class="p">[</span><span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">co_fluxes</span> <span class="k">if</span> <span class="s2">&quot;flux&quot;</span> <span class="ow">in</span> <span class="n">line</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">line</span><span class="p">[</span><span class="s2">&quot;upper_limit&quot;</span><span class="p">]]</span>
-
-<span class="c1"># The upper limits are left out here, because Run Fit then uses the slower Bayesian fit.</span>
-<span class="n">co_fit</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">run_fit</span><span class="p">(</span><span class="n">co_detected</span><span class="p">,</span> <span class="n">molecule</span><span class="o">=</span><span class="s2">&quot;CO&quot;</span><span class="p">,</span> <span class="n">dist_pc</span><span class="o">=</span><span class="mf">140.0</span><span class="p">,</span> <span class="n">r_au</span><span class="o">=</span><span class="mf">17.5</span><span class="p">)</span>
-<span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">co_fit</span><span class="p">)</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
-</pre></div>
-</div>
-<p><code class="docutils literal notranslate"><span class="pre">fit_summed_spectrum</span></code> is <strong>Calculate Fluxes</strong> followed by <strong>Run Fit</strong> in one call. It takes
-(cube, line) pairs. <code class="docutils literal notranslate"><span class="pre">region_masks</span></code> limits the sum to the pixels of a region, as <strong>Import Region</strong> does:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">nirspec</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_cube</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;cubes&quot;</span> <span class="o">/</span> <span class="s2">&quot;NIRSpec&quot;</span> <span class="o">/</span> <span class="s2">&quot;HH30&quot;</span> <span class="o">/</span> <span class="s2">&quot;Level3_g395h-f290lp_s3d.fits&quot;</span><span class="p">))</span>
-
-<span class="n">co_lines</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fetch_hitran_lines</span><span class="p">(</span><span class="mf">4.40</span><span class="p">,</span> <span class="mf">5.00</span><span class="p">,</span> <span class="s2">&quot;CO&quot;</span><span class="p">,</span> <span class="n">v_upper</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">v_lower</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-
-<span class="n">co_region</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_summed_spectrum</span><span class="p">([(</span><span class="n">nirspec</span><span class="p">,</span> <span class="n">line</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">co_lines</span><span class="p">],</span> <span class="n">molecule</span><span class="o">=</span><span class="s2">&quot;CO&quot;</span><span class="p">,</span> <span class="n">dist_pc</span><span class="o">=</span><span class="mf">140.0</span><span class="p">,</span> <span class="n">r_au</span><span class="o">=</span><span class="mf">17.5</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;CO, whole cube: </span><span class="si">{</span><span class="n">co_region</span><span class="p">[</span><span class="s1">&#39;results&#39;</span><span class="p">][</span><span class="s1">&#39;1T&#39;</span><span class="p">][</span><span class="s1">&#39;T&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> K from </span><span class="si">{</span><span class="n">co_region</span><span class="p">[</span><span class="s1">&#39;n_lines&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2"> lines&quot;</span><span class="p">)</span>
-
-<span class="n">half</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">nirspec</span><span class="o">.</span><span class="n">cube</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
-<span class="n">half</span><span class="p">[:,</span> <span class="p">:</span> <span class="n">half</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">//</span> <span class="mi">2</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
-<span class="n">co_half</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_summed_spectrum</span><span class="p">([(</span><span class="n">nirspec</span><span class="p">,</span> <span class="n">line</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">co_lines</span><span class="p">],</span> <span class="n">molecule</span><span class="o">=</span><span class="s2">&quot;CO&quot;</span><span class="p">,</span> <span class="n">dist_pc</span><span class="o">=</span><span class="mf">140.0</span><span class="p">,</span> <span class="n">r_au</span><span class="o">=</span><span class="mf">17.5</span><span class="p">,</span>
-                                  <span class="n">region_masks</span><span class="o">=</span><span class="p">{</span><span class="n">nirspec</span><span class="p">:</span> <span class="n">half</span><span class="p">})</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;The region sums </span><span class="si">{</span><span class="n">co_half</span><span class="p">[</span><span class="s1">&#39;n_pixels&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="n">co_region</span><span class="p">[</span><span class="s1">&#39;n_pixels&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2"> pixels.&quot;</span><span class="p">)</span>
-</pre></div>
-</div>
-<div class="literal-block-wrapper docutils container" id="id19">
-<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id19" title="Link to this code"></a></div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CO, whole cube: 869 K from 69 lines
-The region sums 57498 of 117734 pixels.
-</pre></div>
-</div>
+<p>A 2T fit with fewer than 5 lines raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>. So does <code class="docutils literal notranslate"><span class="pre">fit_opr</span></code> with too few detections.</p>
 </div>
 <p><strong>Run Map, step by step</strong></p>
-<p>This example does the buttons of the window one after the other for the seven H2 lines S(1) to S(7) of
-HH30. The lines are in seven MIRI cubes, so the cubes have different pixel scales. The example takes several
-minutes. <code class="docutils literal notranslate"><span class="pre">load_line_fluxes</span></code> reads <code class="docutils literal notranslate"><span class="pre">H2_lines.csv</span></code>, and each line gets the cube that covers it:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">h2_table</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_line_fluxes</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;lines&quot;</span> <span class="o">/</span> <span class="s2">&quot;H2_lines.csv&quot;</span><span class="p">))</span>
+<p>This example does the buttons of the window one after the other for the H2 lines of HH30. The lines are in seven
+MIRI cubes, so the cubes have different pixel scales. The example takes some minutes. <code class="docutils literal notranslate"><span class="pre">load_line_fluxes</span></code> reads
+<code class="docutils literal notranslate"><span class="pre">H2_lines.csv</span></code> (S(1) to S(7), for <strong>Calculate Fluxes</strong>). <code class="docutils literal notranslate"><span class="pre">fetch_hitran_lines</span></code> is <strong>Fetch HITRAN</strong>, and it
+gives S(1) to S(8) for the maps. Each line gets the cube that covers it:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">h2_table</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_line_fluxes</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;lines&quot;</span> <span class="o">/</span> <span class="s2">&quot;H2_lines.csv&quot;</span><span class="p">))</span>  <span class="c1"># for Calculate Fluxes</span>
+<span class="c1"># Fetch HITRAN: the H2 lines S(1) to S(8), for the maps. The longest wavelength comes first.</span>
+<span class="n">map_table</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fetch_hitran_lines</span><span class="p">(</span><span class="mf">5.0</span><span class="p">,</span> <span class="mf">17.1</span><span class="p">,</span> <span class="s2">&quot;H2&quot;</span><span class="p">,</span> <span class="n">v_upper</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">v_lower</span><span class="o">=</span><span class="mi">0</span><span class="p">)[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
 <span class="n">channels</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;ch1-short&quot;</span><span class="p">,</span> <span class="s2">&quot;ch1-medium&quot;</span><span class="p">,</span> <span class="s2">&quot;ch1-long&quot;</span><span class="p">,</span> <span class="s2">&quot;ch2-short&quot;</span><span class="p">,</span> <span class="s2">&quot;ch2-medium&quot;</span><span class="p">,</span> <span class="s2">&quot;ch3-short&quot;</span><span class="p">,</span> <span class="s2">&quot;ch3-long&quot;</span><span class="p">]</span>
-<span class="n">miri_cubes</span> <span class="o">=</span> <span class="p">[</span><span class="n">api</span><span class="o">.</span><span class="n">load_cube</span><span class="p">(</span><span class="n">miri_cube</span><span class="p">(</span><span class="n">channel</span><span class="p">))</span> <span class="k">for</span> <span class="n">channel</span> <span class="ow">in</span> <span class="n">channels</span><span class="p">]</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;lines of H2_lines.csv:&quot;</span><span class="p">,</span> <span class="p">[</span><span class="nb">round</span><span class="p">(</span><span class="n">line</span><span class="p">[</span><span class="s2">&quot;wavelength&quot;</span><span class="p">],</span> <span class="mi">4</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">h2_table</span><span class="p">])</span>
+<span class="n">miri_cubes</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="n">api</span><span class="o">.</span><span class="n">load_cube</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;cubes/MIRI/HH30/jw01282-c1024_t029_miri_</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">_s3d.fits&quot;</span><span class="p">))</span>
+    <span class="k">for</span> <span class="n">channel</span> <span class="ow">in</span> <span class="n">channels</span>
+<span class="p">]</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;lines for the maps:&quot;</span><span class="p">,</span> <span class="p">[</span><span class="nb">round</span><span class="p">(</span><span class="n">line</span><span class="p">[</span><span class="s2">&quot;wavelength&quot;</span><span class="p">],</span> <span class="mi">4</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">map_table</span><span class="p">])</span>
 
 <span class="n">pairs</span> <span class="o">=</span> <span class="p">[]</span>
-<span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">h2_table</span><span class="p">:</span>
+<span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">map_table</span><span class="p">:</span>
     <span class="n">covering</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">miri_cubes</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">wavelength</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">value</span> <span class="o">&lt;=</span> <span class="n">line</span><span class="p">[</span><span class="s2">&quot;wavelength&quot;</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">c</span><span class="o">.</span><span class="n">wavelength</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>
     <span class="n">pairs</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">covering</span><span class="p">,</span> <span class="n">line</span><span class="p">))</span>
 </pre></div>
 </div>
-<div class="literal-block-wrapper docutils container" id="id20">
-<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id20" title="Link to this code"></a></div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>lines of H2_lines.csv: [17.0348, 12.2786, 9.6649, 8.025, 6.9095, 6.1086, 5.5112]
+<div class="literal-block-wrapper docutils container" id="id33">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id33" title="Link to this code"></a></div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>lines for the maps: [17.0348, 12.2786, 9.6649, 8.025, 6.9095, 6.1086, 5.5112, 5.0531]
 </pre></div>
 </div>
 </div>
-<p><strong>Calculate Fluxes</strong> and <strong>Run Fit</strong> give one diagram for the summed spectrum of each cube:</p>
+<p><strong>Calculate Fluxes</strong> and <strong>Run Fit</strong> give one diagram from the summed spectrum of each cube:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">h2_fluxes</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">calculate_fluxes</span><span class="p">(</span><span class="n">miri_cubes</span><span class="p">,</span> <span class="n">h2_table</span><span class="p">)</span>
 <span class="n">detected_fluxes</span> <span class="o">=</span> <span class="p">[</span><span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">h2_fluxes</span> <span class="k">if</span> <span class="s2">&quot;flux&quot;</span> <span class="ow">in</span> <span class="n">line</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">line</span><span class="p">[</span><span class="s2">&quot;upper_limit&quot;</span><span class="p">]]</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">detected_fluxes</span><span class="p">)</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">h2_fluxes</span><span class="p">)</span><span class="si">}</span><span class="s2"> lines have a detected flux&quot;</span><span class="p">)</span>
@@ -665,15 +739,21 @@ minutes. <code class="docutils literal notranslate"><span class="pre">load_line_
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
 </div>
-<div class="literal-block-wrapper docutils container" id="id21">
-<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id21" title="Link to this code"></a></div>
+<div class="literal-block-wrapper docutils container" id="id34">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id34" title="Link to this code"></a></div>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>7 of 7 lines have a detected flux
 </pre></div>
 </div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">calculate_maps</span></code> is <strong>Calculate Maps</strong>. It fits each line at every pixel of its own cube, at the
-resolution of that cube. <code class="docutils literal notranslate"><span class="pre">n_sigma</span></code> is the detection threshold (3.0 by default). A line fitted below it is an
-upper limit and stays NaN in the map. <code class="docutils literal notranslate"><span class="pre">plot</span></code> draws the flux map of a line.</p>
+<p><code class="docutils literal notranslate"><span class="pre">calculate_fluxes</span></code> fits the lines of one cube together, and a line below the threshold is an upper limit. Give
+contaminating lines in <code class="docutils literal notranslate"><span class="pre">contam_lines</span></code> (<code class="docutils literal notranslate"><span class="pre">load_contaminating_lines</span></code> is <strong>Load Contaminating Lines</strong>).
+<code class="docutils literal notranslate"><span class="pre">save_line_fit</span></code> is <strong>Save Fit</strong> of the fit view of one line, after <strong>Calculate Fluxes</strong>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">api</span><span class="o">.</span><span class="n">save_line_fit</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;line_fit.txt&quot;</span><span class="p">),</span> <span class="n">h2_fluxes</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">calculate_maps</span></code> is <strong>Calculate Maps</strong>. It fits each line at every pixel of its cube, at the resolution of that
+cube. <code class="docutils literal notranslate"><span class="pre">n_sigma</span></code> is the detection threshold (the default is 3.0). A line below it is an upper limit and is NaN in
+the map. <code class="docutils literal notranslate"><span class="pre">plot</span></code> draws the flux map of a line.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">calculated</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">calculate_maps</span><span class="p">(</span><span class="n">pairs</span><span class="p">)</span>
 
 <span class="n">waves</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">line</span><span class="p">[</span><span class="s2">&quot;wavelength&quot;</span><span class="p">]</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">calculated</span><span class="p">[</span><span class="s2">&quot;kept_lines&quot;</span><span class="p">])</span>
@@ -682,18 +762,19 @@ upper limit and stays NaN in the map. <code class="docutils literal notranslate"
     <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">convolution_preview</span></code> gives the table that the window shows before <strong>Convolve Maps</strong>, and
-<code class="docutils literal notranslate"><span class="pre">convolve_maps</span></code> is <strong>Convolve Maps</strong>. It convolves every map to the resolution of the line with the longest
-wavelength and puts it on the grid of that line.</p>
+<p><code class="docutils literal notranslate"><span class="pre">convolution_preview</span></code> gives the table that the window shows before <strong>Convolve Maps</strong>. <code class="docutils literal notranslate"><span class="pre">convolve_maps</span></code> is
+<strong>Convolve Maps</strong>. It convolves every map to the resolution of the line with the longest wavelength, and puts it
+on the grid of that line. Both take the loaded maps of <strong>Load Maps</strong> in <code class="docutils literal notranslate"><span class="pre">imported_lines</span></code>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">preview</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">convolution_preview</span><span class="p">(</span><span class="n">calculated</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Reference pixel scale </span><span class="si">{</span><span class="n">preview</span><span class="p">[</span><span class="s1">&#39;worst_pix_arcsec&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> arcsec, output grid </span><span class="si">{</span><span class="nb">tuple</span><span class="p">(</span><span class="n">preview</span><span class="p">[</span><span class="s1">&#39;dst_shape&#39;</span><span class="p">])</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">preview</span><span class="p">[</span><span class="s2">&quot;per_cube&quot;</span><span class="p">]:</span>
     <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">&#39;wavelength&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> um  pixel </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">&#39;original_pix_arcsec&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> arcsec  kernel sigma </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">&#39;sigma_arcsec&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> arcsec&quot;</span><span class="p">)</span>
 </pre></div>
 </div>
-<div class="literal-block-wrapper docutils container" id="id22">
-<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id22" title="Link to this code"></a></div>
+<div class="literal-block-wrapper docutils container" id="id35">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id35" title="Link to this code"></a></div>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Reference pixel scale 0.200 arcsec, output grid (35, 39)
+5.0531 um  pixel 0.130 arcsec  kernel sigma 0.259 arcsec
 5.5112 um  pixel 0.130 arcsec  kernel sigma 0.256 arcsec
 6.1086 um  pixel 0.130 arcsec  kernel sigma 0.252 arcsec
 6.9095 um  pixel 0.130 arcsec  kernel sigma 0.246 arcsec
@@ -713,23 +794,23 @@ wavelength and puts it on the grid of that line.</p>
 <span class="nb">print</span><span class="p">(</span><span class="n">api</span><span class="o">.</span><span class="n">map_statistics</span><span class="p">(</span><span class="n">convolved</span><span class="p">,</span> <span class="n">waves</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
 </pre></div>
 </div>
-<div class="literal-block-wrapper docutils container" id="id23">
-<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id23" title="Link to this code"></a></div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>H2 FLUX @ 5.511183 um
+<div class="literal-block-wrapper docutils container" id="id36">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id36" title="Link to this code"></a></div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>H2 FLUX @ 5.053115 um
 =============================================
 
 FLUX (erg s⁻¹ cm⁻²):
-  Count: 125/1,365 (9.2%)
-  Sum:   2.0526e-15
-  Mean:  1.6421e-17
-  Std:   1.3329e-17
-  Min/Max: 5.0956e-20 / 5.2182e-17
+  Count: 50/1,365 (3.7%)
+  Sum:   5.4950e-16
+  Mean:  1.0990e-17
+  Std:   6.5372e-18
+  Min/Max: 1.9699e-19 / 2.2599e-17
 </pre></div>
 </div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">run_map</span></code> is <strong>Run Map</strong>. It fits a diagram at every pixel of the convolved maps. <code class="docutils literal notranslate"><span class="pre">min_lines</span></code> is the
-fewest detections that a pixel needs. Without it, a pixel needs 3 lines for a 1T fit and 5 lines for a 2T fit,
-as in the window. <code class="docutils literal notranslate"><span class="pre">map_statistics</span></code> gives the text of the <strong>Show Statistics</strong> window.</p>
+<p><code class="docutils literal notranslate"><span class="pre">run_map</span></code> is <strong>Run Map</strong>. It fits a diagram at every pixel of the convolved maps. <code class="docutils literal notranslate"><span class="pre">min_lines</span></code> is the smallest
+number of detections that a pixel needs. Without it, a pixel needs 3 lines for a 1T fit and 5 lines for a 2T fit.
+For a 2T fit, it cannot be less than 5. <code class="docutils literal notranslate"><span class="pre">map_statistics</span></code> gives the text of the <strong>Show Statistics</strong> window.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">diagram_map</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">run_map</span><span class="p">(</span><span class="n">convolved</span><span class="p">,</span> <span class="n">dist_pc</span><span class="o">=</span><span class="mf">140.0</span><span class="p">,</span> <span class="n">opr</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">r_au</span><span class="o">=</span><span class="mf">17.5</span><span class="p">,</span> <span class="n">min_lines</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
 <span class="n">valid</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">diagram_map</span><span class="p">[</span><span class="s2">&quot;T&quot;</span><span class="p">])</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">valid</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2"> pixels have a temperature, median </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">nanmedian</span><span class="p">(</span><span class="n">diagram_map</span><span class="p">[</span><span class="s1">&#39;T&#39;</span><span class="p">])</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> K&quot;</span><span class="p">)</span>
@@ -741,8 +822,8 @@ as in the window. <code class="docutils literal notranslate"><span class="pre">m
 <span class="nb">print</span><span class="p">(</span><span class="n">api</span><span class="o">.</span><span class="n">map_statistics</span><span class="p">(</span><span class="n">diagram_map</span><span class="p">))</span>
 </pre></div>
 </div>
-<div class="literal-block-wrapper docutils container" id="id24">
-<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id24" title="Link to this code"></a></div>
+<div class="literal-block-wrapper docutils container" id="id37">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id37" title="Link to this code"></a></div>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>370 pixels have a temperature, median 500 K
 ==================================================
 ROTATIONAL DIAGRAM ANALYSIS RESULTS
@@ -757,8 +838,8 @@ PER-PIXEL SPREAD
 
 TEMPERATURE (K):
   Median:  499.6
-  Min/Max: 93.1 / 876.7
-  Std:     164.6
+  Min/Max: 93.1 / 877.6
+  Std:     170.6
 
 COLUMN DENSITY N_u (cm⁻²):
   Median:  3.966e+18
@@ -767,8 +848,8 @@ COLUMN DENSITY N_u (cm⁻²):
 
 LINES USED PER FITTED PIXEL:
   Median:  4.0
-  Min/Max: 3.0 / 7.0
-  Std:     1.6
+  Min/Max: 3.0 / 8.0
+  Std:     1.8
 
 PIXEL STATUS:
   Fitted:     370 (27.1%)
@@ -780,20 +861,20 @@ PIXEL STATUS:
 </pre></div>
 </div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">fit_map_pixel</span></code> fits one pixel again from the line maps that the result keeps, as a click on a pixel of the
-map does. The fit of a pixel has a status: <code class="docutils literal notranslate"><span class="pre">STATUS_OK</span></code>, <code class="docutils literal notranslate"><span class="pre">STATUS_NO_DATA</span></code>, <code class="docutils literal notranslate"><span class="pre">STATUS_TOO_FEW_LINES</span></code> or
-<code class="docutils literal notranslate"><span class="pre">STATUS_FIT_FAILED</span></code>.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">y</span><span class="p">,</span> <span class="n">x</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">v</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">valid</span><span class="p">)]</span>
-<span class="n">pixel_fit</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_map_pixel</span><span class="p">(</span><span class="n">diagram_map</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">dist_pc</span><span class="o">=</span><span class="mf">140.0</span><span class="p">,</span> <span class="n">opr</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">r_au</span><span class="o">=</span><span class="mf">17.5</span><span class="p">)</span>
+<p><code class="docutils literal notranslate"><span class="pre">fit_map_pixel</span></code> fits one pixel again from the line maps of the result, as a click on a pixel does. It uses the
+settings of the map, so you give only the result and the pixel. The fit has a
+status: <code class="docutils literal notranslate"><span class="pre">STATUS_OK</span></code>, <code class="docutils literal notranslate"><span class="pre">STATUS_NO_DATA</span></code>, <code class="docutils literal notranslate"><span class="pre">STATUS_TOO_FEW_LINES</span></code>, or <code class="docutils literal notranslate"><span class="pre">STATUS_FIT_FAILED</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="mi">15</span><span class="p">,</span> <span class="mi">11</span>
+<span class="n">pixel_fit</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_map_pixel</span><span class="p">(</span><span class="n">diagram_map</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>
 <span class="n">ax</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">pixel_fit</span><span class="p">)</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">api</span><span class="o">.</span><span class="n">diagram_report</span><span class="p">(</span><span class="n">pixel_fit</span><span class="p">,</span> <span class="n">dist_pc</span><span class="o">=</span><span class="mf">140.0</span><span class="p">,</span> <span class="n">r_au</span><span class="o">=</span><span class="mf">17.5</span><span class="p">,</span> <span class="n">pixel</span><span class="o">=</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)))</span>
 </pre></div>
 </div>
-<div class="literal-block-wrapper docutils container" id="id25">
-<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id25" title="Link to this code"></a></div>
+<div class="literal-block-wrapper docutils container" id="id38">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id38" title="Link to this code"></a></div>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>==================================================
-ROTATIONAL DIAGRAM ANALYSIS RESULTS -- PIXEL (14, 3)
+ROTATIONAL DIAGRAM ANALYSIS RESULTS -- PIXEL (15, 11)
 ==================================================
 
 Emitting area = one pixel
@@ -801,24 +882,21 @@ Distance = 140 pc
 OPR = 3.00 (fixed)
 
 --- 1T FIT ---
-T = 355.5 ± 24.9 K
-Ncol = 4.98e+18 ± 1.47e+18 cm⁻²
+T = 876.6 ± 10.6 K
+Ncol = 8.52e+18 ± 4.47e+17 cm⁻²
 
-Lines used: 3
+Lines used: 8
 ==================================================
 </pre></div>
 </div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">create_rotational_diagram_map</span></code> does <strong>Calculate Maps</strong>, <strong>Convolve Maps</strong> and <strong>Run Map</strong> in one call, and
-gives the same maps. <code class="docutils literal notranslate"><span class="pre">fit_summed_spectrum</span></code> gives the fit of the summed spectrum that <strong>Run Map</strong> shows.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">one_call</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">create_rotational_diagram_map</span><span class="p">(</span><span class="n">pairs</span><span class="p">,</span> <span class="n">dist_pc</span><span class="o">=</span><span class="mf">140.0</span><span class="p">,</span> <span class="n">opr</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">r_au</span><span class="o">=</span><span class="mf">17.5</span><span class="p">,</span> <span class="n">min_lines</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
-
-<span class="n">region_fit</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_summed_spectrum</span><span class="p">(</span><span class="n">pairs</span><span class="p">,</span> <span class="n">dist_pc</span><span class="o">=</span><span class="mf">140.0</span><span class="p">,</span> <span class="n">opr</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">r_au</span><span class="o">=</span><span class="mf">17.5</span><span class="p">,</span> <span class="n">min_lines</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+<p><code class="docutils literal notranslate"><span class="pre">fit_summed_spectrum</span></code> gives the fit of the summed spectrum that <strong>Run Map</strong> shows.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">region_fit</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_summed_spectrum</span><span class="p">(</span><span class="n">pairs</span><span class="p">,</span> <span class="n">dist_pc</span><span class="o">=</span><span class="mf">140.0</span><span class="p">,</span> <span class="n">opr</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">r_au</span><span class="o">=</span><span class="mf">17.5</span><span class="p">,</span> <span class="n">min_lines</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">api</span><span class="o">.</span><span class="n">diagram_report</span><span class="p">(</span><span class="n">region_fit</span><span class="p">,</span> <span class="n">dist_pc</span><span class="o">=</span><span class="mf">140.0</span><span class="p">,</span> <span class="n">r_au</span><span class="o">=</span><span class="mf">17.5</span><span class="p">))</span>
 </pre></div>
 </div>
-<div class="literal-block-wrapper docutils container" id="id26">
-<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id26" title="Link to this code"></a></div>
+<div class="literal-block-wrapper docutils container" id="id39">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id39" title="Link to this code"></a></div>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>==================================================
 ROTATIONAL DIAGRAM ANALYSIS RESULTS
 (whole-cube summed spectrum -- same as Run Fit)
@@ -829,39 +907,55 @@ Distance = 140 pc
 OPR = 3.00 (fixed)
 
 --- 1T FIT ---
-T = 720.3 ± 7.1 K
-Ncol = 1.17e+21 ± 5.89e+19 cm⁻²
+T = 738.8 ± 7.1 K
+Ncol = 1.12e+21 ± 5.52e+19 cm⁻²
 
 Spaxels summed: 8963 (across 7 cubes)
 ==================================================
 </pre></div>
 </div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">save_rotational_diagram_map_fits</span></code> writes the maps of the fit to a FITS file, and <code class="docutils literal notranslate"><span class="pre">save_line_maps</span></code> is
-<strong>Save Maps</strong>:</p>
+<p><code class="docutils literal notranslate"><span class="pre">region_masks</span></code> limits the sum to the pixels of a region, as <strong>Import Region</strong> does. It takes one mask for each
+cube:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">cube_masks</span> <span class="o">=</span> <span class="p">{</span><span class="n">c</span><span class="p">:</span> <span class="n">api</span><span class="o">.</span><span class="n">load_region</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;spectra&quot;</span> <span class="o">/</span> <span class="s2">&quot;region.txt&quot;</span><span class="p">),</span> <span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">miri_cubes</span><span class="p">}</span>
+<span class="n">in_region</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_summed_spectrum</span><span class="p">(</span><span class="n">pairs</span><span class="p">,</span> <span class="n">dist_pc</span><span class="o">=</span><span class="mf">140.0</span><span class="p">,</span> <span class="n">opr</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">r_au</span><span class="o">=</span><span class="mf">17.5</span><span class="p">,</span> <span class="n">min_lines</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">region_masks</span><span class="o">=</span><span class="n">cube_masks</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;The region sums </span><span class="si">{</span><span class="n">in_region</span><span class="p">[</span><span class="s1">&#39;n_pixels&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="n">region_fit</span><span class="p">[</span><span class="s1">&#39;n_pixels&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2"> pixels, from </span><span class="si">{</span><span class="n">in_region</span><span class="p">[</span><span class="s1">&#39;n_lines&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2"> lines.&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<div class="literal-block-wrapper docutils container" id="id40">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id40" title="Link to this code"></a></div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>The region sums 554 of 8963 pixels, from 8 lines.
+</pre></div>
+</div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">save_rotational_diagram_map_fits</span></code> writes the maps of the fit to a FITS file, and <code class="docutils literal notranslate"><span class="pre">save_line_maps</span></code> is <strong>Save
+Maps</strong>, with the FITS and PNG files:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">api</span><span class="o">.</span><span class="n">save_rotational_diagram_map_fits</span><span class="p">(</span><span class="n">diagram_map</span><span class="p">,</span> <span class="n">out</span><span class="p">(</span><span class="s2">&quot;rotational_diagram_map.fits&quot;</span><span class="p">))</span>
 <span class="n">counts</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">save_line_maps</span><span class="p">(</span><span class="n">convolved</span><span class="p">,</span> <span class="n">out</span><span class="p">(</span><span class="s2">&quot;line_maps.zip&quot;</span><span class="p">))</span>
 </pre></div>
 </div>
 <p><strong>Load Maps</strong></p>
-<p>A line can also come from a map that you made before, for example the Export file of a Gaussian map.
-<code class="docutils literal notranslate"><span class="pre">load_line_map</span></code> is <strong>Load Maps</strong>, and the functions above use the loaded lines together with the lines of
-the cubes:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">loaded_maps</span> <span class="o">=</span> <span class="p">[</span><span class="n">api</span><span class="o">.</span><span class="n">load_line_map</span><span class="p">(</span><span class="n">area_map</span><span class="p">(</span><span class="s2">&quot;S6&quot;</span><span class="p">),</span> <span class="n">error_pct</span><span class="o">=</span><span class="mf">20.0</span><span class="p">),</span> <span class="n">api</span><span class="o">.</span><span class="n">load_line_map</span><span class="p">(</span><span class="n">area_map</span><span class="p">(</span><span class="s2">&quot;S7&quot;</span><span class="p">),</span> <span class="n">error_pct</span><span class="o">=</span><span class="mf">20.0</span><span class="p">)]</span>
+<p>A line can also come from a map that you made before, for example the file from <strong>Export as FITS</strong> of a Gaussian
+map. <code class="docutils literal notranslate"><span class="pre">load_line_map</span></code> is <strong>Load Maps</strong>. <code class="docutils literal notranslate"><span class="pre">convolve_maps</span></code> adds these lines to the lines of the cubes, as the window
+does. With no cube line, give <code class="docutils literal notranslate"><span class="pre">None</span></code> as its first argument:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">loaded_maps</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="n">api</span><span class="o">.</span><span class="n">load_line_map</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;maps/area/jw01282-c1024_t029_miri_ch1-medium_s3d_gaussian_area_map_H2_S6.fits&quot;</span><span class="p">),</span> <span class="n">error_pct</span><span class="o">=</span><span class="mf">20.0</span><span class="p">),</span>
+    <span class="n">api</span><span class="o">.</span><span class="n">load_line_map</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;maps/area/jw01282-c1024_t029_miri_ch1-short_s3d_gaussian_area_map_H2_S7.fits&quot;</span><span class="p">),</span> <span class="n">error_pct</span><span class="o">=</span><span class="mf">20.0</span><span class="p">),</span>
+<span class="p">]</span>
 
 <span class="n">mixed_pairs</span> <span class="o">=</span> <span class="p">[</span><span class="n">pair</span> <span class="k">for</span> <span class="n">pair</span> <span class="ow">in</span> <span class="n">pairs</span> <span class="k">if</span> <span class="n">pair</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="s2">&quot;wavelength&quot;</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">6.5</span><span class="p">]</span>
 <span class="n">mixed_region</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_summed_spectrum</span><span class="p">(</span><span class="n">mixed_pairs</span><span class="p">,</span> <span class="n">loaded_maps</span><span class="p">,</span> <span class="n">dist_pc</span><span class="o">=</span><span class="mf">140.0</span><span class="p">,</span> <span class="n">opr</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">r_au</span><span class="o">=</span><span class="mf">17.5</span><span class="p">,</span> <span class="n">min_lines</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
-<span class="n">mixed_map</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">create_rotational_diagram_map</span><span class="p">(</span><span class="n">mixed_pairs</span><span class="p">,</span> <span class="n">loaded_maps</span><span class="p">,</span> <span class="n">dist_pc</span><span class="o">=</span><span class="mf">140.0</span><span class="p">,</span> <span class="n">opr</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">r_au</span><span class="o">=</span><span class="mf">17.5</span><span class="p">,</span> <span class="n">min_lines</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+<span class="n">mixed_calculated</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">calculate_maps</span><span class="p">(</span><span class="n">mixed_pairs</span><span class="p">)</span>
+<span class="n">mixed_convolved</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">convolve_maps</span><span class="p">(</span><span class="n">mixed_calculated</span><span class="p">,</span> <span class="n">imported_lines</span><span class="o">=</span><span class="n">loaded_maps</span><span class="p">)</span>
+<span class="n">mixed_map</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">run_map</span><span class="p">(</span><span class="n">mixed_convolved</span><span class="p">,</span> <span class="n">dist_pc</span><span class="o">=</span><span class="mf">140.0</span><span class="p">,</span> <span class="n">opr</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">r_au</span><span class="o">=</span><span class="mf">17.5</span><span class="p">,</span> <span class="n">min_lines</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">region_fit</span><span class="o">=</span><span class="n">mixed_region</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>
 <section id="next-steps">
 <h2>Next Steps<a class="headerlink" href="#next-steps" title="Link to this heading"></a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="flux_extraction.html"><span class="doc">Flux Extraction</span></a>: a different molecule’s line fluxes, fit the same way</p></li>
-<li><p><a class="reference internal" href="gaussian_fitting_cube.html"><span class="doc">Pixel-by-Pixel Cube Fitting</span></a>: the per-pixel Gaussian fitting <strong>Calculate Fluxes</strong> shares
-its algorithm with</p></li>
-<li><p><a class="reference internal" href="exporting_data.html"><span class="doc">Exporting Data</span></a>: other export paths</p></li>
+<li><p><a class="reference internal" href="multi_gaussian_fit.html"><span class="doc">Multi-Gaussian Fit</span></a>: the line fit that <strong>Calculate Fluxes</strong> uses</p></li>
+<li><p><a class="reference internal" href="exporting_data.html"><span class="doc">Exporting Data</span></a>: other ways to export</p></li>
 </ul>
 </section>
 </section>
@@ -870,8 +964,8 @@ its algorithm with</p></li>
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="flux_extraction.html" class="btn btn-neutral float-left" title="Flux Extraction" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="exporting_data.html" class="btn btn-neutral float-right" title="Exporting Data" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="flux_map.html" class="btn btn-neutral float-left" title="Flux Map" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="1d_spectrum.html" class="btn btn-neutral float-right" title="1D Spectra" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

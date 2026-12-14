@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>User Guide &mdash; IFU Analyzer 1.0 documentation</title>
+  <title>User Guide &mdash; IFU Analyzer 0.1.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=d667c02a" />
@@ -14,9 +14,10 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=f2a433a1"></script>
+      <script src="../_static/documentation_options.js?v=01f34227"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/new_tab_images.js?v=f266e49b"></script>
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
@@ -59,17 +60,15 @@
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_1d.html">1D Spectrum Fitting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_cube.html">Pixel-by-Pixel Cube Fitting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="continuum_subtraction.html">Continuum Subtraction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="flux_extraction.html">Flux Extraction</a></li>
+<li class="toctree-l2"><a class="reference internal" href="multi_gaussian_fit.html">Multi-Gaussian Fit</a></li>
+<li class="toctree-l2"><a class="reference internal" href="flux_map.html">Flux Map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="rotational_diagram.html">Rotational Diagram</a></li>
-<li class="toctree-l2"><a class="reference internal" href="exporting_data.html">Exporting Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="1d_spectrum.html">1D Spectra</a></li>
 <li class="toctree-l2"><a class="reference internal" href="2d_viewer.html">2D FITS Dual Image Viewer</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting_data.html">Exporting Data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api_tutorial.html">Using IFU Analyzer Without the GUI</a></li>
 </ul>
 </li>
-</ul>
-<p class="caption" role="heading"><span class="caption-text">Features &amp; Analysis</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="../features.html">Features</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
@@ -109,24 +108,25 @@
              
   <section id="user-guide">
 <h1>User Guide<a class="headerlink" href="#user-guide" title="Link to this heading"></a></h1>
-<p>The User Guide provides comprehensive, task-oriented documentation for using IFU Analyzer.</p>
-<p>Whether you’re just starting out or looking for specific features, this section covers:</p>
+<p>The User Guide tells you how to do each task in IFU Analyzer.</p>
+<p>It covers:</p>
 <ul class="simple">
-<li><p>What the different panels and buttons do</p></li>
+<li><p>The function of each panel and button</p></li>
 <li><p>How to load and explore your data</p></li>
-<li><p>Common analysis workflows</p></li>
-<li><p>Advanced visualization options</p></li>
-<li><p>Exporting your results</p></li>
+<li><p>The usual analysis procedures</p></li>
+<li><p>The display options</p></li>
+<li><p>How to export your results</p></li>
 </ul>
-<p>Choose a topic below to get started, or read through sequentially for a complete overview.</p>
+<p>Select a topic below, or read the pages in order.</p>
 <div class="toctree-wrapper compound">
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="loading_data.html">Loading Data</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="loading_data.html#supported-instruments">Supported Instruments</a></li>
-<li class="toctree-l2"><a class="reference internal" href="loading_data.html#supported-file-formats">Supported File Formats</a></li>
-<li class="toctree-l2"><a class="reference internal" href="loading_data.html#opening-a-fits-file">Opening a FITS File</a></li>
-<li class="toctree-l2"><a class="reference internal" href="loading_data.html#file-information-headers">File Information &amp; Headers</a></li>
-<li class="toctree-l2"><a class="reference internal" href="loading_data.html#multiple-file-management">Multiple File Management</a></li>
+<li class="toctree-l2"><a class="reference internal" href="loading_data.html#d-data-cubes">3D Data Cubes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="loading_data.html#d-spectra">1D Spectra</a></li>
+<li class="toctree-l2"><a class="reference internal" href="loading_data.html#d-images">2D Images</a></li>
+<li class="toctree-l2"><a class="reference internal" href="loading_data.html#line-lists-and-flux-maps">Line Lists and Flux Maps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="loading_data.html#replacing-a-file-or-opening-a-new-window">Replacing a File or Opening a New Window</a></li>
 <li class="toctree-l2"><a class="reference internal" href="loading_data.html#next-steps">Next Steps</a></li>
 <li class="toctree-l2"><a class="reference internal" href="loading_data.html#using-the-api">Using the API</a></li>
 </ul>
@@ -160,6 +160,10 @@
 <li class="toctree-l1"><a class="reference internal" href="spectrum_display.html">Spectrum Display</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="spectrum_display.html#normalization">Normalization</a></li>
 <li class="toctree-l2"><a class="reference internal" href="spectrum_display.html#doppler-shifting">Doppler Shifting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="spectrum_display.html#legend-labels">Legend Labels</a></li>
+<li class="toctree-l2"><a class="reference internal" href="spectrum_display.html#show-and-hide-lines">Show and Hide Lines</a></li>
+<li class="toctree-l2"><a class="reference internal" href="spectrum_display.html#saving-a-spectrum">Saving a Spectrum</a></li>
+<li class="toctree-l2"><a class="reference internal" href="spectrum_display.html#using-the-api">Using the API</a></li>
 <li class="toctree-l2"><a class="reference internal" href="spectrum_display.html#next-steps">Next Steps</a></li>
 </ul>
 </li>
@@ -168,7 +172,6 @@
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_1d.html#running-the-fit">Running the Fit</a></li>
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_1d.html#reading-the-results">Reading the Results</a></li>
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_1d.html#the-noise-region">The Noise Region</a></li>
-<li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_1d.html#constraints">Constraints</a></li>
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_1d.html#using-the-api">Using the API</a></li>
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_1d.html#next-steps">Next Steps</a></li>
 </ul>
@@ -181,7 +184,6 @@
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_cube.html#inspecting-individual-pixels">Inspecting Individual Pixels</a></li>
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_cube.html#exporting-maps-as-fits">Exporting Maps as FITS</a></li>
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_cube.html#using-the-api">Using the API</a></li>
-<li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_cube.html#constraints-and-tips">Constraints and Tips</a></li>
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_cube.html#next-steps">Next Steps</a></li>
 </ul>
 </li>
@@ -191,12 +193,24 @@
 <li class="toctree-l2"><a class="reference internal" href="continuum_subtraction.html#save-continuum-cubes">Save Continuum Cubes</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="flux_extraction.html">Flux Extraction</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="flux_extraction.html#starting-flux-extraction">Starting Flux Extraction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="flux_extraction.html#load-contaminating-lines">Load Contaminating Lines</a></li>
-<li class="toctree-l2"><a class="reference internal" href="flux_extraction.html#multi-gaussian-fit">Multi-Gaussian Fit</a></li>
-<li class="toctree-l2"><a class="reference internal" href="flux_extraction.html#using-the-flux-api">Using the Flux API</a></li>
-<li class="toctree-l2"><a class="reference internal" href="flux_extraction.html#next-steps">Next Steps</a></li>
+<li class="toctree-l1"><a class="reference internal" href="multi_gaussian_fit.html">Multi-Gaussian Fit</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="multi_gaussian_fit.html#loading-lines">Loading Lines</a></li>
+<li class="toctree-l2"><a class="reference internal" href="multi_gaussian_fit.html#contaminating-lines">Contaminating Lines</a></li>
+<li class="toctree-l2"><a class="reference internal" href="multi_gaussian_fit.html#running-the-fit">Running the Fit</a></li>
+<li class="toctree-l2"><a class="reference internal" href="multi_gaussian_fit.html#how-the-fit-works">How the Fit Works</a></li>
+<li class="toctree-l2"><a class="reference internal" href="multi_gaussian_fit.html#reading-the-results">Reading the Results</a></li>
+<li class="toctree-l2"><a class="reference internal" href="multi_gaussian_fit.html#using-the-api">Using the API</a></li>
+<li class="toctree-l2"><a class="reference internal" href="multi_gaussian_fit.html#next-steps">Next Steps</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="flux_map.html">Flux Map</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="flux_map.html#running-the-flux-map">Running the Flux Map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="flux_map.html#which-lines-count">Which Lines Count</a></li>
+<li class="toctree-l2"><a class="reference internal" href="flux_map.html#output-maps">Output Maps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="flux_map.html#saving-the-maps">Saving the Maps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="flux_map.html#inspecting-individual-pixels">Inspecting Individual Pixels</a></li>
+<li class="toctree-l2"><a class="reference internal" href="flux_map.html#using-the-api">Using the API</a></li>
+<li class="toctree-l2"><a class="reference internal" href="flux_map.html#next-steps">Next Steps</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="rotational_diagram.html">Rotational Diagram</a><ul>
@@ -207,28 +221,27 @@
 <li class="toctree-l2"><a class="reference internal" href="rotational_diagram.html#next-steps">Next Steps</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="exporting_data.html">Exporting Data</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="exporting_data.html#export-options-overview">Export Options Overview</a></li>
-<li class="toctree-l2"><a class="reference internal" href="exporting_data.html#exporting-spectra">Exporting Spectra</a></li>
-<li class="toctree-l2"><a class="reference internal" href="exporting_data.html#exporting-slices-regions-and-cubes">Exporting Slices, Regions, and Cubes</a></li>
-<li class="toctree-l2"><a class="reference internal" href="exporting_data.html#exporting-continuum-cubes">Exporting Continuum Cubes</a></li>
-<li class="toctree-l2"><a class="reference internal" href="exporting_data.html#exporting-gaussian-fit-maps">Exporting Gaussian Fit Maps</a></li>
-<li class="toctree-l2"><a class="reference internal" href="exporting_data.html#exporting-flux-maps-and-rotational-diagrams">Exporting Flux Maps and Rotational Diagrams</a></li>
-<li class="toctree-l2"><a class="reference internal" href="exporting_data.html#exporting-from-the-2d-viewer">Exporting from the 2D Viewer</a></li>
-<li class="toctree-l2"><a class="reference internal" href="exporting_data.html#using-the-api">Using the API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="1d_spectrum.html">1D Spectra</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="1d_spectrum.html#loading-a-spectrum">Loading a Spectrum</a></li>
+<li class="toctree-l2"><a class="reference internal" href="1d_spectrum.html#what-you-can-do">What You Can Do</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="2d_viewer.html">2D FITS Dual Image Viewer</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="2d_viewer.html#launching-the-viewer">Launching the viewer</a></li>
+<li class="toctree-l2"><a class="reference internal" href="2d_viewer.html#opening-the-viewer">Opening the Viewer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="2d_viewer.html#image-display">Image Display</a></li>
 <li class="toctree-l2"><a class="reference internal" href="2d_viewer.html#image-rotation">Image Rotation</a></li>
-<li class="toctree-l2"><a class="reference internal" href="2d_viewer.html#contour-plotting">Contour Plotting</a></li>
-<li class="toctree-l2"><a class="reference internal" href="2d_viewer.html#contour-export-import">Contour Export / Import</a></li>
-<li class="toctree-l2"><a class="reference internal" href="2d_viewer.html#wcs-superimpose">WCS Superimpose</a></li>
-<li class="toctree-l2"><a class="reference internal" href="2d_viewer.html#pair-pairwise-resolution-matching">Pair: pairwise resolution matching</a></li>
-<li class="toctree-l2"><a class="reference internal" href="2d_viewer.html#batch-multi-image-resolution-matching">Batch: multi-image resolution matching</a></li>
-<li class="toctree-l2"><a class="reference internal" href="2d_viewer.html#region-selection">Region Selection</a></li>
+<li class="toctree-l2"><a class="reference internal" href="2d_viewer.html#coordinate-shift">Coordinate Shift</a></li>
+<li class="toctree-l2"><a class="reference internal" href="2d_viewer.html#contours">Contours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="2d_viewer.html#superimposition">Superimposition</a></li>
+<li class="toctree-l2"><a class="reference internal" href="2d_viewer.html#convolution">Convolution</a></li>
+<li class="toctree-l2"><a class="reference internal" href="2d_viewer.html#regions">Regions</a></li>
 <li class="toctree-l2"><a class="reference internal" href="2d_viewer.html#using-the-api">Using the API</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="exporting_data.html">Exporting Data</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="exporting_data.html#what-you-can-save">What You Can Save</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting_data.html#pictures">Pictures</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting_data.html#using-the-api">Using the API</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="api_tutorial.html">Using IFU Analyzer Without the GUI</a><ul>

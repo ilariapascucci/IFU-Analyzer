@@ -1,0 +1,189 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1D Spectra &mdash; IFU Analyzer 0.1.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=d667c02a" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=01f34227"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/new_tab_images.js?v=f266e49b"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="2D FITS Dual Image Viewer" href="2d_viewer.html" />
+    <link rel="prev" title="Rotational Diagram" href="rotational_diagram.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            IFU Analyzer
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../introduction.html">Introduction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">User Guide</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="loading_data.html">Loading Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="gui_overview.html">GUI Overview</a></li>
+<li class="toctree-l2"><a class="reference internal" href="visualization.html">Visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="selecting_regions.html">Selecting Regions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="spectrum_display.html">Spectrum Display</a></li>
+<li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_1d.html">1D Spectrum Fitting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_cube.html">Pixel-by-Pixel Cube Fitting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="continuum_subtraction.html">Continuum Subtraction</a></li>
+<li class="toctree-l2"><a class="reference internal" href="multi_gaussian_fit.html">Multi-Gaussian Fit</a></li>
+<li class="toctree-l2"><a class="reference internal" href="flux_map.html">Flux Map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="rotational_diagram.html">Rotational Diagram</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">1D Spectra</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#loading-a-spectrum">Loading a Spectrum</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#what-you-can-do">What You Can Do</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="2d_viewer.html">2D FITS Dual Image Viewer</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting_data.html">Exporting Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api_tutorial.html">Using IFU Analyzer Without the GUI</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../reference/api.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Support</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../faq.html">FAQ</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">IFU Analyzer</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="index.html">User Guide</a></li>
+      <li class="breadcrumb-item active">1D Spectra</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/user_guide/1d_spectrum.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul><div class="rst-breadcrumbs-buttons" role="navigation" aria-label="Sequential page navigation">
+        <a href="rotational_diagram.html" class="btn btn-neutral float-left" title="Rotational Diagram" accesskey="p"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="2d_viewer.html" class="btn btn-neutral float-right" title="2D FITS Dual Image Viewer" accesskey="n">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+  </div>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="d-spectra">
+<h1>1D Spectra<a class="headerlink" href="#d-spectra" title="Link to this heading"></a></h1>
+<p>You can work on one spectrum from a file, with no cube.</p>
+<section id="loading-a-spectrum">
+<h2>Loading a Spectrum<a class="headerlink" href="#loading-a-spectrum" title="Link to this heading"></a></h2>
+<p>Click <strong>Load Spectrum</strong> in the top bar and select a file. The file is a text file (txt or csv) or a 1D FITS
+table, for example a JWST x1d file. It has a wavelength column, a flux column, and an optional flux error
+column. If the window already shows data, the spectrum opens in a new window.</p>
+<ul class="simple">
+<li><p>If a file gives its units and column names, it loads immediately. A JWST x1d file does this. It loads with
+the <code class="docutils literal notranslate"><span class="pre">FLUX</span></code> column in Jy. To use <code class="docutils literal notranslate"><span class="pre">SURF_BRIGHT</span></code> (MJy/sr), give <code class="docutils literal notranslate"><span class="pre">y_column=&quot;SURF_BRIGHT&quot;</span></code> to
+<code class="docutils literal notranslate"><span class="pre">load_spectrum</span></code> in a script</p></li>
+<li><p>If a file does not give all of these, a window asks you which column is which, and what the units are. Give
+the instrument (and the NIRSpec grating) there if you want to use <strong>Multi-Gauss</strong></p></li>
+<li><p>The window also opens for a file from <strong>Save Spectrum</strong>. Then you can select the column, for example
+<code class="docutils literal notranslate"><span class="pre">subtracted</span></code>. The first selection is <code class="docutils literal notranslate"><span class="pre">original</span></code></p></li>
+</ul>
+<p>The application removes rows with no number, and rows that the <code class="docutils literal notranslate"><span class="pre">DQ</span></code> column marks as DO_NOT_USE. It sorts rows
+that are out of order. A message tells you.</p>
+</section>
+<section id="what-you-can-do">
+<h2>What You Can Do<a class="headerlink" href="#what-you-can-do" title="Link to this heading"></a></h2>
+<p>The window shows only the spectrum, with no slices. These tools work as they do for a cube:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="spectrum_display.html"><span class="doc">Spectrum Display</span></a>: <strong>Normalize</strong>, the Doppler shift, and <strong>Save Spectrum</strong></p></li>
+<li><p><a class="reference internal" href="continuum_subtraction.html"><span class="doc">Continuum Subtraction</span></a>: the automatic and custom continuum</p></li>
+<li><p><a class="reference internal" href="gaussian_fitting_1d.html"><span class="doc">1D Spectrum Fitting</span></a>: the 1D fit</p></li>
+<li><p><a class="reference internal" href="multi_gaussian_fit.html"><span class="doc">Multi-Gaussian Fit</span></a>: line lists and <strong>Multi-Gauss</strong></p></li>
+</ul>
+<p>The tools that need a cube are off: the Gaussian map, Flux Map, Pixel-by-Pixel continuum, and regions.</p>
+<p>If the file has a flux error column, the <strong>Error bars</strong> box shows. It draws the error of each point. <strong>Header</strong>
+shows the comment lines of a text file, or the header of a FITS file.</p>
+<figure class="align-default" id="id1">
+<a class="reference internal image-reference" href="../_images/load_spectrum_overview.png"><img alt="The main window with one spectrum and no slices, with the Error bars box set" src="../_images/load_spectrum_overview.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">A MIRI x1d file of V4046 Sgr, with <strong>Error bars</strong> on.</span><a class="headerlink" href="#id1" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<p>For a script, <code class="docutils literal notranslate"><span class="pre">load_spectrum</span></code> is <strong>Load Spectrum</strong>. The page <a class="reference internal" href="spectrum_display.html"><span class="doc">Spectrum Display</span></a> has examples that write and
+read a spectrum file.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="rotational_diagram.html" class="btn btn-neutral float-left" title="Rotational Diagram" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="2d_viewer.html" class="btn btn-neutral float-right" title="2D FITS Dual Image Viewer" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Ilaria Pascucci.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

@@ -121,8 +121,7 @@ A line is an upper limit if its fitted flux is below the 3σ upper-limit flux. *
 - **Distance (pc)**: required. If it is empty or not a number, **Run Fit** shows a message
 - **Fit**: **1T** or **2T**
 - **Fit OPR**: search a grid of OPR values for the lowest χ², with the detections only. Without it, the OPR is
-  3. The OPR changes only the H2 S-branch lines. Click **▸ Advanced** to set the grid. The default goes from 0.1
-  to 3.0 in 400 steps
+  3. Click **▸ Advanced** to set the grid. The default goes from 0.1 to 3.0 in 400 steps
 
 The fit needs a minimum number of lines:
 

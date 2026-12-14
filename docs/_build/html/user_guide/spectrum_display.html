@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Spectrum Display &mdash; IFU Analyzer 1.0 documentation</title>
+  <title>Spectrum Display &mdash; IFU Analyzer 0.1.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=d667c02a" />
@@ -14,10 +14,11 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=f2a433a1"></script>
+      <script src="../_static/documentation_options.js?v=01f34227"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+      <script src="../_static/new_tab_images.js?v=f266e49b"></script>
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
@@ -59,23 +60,25 @@
 <li class="toctree-l2 current"><a class="current reference internal" href="#">Spectrum Display</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#normalization">Normalization</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#doppler-shifting">Doppler Shifting</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#legend-labels">Legend Labels</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#show-and-hide-lines">Show and Hide Lines</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#saving-a-spectrum">Saving a Spectrum</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#using-the-api">Using the API</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#next-steps">Next Steps</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_1d.html">1D Spectrum Fitting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_cube.html">Pixel-by-Pixel Cube Fitting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="continuum_subtraction.html">Continuum Subtraction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="flux_extraction.html">Flux Extraction</a></li>
+<li class="toctree-l2"><a class="reference internal" href="multi_gaussian_fit.html">Multi-Gaussian Fit</a></li>
+<li class="toctree-l2"><a class="reference internal" href="flux_map.html">Flux Map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="rotational_diagram.html">Rotational Diagram</a></li>
-<li class="toctree-l2"><a class="reference internal" href="exporting_data.html">Exporting Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="1d_spectrum.html">1D Spectra</a></li>
 <li class="toctree-l2"><a class="reference internal" href="2d_viewer.html">2D FITS Dual Image Viewer</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting_data.html">Exporting Data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api_tutorial.html">Using IFU Analyzer Without the GUI</a></li>
 </ul>
 </li>
-</ul>
-<p class="caption" role="heading"><span class="caption-text">Features &amp; Analysis</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="../features.html">Features</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
@@ -116,132 +119,194 @@
              
   <section id="spectrum-display">
 <h1>Spectrum Display<a class="headerlink" href="#spectrum-display" title="Link to this heading"></a></h1>
-<p>Controls for how the spectrum panel normalizes and Doppler-shifts the Full,
-Left Region, and Right Region spectra. These sit in the always-visible control
-row above the spectrum plot (see <a class="reference internal" href="gui_overview.html"><span class="doc">GUI Overview</span></a>), and apply regardless
-of which tab is active.</p>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>This page assumes you’re already familiar with the Full / Left Region /
-Right Region tabs; see <a class="reference internal" href="selecting_regions.html"><span class="doc">Selecting Regions</span></a> for how a region
-selection becomes its own spectrum.</p>
-</div>
+<p>This page tells you how to normalize and Doppler shift the Full, Left Region, and Right Region spectra, and
+how to hide lines on the spectrum plot. The controls are in the row above the plot (see
+<a class="reference internal" href="gui_overview.html"><span class="doc">GUI Overview</span></a>). This row always shows, on all tabs.</p>
 <section id="normalization">
 <h2>Normalization<a class="headerlink" href="#normalization" title="Link to this heading"></a></h2>
-<p>A Left Region tab’s spectrum, unnormalized, showing raw flux in the cube’s own
-units:</p>
-<img alt="The Left tab's spectrum in raw MJy/sr units, unnormalized" src="../_images/left_spec.png" />
+<p>This is the spectrum of a Left Region tab, without normalization:</p>
+<img alt="The Left tab's spectrum, unnormalized" src="../_images/left_spec.png" />
 <p><strong>Normalize</strong></p>
-<p>A single global toggle. When on, every displayed spectrum (Full, Left,
-Right) is divided by the <strong>Full spectrum’s own peak</strong> value:</p>
+<p><strong>Normalize</strong> is one switch for all spectra. When it is on, the application divides every spectrum (Full,
+Left, Right) by the <strong>peak of the Full spectrum</strong>:</p>
 <ul class="simple">
-<li><p>On the Full tab, this normalizes the spectrum to itself (peak = 1).</p></li>
-<li><p>On Left/Right, values are shown <em>relative to Full’s peak</em>, letting you
-see how much of the total spectrum’s peak a selected region actually
-contributes.</p></li>
+<li><p>On the Full tab, the peak of the spectrum becomes 1</p></li>
+<li><p>On Left and Right, the values are relative to the peak of the Full spectrum. They show how much of the
+total peak comes from the region</p></li>
 </ul>
-<p>Full tab, with <strong>Show Left</strong> overlaid and <strong>Normalize</strong> on. Total Spectrum
-peaks at 1.0, while Left peaks lower, showing it accounts for less than the
-full peak at that wavelength:</p>
+<p>This is the Full tab with <strong>Show Left</strong> and <strong>Normalize</strong> on. The peak of the total spectrum is 1.0. The peak
+of the Left spectrum is lower, because the region gives only a part of the total peak at that wavelength:</p>
 <img alt="Full spectrum and Left region overlaid, both normalized relative to Full's peak" src="../_images/left_spec_superimposed.png" />
 <p><strong>Self-Normalize Left / Self-Normalize Right</strong></p>
-<p>Per-side overrides, only meaningful while Normalize is on. Instead of
-scaling relative to Full’s peak, that side is scaled to <strong>its own peak</strong>,
-useful for studying a region’s own line shape independent of how
-much it contributes to the total spectrum.</p>
-<p>The same Left tab with <strong>Self-Normalize Left</strong> on instead. Now Left’s own
-peak reaches 1.0:</p>
+<p>These switches work with <strong>Normalize</strong> on or off. Each switch divides the spectrum of its side by <strong>its own
+peak</strong>, also when <strong>Normalize</strong> is on. Use them to study the line shape of a region, independent of its part
+in the total spectrum.</p>
+<p>This is the same Left tab with <strong>Self-Normalize Left</strong> on. Now the peak of the Left spectrum is 1.0:</p>
 <img alt="The Left tab's spectrum self-normalized to its own peak" src="../_images/left_spec_normalized.png" />
-<table class="docutils align-default">
-<colgroup>
-<col style="width: 30.0%" />
-<col style="width: 70.0%" />
-</colgroup>
-<thead>
-<tr class="row-odd"><th class="head"><p>Control</p></th>
-<th class="head"><p>What it does</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p><strong>Normalize</strong></p></td>
-<td><p>Divide every displayed spectrum by the Full spectrum’s own peak</p></td>
-</tr>
-<tr class="row-odd"><td><p><strong>Self-Normalize Left</strong></p></td>
-<td><p>While Normalize is on, normalize the Left region to its own peak
-instead of Full’s</p></td>
-</tr>
-<tr class="row-even"><td><p><strong>Self-Normalize Right</strong></p></td>
-<td><p>While Normalize is on, normalize the Right region to its own peak
-instead of Full’s</p></td>
-</tr>
-</tbody>
-</table>
 </section>
 <section id="doppler-shifting">
 <h2>Doppler Shifting<a class="headerlink" href="#doppler-shifting" title="Link to this heading"></a></h2>
-<p>Each of the Full / Left Region / Right Region tabs can be Doppler-shifted
-independently: shifting Left never touches Full or Right.</p>
+<p>You can Doppler shift each tab (Full, Left Region, Right Region) independently. A shift of the Left tab does
+not change the Full tab or the Right tab.</p>
 <ol class="arabic simple">
-<li><p>Select the tab you want to shift (Full, Left Region, or Right Region). For
-Left/Right, that side must already have a region selected.</p></li>
-<li><p>Click <strong>Shift</strong> and enter a systemic velocity in km/s. This previews the
-shift as an orange overlay on that tab’s spectrum, without changing the
-underlying data yet.</p></li>
-<li><p>Click <strong>Apply Shift</strong> to commit it (after a confirmation prompt), or
-<strong>Cancel Preview</strong> to discard it.</p></li>
-<li><p>Click <strong>Revert Shift</strong> at any time to reset that tab back to its
-original, unshifted wavelength.</p></li>
+<li><p>Select the tab that you want to shift. For Left or Right, that side must have a region</p></li>
+<li><p>Click <strong>Preview Shift</strong> and type a systemic velocity in km/s. The application draws the preview in orange
+on the spectrum of the tab. The data does not change yet</p></li>
+<li><p>Click <strong>Apply Shift</strong> and confirm, to apply the shift. To cancel the preview, click <strong>Preview Shift</strong> again</p></li>
+<li><p>To remove an applied shift, make sure that no preview is open. Then click <strong>Apply Shift</strong>. The tab goes
+back to its original wavelengths</p></li>
 </ol>
-<p>A pending 200 km/s preview on the Full tab. The orange line is the
-preview, overlaid on the unshifted Total Spectrum:</p>
-<img alt="Total Spectrum with an orange 200 km/s Doppler shift preview overlaid" src="../_images/shift_preview.png" />
-<p>The shift is multiplicative (<span class="math notranslate nohighlight">\(\lambda_{new} = \lambda / (1 + v/c)\)</span>),
-composed on top of any shift already applied to that tab, so repeated
-previews refine incrementally rather than starting over from the original
-wavelength each time.</p>
-<p>After clicking <strong>Apply Shift</strong>, the preview is gone and the tab’s own trace
-is redrawn at the shifted wavelength, labeled Shifted Spectrum:</p>
+<p>A button stays pressed while its state is active for the tab that you see.</p>
+<p>This is a preview of 500 km/s on the Full tab. The orange line is the preview, over the total spectrum
+without a shift:</p>
+<img alt="Total Spectrum with an orange 500 km/s Doppler shift preview overlaid" src="../_images/shift_preview.png" />
+<p>The application multiplies the wavelengths: <span class="math notranslate nohighlight">\(\lambda_\mathrm{new} = \lambda / (1 + v/c)\)</span>. A new shift
+adds to the shift that the tab already has. It does not start again from the original wavelengths.</p>
+<p>After you click <strong>Apply Shift</strong>, the application draws the spectrum of the tab at the new wavelengths. The
+legend shows the total shift of the tab, for example <strong>Shifted Spectrum (+500.0 km/s)</strong> for the Full tab and
+<strong>Left (shifted +500.0 km/s)</strong> for a region:</p>
 <img alt="The Full spectrum redrawn at its shifted wavelength after Apply Shift" src="../_images/shifted_spectrum.png" />
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>Applying a shift to the <strong>Full</strong> tab also updates the cube’s own
-wavelength axis, since Gaussian fitting, continuum subtraction, HITRAN
-line-matching, and flux extraction all read it directly. Shifting
-Left or Right only affects that tab’s own displayed spectrum.</p>
+<p>A shift moves the wavelengths of the tab. The fits, the continuum, the Gaussian maps, and <strong>Save
+Spectrum</strong> on that tab use the new wavelengths. A shift of the <strong>Full</strong> tab also moves the wavelength axis
+of the cube. Thus the slice wavelength boxes, <strong>Flux Map</strong>, and the pixel-by-pixel continuum use it too. A
+shift of the Left or Right tab changes nothing outside that tab.</p>
 </div>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>When you apply or remove a shift, the application clears some results of that spectrum, because they use
+the old wavelengths. It clears the Gaussian fits, the Fit and Noise markers, and the Gaussian map. Set the markers again on the
+shifted spectrum. The line markers (HITRAN, imported, and contaminating lines) do not move.</p>
+</div>
+<p><strong>Shift in Saved Files</strong></p>
+<p>The files of <strong>Save Spectrum</strong>, <strong>Save Fit</strong>, and <strong>Save Parameters</strong> record the shift. When you open a file
+of <strong>Save Spectrum</strong> or <strong>Save Fit</strong> with <strong>Load Spectrum</strong>, the application reads the shift back:</p>
+<ul class="simple">
+<li><p>The legend shows the shift</p></li>
+<li><p>A new shift adds to it</p></li>
+<li><p><strong>Apply Shift</strong> with no preview goes back to the wavelengths without a shift</p></li>
+</ul>
+</section>
+<section id="legend-labels">
+<h2>Legend Labels<a class="headerlink" href="#legend-labels" title="Link to this heading"></a></h2>
+<p>The legend says what was done to a spectrum. A spectrum with its continuum subtracted has this in its label,
+for example <strong>Total Spectrum (continuum subtracted)</strong>. A shifted and subtracted spectrum shows both, for
+example <strong>Shifted Spectrum (+500.0 km/s, continuum subtracted)</strong>.</p>
+</section>
+<section id="show-and-hide-lines">
+<h2>Show and Hide Lines<a class="headerlink" href="#show-and-hide-lines" title="Link to this heading"></a></h2>
+<p>The <strong>Show</strong> button opens a menu of groups. Clear the check mark of a group to hide its lines and their legend
+entries. Nothing is removed. Set the check mark again to see the lines.</p>
 <table class="docutils align-default">
 <colgroup>
-<col style="width: 30.0%" />
-<col style="width: 70.0%" />
+<col style="width: 25.0%" />
+<col style="width: 75.0%" />
 </colgroup>
 <thead>
-<tr class="row-odd"><th class="head"><p>Control</p></th>
-<th class="head"><p>What it does</p></th>
+<tr class="row-odd"><th class="head"><p>Group</p></th>
+<th class="head"><p>What it has</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><strong>Shift</strong></p></td>
-<td><p>Preview a Doppler shift on the active tab’s spectrum</p></td>
+<tr class="row-even"><td><p><strong>Continuum</strong></p></td>
+<td><p>The fitted continuum, the gray masked ranges, and the custom continuum points</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Apply Shift</strong></p></td>
-<td><p>Commit the previewed shift (permanent until reverted)</p></td>
+<tr class="row-odd"><td><p><strong>Zero line</strong></p></td>
+<td><p>The line at zero of a spectrum with its continuum subtracted</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Cancel Preview</strong></p></td>
-<td><p>Discard the pending preview without applying it</p></td>
+<tr class="row-even"><td><p><strong>Slice markers</strong></p></td>
+<td><p>The wavelengths of the Left and Right slices</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Revert Shift</strong></p></td>
-<td><p>Reset the active tab back to its original, unshifted wavelength</p></td>
+<tr class="row-odd"><td><p><strong>Fit markers</strong></p></td>
+<td><p>The <strong>Fit Left</strong>, <strong>Peak</strong>, and <strong>Fit Right</strong> markers</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Noise region</strong></p></td>
+<td><p>The two noise markers</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Gaussian fits</strong></p></td>
+<td><p>The fit curves, the baseline, the integrated area, and the box with the center, FWHM, and R² of a
+single fit</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Contaminants</strong></p></td>
+<td><p>The markers and the fits of the contaminating lines</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Shift preview</strong></p></td>
+<td><p>The orange preview of a Doppler shift</p></td>
 </tr>
 </tbody>
 </table>
+<p>The spectrum and the other line markers always show. A hidden group shows again when you add something to
+it, for example when you place a <strong>Fit Left</strong> marker.</p>
+<p><strong>Legend box</strong>, at the end of the menu, hides only the box of the legend. The lines stay.</p>
+</section>
+<section id="saving-a-spectrum">
+<h2>Saving a Spectrum<a class="headerlink" href="#saving-a-spectrum" title="Link to this heading"></a></h2>
+<ol class="arabic simple">
+<li><p>Select the tab (<strong>Full</strong>, <strong>Left Region</strong>, or <strong>Right Region</strong>)</p></li>
+<li><p>Click <strong>Save Spectrum</strong> above the spectrum plot</p></li>
+<li><p>Type a file name</p></li>
+</ol>
+<p>The file starts with header lines about the source file, the tab, the pixels of the sum, the units, the
+wavelength shift, and the continuum. Then the columns follow, separated by tabs:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span># IFU Analyzer spectrum file, format 1
+# Source file: jw01282-c1024_t029_miri_ch1-long_s3d.fits
+# Instrument: MIRI
+# Spectrum tab: full
+# Spaxels: sum over all 33 x 39 spaxels
+# Wavelength unit: um
+# Wavelength medium: vacuum
+# Wavelength shift: 0 km/s
+# Wavelength shift factor: 1
+# Flux unit: Jy
+# Continuum: none
+# Plotted: same as Original (no subtraction, no normalization)
+# Columns: wavelength, original, continuum, subtracted, plotted
+6.5304002098e+00    -4.228760e-03    nan    nan    -4.228760e-03
+6.5312002098e+00    -1.396657e-03    nan    nan    -1.396657e-03
+...
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>continuum</strong> and <strong>subtracted</strong> have values only if the tab has a continuum. Without one, they are <code class="docutils literal notranslate"><span class="pre">nan</span></code></p></li>
+<li><p><strong>plotted</strong> is the spectrum as the plot shows it, with the subtraction and the normalization that are on</p></li>
+<li><p>A spectrum that you loaded with flux errors also has an error column</p></li>
+</ul>
+<p><strong>Load Spectrum</strong> reads the file again (<a class="reference internal" href="1d_spectrum.html"><span class="doc">1D Spectra</span></a>).</p>
+</section>
+<section id="using-the-api">
+<h2>Using the API<a class="headerlink" href="#using-the-api" title="Link to this heading"></a></h2>
+<p>The code comes from the notebook <code class="docutils literal notranslate"><span class="pre">notebooks/api_tutorial.ipynb</span></code>, which runs on the sample data in
+<code class="docutils literal notranslate"><span class="pre">docs_data/</span></code>. The page <a class="reference internal" href="api_tutorial.html"><span class="doc">Using IFU Analyzer Without the GUI</span></a> explains the first lines that every example needs. <code class="docutils literal notranslate"><span class="pre">cube</span></code> is the
+result of the example of <a class="reference internal" href="loading_data.html"><span class="doc">Loading Data</span></a>, and the files go to the folder that <code class="docutils literal notranslate"><span class="pre">out(...)</span></code> gives.</p>
+<p><code class="docutils literal notranslate"><span class="pre">save_spectrum</span></code> is <strong>Save Spectrum</strong>, and <code class="docutils literal notranslate"><span class="pre">load_spectrum</span></code> reads the file again:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">api</span><span class="o">.</span><span class="n">save_spectrum</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;spectrum.txt&quot;</span><span class="p">),</span> <span class="n">cube</span><span class="p">)</span>
+<span class="n">spectrum_back</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_spectrum</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;spectrum.txt&quot;</span><span class="p">))</span>
+
+<span class="c1"># The sample data has a saved spectrum of this cube.</span>
+<span class="n">sample</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_spectrum</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;spectra&quot;</span> <span class="o">/</span> <span class="s2">&quot;sample&quot;</span> <span class="o">/</span> <span class="s2">&quot;HH30_MIRI_continuum.txt&quot;</span><span class="p">))</span>
+</pre></div>
+</div>
+<p>A spectrum file can have a column with the flux error, and <code class="docutils literal notranslate"><span class="pre">plot</span></code> draws it with <code class="docutils literal notranslate"><span class="pre">error_bars=True</span></code>. This
+example uses a MIRI x1d file of V4046 Sgr, which has the errors of the pipeline:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># A MIRI x1d file of V4046 Sgr, with the flux errors of the pipeline.</span>
+<span class="n">x1d</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_spectrum</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;spectra&quot;</span> <span class="o">/</span> <span class="s2">&quot;x1d&quot;</span> <span class="o">/</span> <span class="s2">&quot;V4046Sgr_MIRI_ch1-long_x1d.fits&quot;</span><span class="p">))</span>
+
+<span class="c1"># The errors are about 0.2% of the flux, so the plot zooms on the continuum to show them.</span>
+<span class="n">ax</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">x1d</span><span class="p">,</span> <span class="n">error_bars</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">xlim</span><span class="o">=</span><span class="p">(</span><span class="mf">6.99</span><span class="p">,</span> <span class="mf">7.01</span><span class="p">))</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="mf">0.157</span><span class="p">,</span> <span class="mf">0.166</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+
+<span class="n">api</span><span class="o">.</span><span class="n">save_spectrum</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;spectrum_with_error.txt&quot;</span><span class="p">),</span> <span class="n">x1d</span><span class="p">,</span> <span class="n">error</span><span class="o">=</span><span class="n">x1d</span><span class="o">.</span><span class="n">spectrum_error</span><span class="p">)</span>
+<span class="n">with_error</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_spectrum</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;spectrum_with_error.txt&quot;</span><span class="p">))</span>
+</pre></div>
+</div>
 </section>
 <section id="next-steps">
 <h2>Next Steps<a class="headerlink" href="#next-steps" title="Link to this heading"></a></h2>
 <ol class="arabic simple">
-<li><p><a class="reference internal" href="selecting_regions.html"><span class="doc">Selecting Regions</span></a> for how Left/Right get their own spectra in the
-first place</p></li>
-<li><p><a class="reference internal" href="gaussian_fitting_1d.html"><span class="doc">1D Spectrum Fitting</span></a> to fit a line on the (possibly shifted or
-normalized) active tab’s spectrum</p></li>
+<li><p><a class="reference internal" href="selecting_regions.html"><span class="doc">Selecting Regions</span></a> tells you how Left and Right get their spectra</p></li>
+<li><p><a class="reference internal" href="gaussian_fitting_1d.html"><span class="doc">1D Spectrum Fitting</span></a> tells you how to fit a line on the spectrum of the active tab</p></li>
 </ol>
 </section>
 </section>

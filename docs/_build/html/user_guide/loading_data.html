@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Loading Data &mdash; IFU Analyzer 1.0 documentation</title>
+  <title>Loading Data &mdash; IFU Analyzer 0.1.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=d667c02a" />
@@ -14,9 +14,10 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=f2a433a1"></script>
+      <script src="../_static/documentation_options.js?v=01f34227"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/new_tab_images.js?v=f266e49b"></script>
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
@@ -53,10 +54,11 @@
 <li class="toctree-l1 current"><a class="reference internal" href="index.html">User Guide</a><ul class="current">
 <li class="toctree-l2 current"><a class="current reference internal" href="#">Loading Data</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#supported-instruments">Supported Instruments</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#supported-file-formats">Supported File Formats</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#opening-a-fits-file">Opening a FITS File</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#file-information-headers">File Information &amp; Headers</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#multiple-file-management">Multiple File Management</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#d-data-cubes">3D Data Cubes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#d-spectra">1D Spectra</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#d-images">2D Images</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#line-lists-and-flux-maps">Line Lists and Flux Maps</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#replacing-a-file-or-opening-a-new-window">Replacing a File or Opening a New Window</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#next-steps">Next Steps</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#using-the-api">Using the API</a></li>
 </ul>
@@ -68,17 +70,15 @@
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_1d.html">1D Spectrum Fitting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_cube.html">Pixel-by-Pixel Cube Fitting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="continuum_subtraction.html">Continuum Subtraction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="flux_extraction.html">Flux Extraction</a></li>
+<li class="toctree-l2"><a class="reference internal" href="multi_gaussian_fit.html">Multi-Gaussian Fit</a></li>
+<li class="toctree-l2"><a class="reference internal" href="flux_map.html">Flux Map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="rotational_diagram.html">Rotational Diagram</a></li>
-<li class="toctree-l2"><a class="reference internal" href="exporting_data.html">Exporting Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="1d_spectrum.html">1D Spectra</a></li>
 <li class="toctree-l2"><a class="reference internal" href="2d_viewer.html">2D FITS Dual Image Viewer</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting_data.html">Exporting Data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api_tutorial.html">Using IFU Analyzer Without the GUI</a></li>
 </ul>
 </li>
-</ul>
-<p class="caption" role="heading"><span class="caption-text">Features &amp; Analysis</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="../features.html">Features</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
@@ -119,82 +119,147 @@
              
   <section id="loading-data">
 <h1>Loading Data<a class="headerlink" href="#loading-data" title="Link to this heading"></a></h1>
-<p>IFU Analyzer works with FITS (Flexible Image Data System) files containing spectral data cubes or 2D images. This section explains how to load and prepare your data for analysis.</p>
+<p>IFU Analyzer works with three kinds of data in FITS (Flexible Image Data System) files: 3D data cubes, 1D
+spectra, and 2D images. It also reads column files (text or CSV) for spectra and for line lists. A spectrum
+from a column file does not have all the tools of a cube (see <em>1D Spectra</em>).</p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 20.0%" />
+<col style="width: 30.0%" />
+<col style="width: 50.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>What you have</p></th>
+<th class="head"><p>File</p></th>
+<th class="head"><p>How to load it</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>3D data cube</p></td>
+<td><p>FITS</p></td>
+<td><p><strong>Load Cube</strong> in the main window</p></td>
+</tr>
+<tr class="row-odd"><td><p>1D spectrum</p></td>
+<td><p>Text, CSV, or 1D FITS table</p></td>
+<td><p><strong>Load Spectrum</strong> in the main window</p></td>
+</tr>
+<tr class="row-even"><td><p>2D image</p></td>
+<td><p>FITS</p></td>
+<td><p><strong>2D</strong> in the main window, then <strong>Load 2D FITS (Left)</strong> or <strong>(Right)</strong></p></td>
+</tr>
+<tr class="row-odd"><td><p>Line list</p></td>
+<td><p>CSV, <code class="docutils literal notranslate"><span class="pre">.par</span></code>, or <code class="docutils literal notranslate"><span class="pre">.lst</span></code></p></td>
+<td><p><strong>Import Lines</strong> in the main window, or <strong>Import from CSV</strong> (CSV only) in the rotational diagram window</p></td>
+</tr>
+<tr class="row-even"><td><p>Flux map</p></td>
+<td><p>FITS</p></td>
+<td><p><strong>Load Maps</strong> in the rotational diagram window</p></td>
+</tr>
+</tbody>
+</table>
 <section id="supported-instruments">
 <h2>Supported Instruments<a class="headerlink" href="#supported-instruments" title="Link to this heading"></a></h2>
-<p>IFU Analyzer automatically detects and handles data from:</p>
+<p>IFU Analyzer finds the instrument of data from:</p>
 <ul class="simple">
 <li><p><strong>MUSE</strong> (Multi Unit Spectroscopic Explorer): VLT optical spectroscopy</p></li>
 <li><p><strong>MIRI</strong> (Mid-Infrared Instrument): JWST mid-infrared</p></li>
 <li><p><strong>NIRSpec</strong> (Near-Infrared Spectrograph): JWST near-infrared</p></li>
 </ul>
 </section>
-<section id="supported-file-formats">
-<h2>Supported File Formats<a class="headerlink" href="#supported-file-formats" title="Link to this heading"></a></h2>
-<p>The application accepts:</p>
+<section id="d-data-cubes">
+<h2>3D Data Cubes<a class="headerlink" href="#d-data-cubes" title="Link to this heading"></a></h2>
+<p>Click <strong>Load Cube</strong> and select your FITS file. The window shows:</p>
 <ul class="simple">
-<li><p><strong>3D FITS Cubes</strong>: Standard (RA, Dec, λ) format</p></li>
-<li><p><strong>2D FITS Images</strong>: Automatically treated as single-wavelength slices</p></li>
-<li><p><strong>Multiple HDUs</strong>: Extensions within FITS files</p></li>
+<li><p>The intensity maps at the first wavelength</p></li>
+<li><p>The spectrum of the whole cube</p></li>
+<li><p>The instrument and the file name</p></li>
 </ul>
+<p>Click <strong>Header</strong> to see the FITS header, for example the data dimensions and the observation date.</p>
+<p>A MIRI or NIRSpec cube must have the <code class="docutils literal notranslate"><span class="pre">CUNIT3</span></code> keyword in its header. Without it, the wavelength unit is not
+known. A cube with no <code class="docutils literal notranslate"><span class="pre">BUNIT</span></code> keyword loads, but its values have no unit.</p>
+<p>If the application cannot load the file, a message gives the reason, and the window does not change. The
+main window does not load a 1D spectrum or a 2D image. For a 1D spectrum, the message tells you to use
+<strong>Load Spectrum</strong>. For a 2D image, the message tells you to use the 2D viewer.</p>
 </section>
-<section id="opening-a-fits-file">
-<h2>Opening a FITS File<a class="headerlink" href="#opening-a-fits-file" title="Link to this heading"></a></h2>
-<p><strong>Via the GUI:</strong></p>
+<section id="d-spectra">
+<h2>1D Spectra<a class="headerlink" href="#d-spectra" title="Link to this heading"></a></h2>
+<p>Click <strong>Load Spectrum</strong> to work on one spectrum from a text file (txt or csv) or a 1D FITS table, for example
+a JWST x1d file. See <a class="reference internal" href="1d_spectrum.html"><span class="doc">1D Spectra</span></a>.</p>
+</section>
+<section id="d-images">
+<h2>2D Images<a class="headerlink" href="#d-images" title="Link to this heading"></a></h2>
+<p>Intensity, moment, and parameter maps open in the 2D viewer:</p>
 <ol class="arabic simple">
-<li><p>Click <strong>Open FITS</strong></p></li>
-<li><p>Navigate to your file location</p></li>
-<li><p>Select your FITS file</p></li>
-<li><p>The file loads and displays:</p>
-<ul class="simple">
-<li><p>Intensity map at the first wavelength</p></li>
-<li><p>1D spectrum</p></li>
-<li><p>Header information</p></li>
-</ul>
-</li>
+<li><p>Click <strong>2D</strong> in the top bar of the main window</p></li>
+<li><p>Click <strong>Load 2D FITS (Left)</strong> or <strong>Load 2D FITS (Right)</strong></p></li>
 </ol>
+<p>If a file has more than one HDU, the viewer shows the first 2D image. Click <strong>Header</strong> to select a different
+one. See <a class="reference internal" href="2d_viewer.html"><span class="doc">2D FITS Dual Image Viewer</span></a>.</p>
 </section>
-<section id="file-information-headers">
-<h2>File Information &amp; Headers<a class="headerlink" href="#file-information-headers" title="Link to this heading"></a></h2>
-<p>After loading, inspect your file information:</p>
+<section id="line-lists-and-flux-maps">
+<h2>Line Lists and Flux Maps<a class="headerlink" href="#line-lists-and-flux-maps" title="Link to this heading"></a></h2>
+<p>In the main window, use the <strong>Lines &amp; Fit</strong> group (<a class="reference internal" href="multi_gaussian_fit.html"><span class="doc">Multi-Gaussian Fit</span></a>):</p>
 <ul class="simple">
-<li><p><strong>Header</strong> to see:</p>
-<ul>
-<li><p>Data dimensions (RA pixels, Dec pixels, wavelength points)</p></li>
-<li><p>Instrument name</p></li>
-<li><p>Observation date</p></li>
-<li><p>Other FITS header information</p></li>
+<li><p><strong>Import Lines</strong>: a CSV file with the columns <code class="docutils literal notranslate"><span class="pre">wavelength</span></code> and <code class="docutils literal notranslate"><span class="pre">species</span></code>, a HITRAN-format <code class="docutils literal notranslate"><span class="pre">.par</span></code>
+file, or an LST <code class="docutils literal notranslate"><span class="pre">.lst</span></code> file</p></li>
+<li><p><strong>Contam. Lines</strong>: a CSV file of contaminating lines, with the columns <code class="docutils literal notranslate"><span class="pre">species</span></code> and <code class="docutils literal notranslate"><span class="pre">wavelength</span></code></p></li>
 </ul>
-</li>
+<p>In the rotational diagram window, which the <strong>Rotational Diagram</strong> button opens
+(<a class="reference internal" href="rotational_diagram.html"><span class="doc">Rotational Diagram</span></a>):</p>
+<ul class="simple">
+<li><p><strong>Import from CSV</strong>: a CSV file with the columns <code class="docutils literal notranslate"><span class="pre">species</span></code> and <code class="docutils literal notranslate"><span class="pre">wavelength</span></code> (µm). The columns for the
+flux, the flux error, and <code class="docutils literal notranslate"><span class="pre">upper_limit</span></code> are optional</p></li>
+<li><p><strong>Load Cubes</strong>: the cubes from which you measure the line fluxes</p></li>
+<li><p><strong>Load Maps</strong>: flux maps that you already have, for example from a different tool</p></li>
 </ul>
 </section>
-<section id="multiple-file-management">
-<h2>Multiple File Management<a class="headerlink" href="#multiple-file-management" title="Link to this heading"></a></h2>
-<p><strong>Loading Multiple Files:</strong></p>
-<ol class="arabic simple">
-<li><p>Click <strong>Open FITS</strong> button (first file)</p></li>
-<li><p>Click the <strong>New window</strong> icon in the top bar, then <strong>Open FITS</strong> in the new window (second file)</p></li>
-</ol>
+<section id="replacing-a-file-or-opening-a-new-window">
+<h2>Replacing a File or Opening a New Window<a class="headerlink" href="#replacing-a-file-or-opening-a-new-window" title="Link to this heading"></a></h2>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 35.0%" />
+<col style="width: 65.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Action</p></th>
+<th class="head"><p>If the window already shows data</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Load Cube</strong></p></td>
+<td><p>The new cube replaces the data. The application clears the regions, fits, and settings of the old data</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Load Spectrum</strong></p></td>
+<td><p>The spectrum opens in a new window. The first window does not change</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Load 2D FITS (Left)</strong> or <strong>(Right)</strong></p></td>
+<td><p>The new image replaces the image on that side</p></td>
+</tr>
+</tbody>
+</table>
+<p>To load a second cube and keep the first cube, click the <strong>New window</strong> icon in the top bar. Then click
+<strong>Load Cube</strong> in the new window. Each click on <strong>2D</strong> opens one more 2D viewer.</p>
 </section>
 <section id="next-steps">
 <h2>Next Steps<a class="headerlink" href="#next-steps" title="Link to this heading"></a></h2>
-<p>After loading your data:</p>
+<p>After you load your data:</p>
 <ol class="arabic simple">
-<li><p>Explore <a class="reference internal" href="visualization.html"><span class="doc">Visualization</span></a> options</p></li>
-<li><p>Learn <a class="reference internal" href="selecting_regions.html"><span class="doc">Selecting Regions</span></a> techniques</p></li>
-<li><p>Perform <a class="reference internal" href="gaussian_fitting_1d.html"><span class="doc">1D Spectrum Fitting</span></a></p></li>
+<li><p>Read <a class="reference internal" href="visualization.html"><span class="doc">Visualization</span></a></p></li>
+<li><p>Read <a class="reference internal" href="selecting_regions.html"><span class="doc">Selecting Regions</span></a></p></li>
+<li><p>Do a fit: <a class="reference internal" href="gaussian_fitting_1d.html"><span class="doc">1D Spectrum Fitting</span></a></p></li>
 </ol>
 </section>
 <section id="using-the-api">
 <h2>Using the API<a class="headerlink" href="#using-the-api" title="Link to this heading"></a></h2>
-<p>Load and access FITS data programmatically in Python scripts or Jupyter notebooks. The code on this
-page comes from the notebook <code class="docutils literal notranslate"><span class="pre">notebooks/api_tutorial.ipynb</span></code>, which runs on the sample data in
-<code class="docutils literal notranslate"><span class="pre">docs_data/</span></code>. The page <a class="reference internal" href="api_tutorial.html"><span class="doc">Using IFU Analyzer Without the GUI</span></a> explains the first lines that every example needs.</p>
+<p>You can load FITS data in Python scripts or Jupyter notebooks. The code on this page comes from the notebook
+<code class="docutils literal notranslate"><span class="pre">notebooks/api_tutorial.ipynb</span></code>, which runs on the sample data in <code class="docutils literal notranslate"><span class="pre">docs_data/</span></code>. The page
+<a class="reference internal" href="api_tutorial.html"><span class="doc">Using IFU Analyzer Without the GUI</span></a> explains the first lines that every example needs.</p>
 <p><strong>Basic Data Loading</strong></p>
-<p><code class="docutils literal notranslate"><span class="pre">load_cube</span></code> is <strong>Open FITS</strong>. It finds the instrument from the header, and reads the wavelengths and the
+<p><code class="docutils literal notranslate"><span class="pre">load_cube</span></code> is <strong>Load Cube</strong>. It finds the instrument from the header. It reads the wavelengths and the
 spectrum of the whole cube.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">cube</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_cube</span><span class="p">(</span><span class="n">miri_cube</span><span class="p">(</span><span class="s2">&quot;ch1-long&quot;</span><span class="p">))</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">cube</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_cube</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;cubes/MIRI/HH30/jw01282-c1024_t029_miri_ch1-long_s3d.fits&quot;</span><span class="p">))</span>
 <span class="n">wavelength</span><span class="p">,</span> <span class="n">flux</span> <span class="o">=</span> <span class="n">cube</span><span class="o">.</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">cube</span><span class="o">.</span><span class="n">spectrum</span>
+
 <span class="nb">print</span><span class="p">(</span><span class="n">cube</span><span class="o">.</span><span class="n">instrument</span><span class="p">,</span> <span class="n">cube</span><span class="o">.</span><span class="n">cube</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">cube</span><span class="o">.</span><span class="n">wave_unit</span><span class="p">,</span> <span class="n">flux</span><span class="o">.</span><span class="n">unit</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -205,12 +270,12 @@ spectrum of the whole cube.</p>
 </div>
 </div>
 <p><strong>Cube Properties</strong></p>
-<p>The object that <code class="docutils literal notranslate"><span class="pre">load_cube</span></code> gives has the data and the metadata of the file:</p>
+<p>The object from <code class="docutils literal notranslate"><span class="pre">load_cube</span></code> has the data and the metadata of the file:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">cube.wavelength</span></code>: the wavelengths, with their unit</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">cube.spectrum</span></code>: the spectrum of the whole cube, the sum of all spatial pixels, as a flux in Jy</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">cube.spectrum</span></code>: the spectrum of the whole cube. It is the sum of all spatial pixels, as a flux in Jy</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">cube.cube</span></code>: the 3D cube, with the shape (wavelength, y, x)</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">cube.header</span></code>, <code class="docutils literal notranslate"><span class="pre">cube.wcs</span></code>, <code class="docutils literal notranslate"><span class="pre">cube.instrument</span></code> and <code class="docutils literal notranslate"><span class="pre">cube.filename</span></code>: the metadata</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">cube.header</span></code>, <code class="docutils literal notranslate"><span class="pre">cube.wcs</span></code>, <code class="docutils literal notranslate"><span class="pre">cube.instrument</span></code>, and <code class="docutils literal notranslate"><span class="pre">cube.filename</span></code>: the metadata</p></li>
 </ul>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Wavelength points: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">cube</span><span class="o">.</span><span class="n">wavelength</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Spectrum points:   </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">cube</span><span class="o">.</span><span class="n">spectrum</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
@@ -240,8 +305,8 @@ Observation date:  2023-02-20
 </div>
 </div>
 <p><strong>Loading a Spectrum File</strong></p>
-<p><code class="docutils literal notranslate"><span class="pre">load_spectrum</span></code> reads a spectrum from a text or CSV file, or from a 1D FITS table, such as a JWST x1d
-file. It is <strong>Load Spectrum</strong>. The page <a class="reference internal" href="exporting_data.html"><span class="doc">Exporting Data</span></a> shows how to write and read a spectrum file.</p>
+<p><code class="docutils literal notranslate"><span class="pre">load_spectrum</span></code> is <strong>Load Spectrum</strong>. It reads a spectrum from a text or CSV file, or from a 1D FITS table,
+such as a JWST x1d file. The page <a class="reference internal" href="spectrum_display.html"><span class="doc">Spectrum Display</span></a> shows how to write and read a spectrum file.</p>
 </section>
 </section>
 

@@ -1,0 +1,392 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flux Map &mdash; IFU Analyzer 0.1.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=d667c02a" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=01f34227"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/new_tab_images.js?v=f266e49b"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Rotational Diagram" href="rotational_diagram.html" />
+    <link rel="prev" title="Multi-Gaussian Fit" href="multi_gaussian_fit.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            IFU Analyzer
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../introduction.html">Introduction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">User Guide</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="loading_data.html">Loading Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="gui_overview.html">GUI Overview</a></li>
+<li class="toctree-l2"><a class="reference internal" href="visualization.html">Visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="selecting_regions.html">Selecting Regions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="spectrum_display.html">Spectrum Display</a></li>
+<li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_1d.html">1D Spectrum Fitting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_cube.html">Pixel-by-Pixel Cube Fitting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="continuum_subtraction.html">Continuum Subtraction</a></li>
+<li class="toctree-l2"><a class="reference internal" href="multi_gaussian_fit.html">Multi-Gaussian Fit</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">Flux Map</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#running-the-flux-map">Running the Flux Map</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#which-lines-count">Which Lines Count</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#output-maps">Output Maps</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#saving-the-maps">Saving the Maps</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#inspecting-individual-pixels">Inspecting Individual Pixels</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#using-the-api">Using the API</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#next-steps">Next Steps</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="rotational_diagram.html">Rotational Diagram</a></li>
+<li class="toctree-l2"><a class="reference internal" href="1d_spectrum.html">1D Spectra</a></li>
+<li class="toctree-l2"><a class="reference internal" href="2d_viewer.html">2D FITS Dual Image Viewer</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting_data.html">Exporting Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api_tutorial.html">Using IFU Analyzer Without the GUI</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../reference/api.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Support</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../faq.html">FAQ</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">IFU Analyzer</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="index.html">User Guide</a></li>
+      <li class="breadcrumb-item active">Flux Map</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/user_guide/flux_map.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul><div class="rst-breadcrumbs-buttons" role="navigation" aria-label="Sequential page navigation">
+        <a href="multi_gaussian_fit.html" class="btn btn-neutral float-left" title="Multi-Gaussian Fit" accesskey="p"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="rotational_diagram.html" class="btn btn-neutral float-right" title="Rotational Diagram" accesskey="n">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+  </div>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="flux-map">
+<h1>Flux Map<a class="headerlink" href="#flux-map" title="Link to this heading"></a></h1>
+<p>Fit your lines at every spatial pixel of the cube and make maps of the integrated line flux. The Flux Map fits
+<strong>emission</strong> lines, and works on MIRI and NIRSpec cubes.</p>
+<p>First load your lines and, if necessary, the contaminating lines (see <a class="reference internal" href="multi_gaussian_fit.html"><span class="doc">Multi-Gaussian Fit</span></a>). The map
+uses the lines that are checked in <strong>Show Lines</strong>, of any species.</p>
+<section id="running-the-flux-map">
+<h2>Running the Flux Map<a class="headerlink" href="#running-the-flux-map" title="Link to this heading"></a></h2>
+<ol class="arabic simple">
+<li><p>In the <strong>Lines &amp; Fit</strong> group, set <strong>λ min</strong> and <strong>λ max</strong> (in µm). The map uses only the checked lines in
+this range</p></li>
+<li><p>Click <strong>Flux Map</strong>. If there is a problem with the range or the lines, a message tells you what to change,
+for example “No Lines Selected”</p></li>
+<li><p>A question about the continuum opens. The application subtracts a continuum at every pixel. Click <strong>No</strong> to
+use the default settings, or <strong>Yes</strong> to set your own. <strong>Cancel</strong> stops</p></li>
+<li><p>A preview shows the spectrum of the brightest pixel in your range, and the lines that the map will fit.
+Click <strong>YES - Extract Map</strong> to continue</p></li>
+</ol>
+<figure class="align-default" id="id1">
+<a class="reference internal image-reference" href="../_images/flux_map_preview.png"><img alt="The preview of the Flux Map, with the spectrum of one pixel, its continuum, and 74 CO line positions" src="../_images/flux_map_preview.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">The preview for 74 CO lines (4.40 to 5.00 µm) on a NIRSpec G395H cube.</span><a class="headerlink" href="#id1" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<p>The progress window shows the number of pixels that are done. You can cancel it.</p>
+<p>If you ran a map with the same range, the same lines, and the same continuum settings, the application offers
+the previous results.</p>
+</section>
+<section id="which-lines-count">
+<h2>Which Lines Count<a class="headerlink" href="#which-lines-count" title="Link to this heading"></a></h2>
+<p>At each pixel, the application decides which lines are there:</p>
+<ul class="simple">
+<li><p>A line is a candidate only if the pixel spectrum has a peak within one sample of the line wavelength. The
+peak is the highest minus the lowest of the five samples around the line. It must be more than 3 times
+the noise of the whole pixel spectrum. This noise is 1.4826 times the median absolute deviation (MAD) of the
+continuum-subtracted flux in the fit range. Many lines in the range can make it larger than the real noise</p></li>
+<li><p>If two candidates are within two samples of each other, only the stronger one stays</p></li>
+<li><p>A candidate whose peak is on a contaminating line (within one sample) is skipped</p></li>
+<li><p>After the fit, a line counts only if its area is at least the 3σ upper limit. This noise is different: it
+comes from the residuals of the fit, which are the data minus the fitted model</p></li>
+</ul>
+<p>The 3σ threshold is fixed.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p><strong>The Flux Map and Multi-Gauss do not give the same totals.</strong> They use the same fit of line groups, but
+Multi-Gauss fits all the lines that you selected, with no threshold. The Flux Map counts only the lines that
+pass the tests above. Thus its total is usually lower. For example, take the summed spectrum of the sample
+NIRSpec cube. The Flux Map method found 53 of 74 CO lines. Its total was 17% lower than the Multi-Gauss
+total of all 74 lines. With the same 53 lines, the two totals differ by less than 1%.</p>
+</div>
+</section>
+<section id="output-maps">
+<h2>Output Maps<a class="headerlink" href="#output-maps" title="Link to this heading"></a></h2>
+<p>The <strong>Display</strong> list in the results window selects the map. The first part of a name is the species, for
+example “CO Flux”. The two maps of contaminating lines show only when you loaded contaminating lines. A pixel
+with no detected line is NaN in the flux map.</p>
+<figure class="align-default" id="id2">
+<a class="reference internal image-reference" href="../_images/flux_map.png"><img alt="CO rovibrational flux map, showing a bright compact source" src="../_images/flux_map.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text"><strong>CO Flux</strong>: the integrated flux of each pixel, for a run with CO lines.</span><a class="headerlink" href="#id2" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="id3">
+<a class="reference internal image-reference" href="../_images/detection_map.png"><img alt="Map of the number of CO lines detected per pixel, diamond-shaped field of view" src="../_images/detection_map.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text"><strong>Detection Count</strong>: the number of lines that each pixel detected.</span><a class="headerlink" href="#id3" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="id4">
+<a class="reference internal image-reference" href="../_images/contam_map.png"><img alt="Contaminating-line flux map, peaking at the same location as the CO flux map but roughly an order of magnitude fainter" src="../_images/contam_map.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text"><strong>Contam Flux</strong>: the integrated flux of the contaminating lines of each pixel. The same fit makes it. It is
+not part of the flux of your lines.</span><a class="headerlink" href="#id4" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="id5">
+<a class="reference internal image-reference" href="../_images/contam_detection_map.png"><img alt="Map of the number of contaminating lines detected per pixel" src="../_images/contam_detection_map.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text"><strong>Contam Detection Count</strong>: the number of contaminating lines that each pixel detected.</span><a class="headerlink" href="#id5" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<p><strong>Show Statistics</strong> gives numbers for all the maps. The list changes only the picture.</p>
+</section>
+<section id="saving-the-maps">
+<h2>Saving the Maps<a class="headerlink" href="#saving-the-maps" title="Link to this heading"></a></h2>
+<p><strong>Export as FITS</strong> in the Flux Map window writes all the maps to one file. The map that the window shows does
+not change the file.</p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 30.0%" />
+<col style="width: 70.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>HDU</p></th>
+<th class="head"><p>Content</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Primary</p></td>
+<td><p>The flux map of the target lines</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DETECTION</span></code></p></td>
+<td><p>The number of target lines that each pixel detected</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">CONTAM_FLUX</span></code></p></td>
+<td><p>The flux of the contaminating lines</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CONTAM_DETECTION</span></code></p></td>
+<td><p>The number of contaminating lines that each pixel detected</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="inspecting-individual-pixels">
+<h2>Inspecting Individual Pixels<a class="headerlink" href="#inspecting-individual-pixels" title="Link to this heading"></a></h2>
+<p>When <strong>Pixel Select: ON</strong> is set (the default), click a pixel on a map to open the fit of that pixel:</p>
+<figure class="align-default" id="id6">
+<a class="reference internal image-reference" href="../_images/pixel_spectrum.png"><img alt="Pixel spectrum zoomed to the fitted wavelength range, with the fitted continuum and every CO line marked in red" src="../_images/pixel_spectrum.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">The spectrum of pixel (22, 10) in the range of the run (here 4.40 to 5.00 µm, with 74 CO lines). The
+fitted continuum shows, and each detected line is marked in red.</span><a class="headerlink" href="#id6" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<p>Set <strong>Pixel Select</strong> to OFF to zoom or pan the map.</p>
+</section>
+<section id="using-the-api">
+<h2>Using the API<a class="headerlink" href="#using-the-api" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">extract_flux</span></code> and <code class="docutils literal notranslate"><span class="pre">create_flux_map</span></code> use the method of the <strong>Flux Map</strong> button. The code on this page comes
+from the notebook <code class="docutils literal notranslate"><span class="pre">notebooks/api_tutorial.ipynb</span></code>. The page <a class="reference internal" href="api_tutorial.html"><span class="doc">Using IFU Analyzer Without the GUI</span></a> explains the first lines that
+every example needs.</p>
+<p>Both functions need <code class="docutils literal notranslate"><span class="pre">wavelength_min</span></code> and <code class="docutils literal notranslate"><span class="pre">wavelength_max</span></code> (µm). They are the <strong>λ min</strong> and <strong>λ max</strong> boxes
+of the window. As in the window, only the target lines in this range are fitted, and only the contaminating lines
+in the range or close to it. The range can change the flux even when the lines stay the same, so give the range
+that you use in the window.</p>
+<p><strong>Extract flux from one spectrum</strong></p>
+<p><code class="docutils literal notranslate"><span class="pre">extract_flux</span></code> runs the method on one spectrum, here the spectrum of the whole cube. The lines and the
+contaminating lines are CSV files. <code class="docutils literal notranslate"><span class="pre">excluded_wavelengths</span></code> (µm) leaves lines out, as a click on a plotted line
+does in the GUI.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">nirspec</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_cube</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;cubes&quot;</span> <span class="o">/</span> <span class="s2">&quot;NIRSpec&quot;</span> <span class="o">/</span> <span class="s2">&quot;HH30&quot;</span> <span class="o">/</span> <span class="s2">&quot;Level3_g395h-f290lp_s3d.fits&quot;</span><span class="p">))</span>
+
+<span class="n">total</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">extract_flux</span><span class="p">(</span><span class="n">nirspec</span><span class="o">.</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">nirspec</span><span class="o">.</span><span class="n">spectrum</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;lines&quot;</span> <span class="o">/</span> <span class="s2">&quot;CO_lines.csv&quot;</span><span class="p">),</span>
+                         <span class="n">contamination_catalog_path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;lines&quot;</span> <span class="o">/</span> <span class="s2">&quot;H2_ContaminatingLines.csv&quot;</span><span class="p">),</span>
+                         <span class="n">header</span><span class="o">=</span><span class="n">nirspec</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="n">wave_unit</span><span class="o">=</span><span class="n">nirspec</span><span class="o">.</span><span class="n">wave_unit</span><span class="p">,</span> <span class="n">wavelength_min</span><span class="o">=</span><span class="mf">4.40</span><span class="p">,</span> <span class="n">wavelength_max</span><span class="o">=</span><span class="mf">5.00</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;CO flux </span><span class="si">{</span><span class="n">total</span><span class="p">[</span><span class="s1">&#39;flux&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.3e</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">total</span><span class="p">[</span><span class="s1">&#39;flux_unit&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<div class="literal-block-wrapper docutils container" id="id7">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id7" title="Link to this code"></a></div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CO flux 2.862e-14 erg/s/cm2
+</pre></div>
+</div>
+</div>
+<p><strong>Create flux maps</strong></p>
+<p><code class="docutils literal notranslate"><span class="pre">create_flux_map</span></code> runs the same method at every pixel. The target lines come from a file
+(<code class="docutils literal notranslate"><span class="pre">target_catalog_path</span></code>) or from a list (<code class="docutils literal notranslate"><span class="pre">lines</span></code>), for example from <code class="docutils literal notranslate"><span class="pre">fetch_hitran_lines</span></code> or
+<code class="docutils literal notranslate"><span class="pre">import_lines</span></code>. The continuum is automatic at each pixel, with the default settings, or with your own
+<code class="docutils literal notranslate"><span class="pre">continuum_params</span></code>. <code class="docutils literal notranslate"><span class="pre">save_flux_map</span></code> writes the file that <strong>Export as FITS</strong> writes.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">nirspec</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_cube</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;cubes&quot;</span> <span class="o">/</span> <span class="s2">&quot;NIRSpec&quot;</span> <span class="o">/</span> <span class="s2">&quot;HH30&quot;</span> <span class="o">/</span> <span class="s2">&quot;Level3_g395h-f290lp_s3d.fits&quot;</span><span class="p">))</span>
+
+<span class="n">fm</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">create_flux_map</span><span class="p">(</span><span class="n">nirspec</span><span class="p">,</span> <span class="n">target_catalog_path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;lines&quot;</span> <span class="o">/</span> <span class="s2">&quot;CO_lines.csv&quot;</span><span class="p">),</span>
+                         <span class="n">contamination_catalog_path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;lines&quot;</span> <span class="o">/</span> <span class="s2">&quot;H2_ContaminatingLines.csv&quot;</span><span class="p">),</span>
+                         <span class="n">wavelength_min</span><span class="o">=</span><span class="mf">4.40</span><span class="p">,</span> <span class="n">wavelength_max</span><span class="o">=</span><span class="mf">5.00</span><span class="p">)</span>
+<span class="n">api</span><span class="o">.</span><span class="n">save_flux_map</span><span class="p">(</span><span class="n">fm</span><span class="p">,</span> <span class="n">out</span><span class="p">(</span><span class="s2">&quot;CO_flux_map.fits&quot;</span><span class="p">),</span> <span class="n">species</span><span class="o">=</span><span class="s2">&quot;CO&quot;</span><span class="p">,</span> <span class="n">cube_data</span><span class="o">=</span><span class="n">nirspec</span><span class="p">)</span>
+
+<span class="k">for</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;flux&quot;</span><span class="p">,</span> <span class="s2">&quot;detection&quot;</span><span class="p">):</span>
+    <span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">fm</span><span class="p">,</span> <span class="n">kind</span><span class="p">)</span>
+    <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="n">api</span><span class="o">.</span><span class="n">map_statistics</span><span class="p">(</span><span class="n">fm</span><span class="p">))</span>
+</pre></div>
+</div>
+<div class="literal-block-wrapper docutils container" id="id8">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id8" title="Link to this code"></a></div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CO FLUX MAP STATISTICS
+==================================================
+
+CO FLUX (erg s⁻¹ cm⁻²):
+  Count: 990
+  Sum:   2.4920e-14
+  Mean:  2.5172e-17
+  Std:   8.9220e-17
+  Min/Max: 8.6837e-20 / 1.1909e-15
+
+DETECTION COUNT (lines/pixel):
+  Pixels with lines: 990
+  Sum:   11919
+  Mean:  12.04
+  Min/Max: 1 / 68
+
+CONTAM FLUX (erg s⁻¹ cm⁻²):
+  Count: 557
+  Sum:   1.8079e-15
+  Mean:  3.2457e-18
+  Std:   4.6960e-18
+  Min/Max: 1.1145e-19 / 2.8507e-17
+
+CONTAM DETECTION COUNT (lines/pixel):
+  Pixels with contam lines: 557
+  Sum:   1014
+  Mean:  1.82
+  Min/Max: 1 / 6
+</pre></div>
+</div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">plot</span></code> with <code class="docutils literal notranslate"><span class="pre">&quot;pixel&quot;</span></code> is a click on a pixel of the map. It draws the spectrum of the pixel with the
+continuum and the target lines. <code class="docutils literal notranslate"><span class="pre">pixel_report</span></code> gives the header of that window:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="mi">22</span><span class="p">,</span> <span class="mi">10</span>
+<span class="n">ax</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">fm</span><span class="p">,</span> <span class="s2">&quot;pixel&quot;</span><span class="p">,</span> <span class="n">cube</span><span class="o">=</span><span class="n">nirspec</span><span class="p">,</span> <span class="n">pixel</span><span class="o">=</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">))</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">api</span><span class="o">.</span><span class="n">pixel_report</span><span class="p">(</span><span class="n">fm</span><span class="p">,</span> <span class="n">nirspec</span><span class="p">,</span> <span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)))</span>
+</pre></div>
+</div>
+<div class="literal-block-wrapper docutils container" id="id9">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id9" title="Link to this code"></a></div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Pixel (22, 10) | CO Flux: 1.1909e-15 erg s⁻¹ cm⁻² | Lines Detected: 65
+</pre></div>
+</div>
+</div>
+<p><strong>Line files</strong></p>
+<ul class="simple">
+<li><p>The lines are a CSV file with the columns <code class="docutils literal notranslate"><span class="pre">species</span></code> and <code class="docutils literal notranslate"><span class="pre">wavelength</span></code> (µm). This is the format of
+<strong>Import from CSV</strong> in the rotational diagram window. If a column is missing, a message names it</p></li>
+<li><p>The API also reads an ECSV file for the lines. It must have the columns <code class="docutils literal notranslate"><span class="pre">species</span></code> and <code class="docutils literal notranslate"><span class="pre">line_wave_um</span></code>.
+Other columns are optional</p></li>
+<li><p>The contaminating lines are a CSV file with the columns <code class="docutils literal notranslate"><span class="pre">species</span></code> and <code class="docutils literal notranslate"><span class="pre">wavelength</span></code></p></li>
+</ul>
+</section>
+<section id="next-steps">
+<h2>Next Steps<a class="headerlink" href="#next-steps" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="exporting_data.html"><span class="doc">Exporting Data</span></a>: other ways to export</p></li>
+<li><p><a class="reference internal" href="2d_viewer.html"><span class="doc">2D FITS Dual Image Viewer</span></a>: open the exported flux maps with their sky coordinates</p></li>
+</ul>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="multi_gaussian_fit.html" class="btn btn-neutral float-left" title="Multi-Gaussian Fit" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="rotational_diagram.html" class="btn btn-neutral float-right" title="Rotational Diagram" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Ilaria Pascucci.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

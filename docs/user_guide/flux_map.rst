@@ -37,11 +37,13 @@ Which Lines Count
 At each pixel, the application decides which lines are there:
 
 - A line is a candidate only if the pixel spectrum has a peak within one sample of the line wavelength. The
-  peak must also be more than 3 times the noise
+  peak is the highest minus the lowest of the five samples around the line. It must be more than 3 times
+  the noise of the whole pixel spectrum. This noise is 1.4826 times the median absolute deviation (MAD) of the
+  continuum-subtracted flux in the fit range. Many lines in the range can make it larger than the real noise
 - If two candidates are within two samples of each other, only the stronger one stays
 - A candidate whose peak is on a contaminating line (within one sample) is skipped
-- After the fit, a line counts only if its area is at least the 3σ upper limit. The noise comes from the
-  residuals of the fit
+- After the fit, a line counts only if its area is at least the 3σ upper limit. This noise is different: it
+  comes from the residuals of the fit, which are the data minus the fitted model
 
 The 3σ threshold is fixed.
 

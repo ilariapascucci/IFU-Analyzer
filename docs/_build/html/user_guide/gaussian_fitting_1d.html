@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>1D Spectrum Fitting &mdash; IFU Analyzer 1.0 documentation</title>
+  <title>1D Spectrum Fitting &mdash; IFU Analyzer 0.1.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=d667c02a" />
@@ -14,9 +14,11 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=f2a433a1"></script>
+      <script src="../_static/documentation_options.js?v=01f34227"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+      <script src="../_static/new_tab_images.js?v=f266e49b"></script>
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
@@ -66,27 +68,25 @@
 <li class="toctree-l4"><a class="reference internal" href="#baseline">BASELINE</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#fit-quality">FIT QUALITY</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#status">STATUS</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#saving-and-loading-a-fit">Saving and Loading a Fit</a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#the-noise-region">The Noise Region</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#constraints">Constraints</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#using-the-api">Using the API</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#next-steps">Next Steps</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_cube.html">Pixel-by-Pixel Cube Fitting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="continuum_subtraction.html">Continuum Subtraction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="flux_extraction.html">Flux Extraction</a></li>
+<li class="toctree-l2"><a class="reference internal" href="multi_gaussian_fit.html">Multi-Gaussian Fit</a></li>
+<li class="toctree-l2"><a class="reference internal" href="flux_map.html">Flux Map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="rotational_diagram.html">Rotational Diagram</a></li>
-<li class="toctree-l2"><a class="reference internal" href="exporting_data.html">Exporting Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="1d_spectrum.html">1D Spectra</a></li>
 <li class="toctree-l2"><a class="reference internal" href="2d_viewer.html">2D FITS Dual Image Viewer</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting_data.html">Exporting Data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api_tutorial.html">Using IFU Analyzer Without the GUI</a></li>
 </ul>
 </li>
-</ul>
-<p class="caption" role="heading"><span class="caption-text">Features &amp; Analysis</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="../features.html">Features</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
@@ -127,293 +127,194 @@
              
   <section id="d-spectrum-fitting">
 <h1>1D Spectrum Fitting<a class="headerlink" href="#d-spectrum-fitting" title="Link to this heading"></a></h1>
-<p>Fit a single Gaussian profile to one spectral line in the currently displayed 1D spectrum.</p>
-<p>This is the fast, interactive fit: you pick a wavelength window by hand, get one set of
-parameters back, and use it to understand your data before committing to a full-cube run.
-For fitting every spatial pixel at once, see <a class="reference internal" href="gaussian_fitting_cube.html"><span class="doc">Pixel-by-Pixel Cube Fitting</span></a>.</p>
+<p>Fit one Gaussian profile to one spectral line in the 1D spectrum that you see.</p>
+<p>This is the fast, interactive fit. You mark a wavelength window and get one set of parameters. Use it to
+understand your data before you fit the full cube. To fit every spatial pixel, see
+<a class="reference internal" href="gaussian_fitting_cube.html"><span class="doc">Pixel-by-Pixel Cube Fitting</span></a>.</p>
 <section id="selecting-the-fit-region">
 <h2>Selecting the Fit Region<a class="headerlink" href="#selecting-the-fit-region" title="Link to this heading"></a></h2>
-<p>Click <strong>Gaussian Fit</strong> on the middle toolbar to reveal the fitting controls. You then mark
-three wavelengths on the spectrum:</p>
+<p>Click <strong>Gaussian Fit</strong> in the middle toolbar to show the fit controls. Then mark three wavelengths on the
+spectrum:</p>
 <ul class="simple">
-<li><p><strong>Fit Left</strong> (λ_left): the shorter-wavelength edge of the fit window</p></li>
-<li><p><strong>Peak</strong> (λ_peak): the approximate line center, used as the initial guess for the fit</p></li>
-<li><p><strong>Fit Right</strong> (λ_right): the longer-wavelength edge of the fit window</p></li>
+<li><p><strong>Fit Left</strong> (<span class="math notranslate nohighlight">\(\lambda_\mathrm{left}\)</span>): the short-wavelength edge of the fit window</p></li>
+<li><p><strong>Peak</strong> (<span class="math notranslate nohighlight">\(\lambda_\mathrm{peak}\)</span>): the approximate line center, which is the start value of the fit</p></li>
+<li><p><strong>Fit Right</strong> (<span class="math notranslate nohighlight">\(\lambda_\mathrm{right}\)</span>): the long-wavelength edge of the fit window</p></li>
 </ul>
 <p>To set one point:</p>
 <ol class="arabic simple">
-<li><p>Click the button for the point you want to set</p></li>
-<li><p>Click on the spectrum at that wavelength. A dashed line marks the point, and the
-button releases by itself</p></li>
+<li><p>Click the button of the point</p></li>
+<li><p>Click on the spectrum at that wavelength. A dashed line marks the point, and the button goes off</p></li>
 </ol>
-<p>To move a point, click its button and click the spectrum again. The Full, Left Region,
-and Right Region tabs each keep their own points.</p>
-<p>The window between λ_left and λ_right is the only data the fit sees. λ_peak does not
-constrain the result. It only seeds the optimizer, and the fitted center is bounded by
-the window edges, not by your click.</p>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p><strong>A rough click is fine.</strong> Anywhere inside the window converges to the same answer.</p>
-</div>
-<p id="ordering-rules">The three points must be in order: <code class="docutils literal notranslate"><span class="pre">λ_left</span> <span class="pre">&lt;</span> <span class="pre">λ_peak</span> <span class="pre">&lt;</span> <span class="pre">λ_right</span></code>. Both rules are
-enforced, and a violation stops the fit rather than producing a result you did not ask
-for. The message shows in a “Fit Failed” window:</p>
-<table class="docutils align-default">
-<colgroup>
-<col style="width: 40.0%" />
-<col style="width: 60.0%" />
-</colgroup>
-<thead>
-<tr class="row-odd"><th class="head"><p>Selection</p></th>
-<th class="head"><p>What happens</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>Fit Left at a longer wavelength than Fit Right</p></td>
-<td><p><em>Error: Left boundary (…) must be less than the right boundary (…). Re-select
-the boundaries in order.</em></p></td>
-</tr>
-<tr class="row-odd"><td><p>Peak outside the Fit Left–Fit Right window</p></td>
-<td><p><em>Error: Peak (…) lies outside the fit window […]. Move the Peak marker inside
-the Left/Right boundaries.</em></p></td>
-</tr>
-</tbody>
-</table>
-<p>Click the button of the wrong point and click the spectrum again; the other points are kept.</p>
-<p>Before the fit starts, the window must also hold at least <strong>5</strong> finite data points. If it
-does not, a “Not Enough Data” message asks you to move Fit Left and Fit Right further
-apart.</p>
+<p>To move a point, click its button and click on the spectrum again. The Full, Left Region, and Right Region
+tabs each keep their own points.</p>
+<p>The application fits the Gaussian only to the data between Fit Left and Fit Right. The fitted center stays
+inside that window. The Peak click is the start point of the fit, so click precisely, on or near the top of
+the line. A click far from the top can give a different fit, for example of a noise bump.</p>
+<p>The three points must be in this order:
+<span class="math notranslate nohighlight">\(\lambda_\mathrm{left} &lt; \lambda_\mathrm{peak} &lt; \lambda_\mathrm{right}\)</span>. If they are not, the fit
+stops.</p>
+<p>The window must also have at least <strong>5</strong> finite data points. If it does not, a “Not Enough Data” message
+tells you to move Fit Left and Fit Right farther apart. The API has the same minimum.</p>
 </section>
 <section id="running-the-fit">
 <h2>Running the Fit<a class="headerlink" href="#running-the-fit" title="Link to this heading"></a></h2>
-<p>Click <strong>Fit Gaussian</strong>. A Gaussian curve overlay appears on the spectrum, and a results
-window opens.</p>
-<p>The fit is performed on baseline-subtracted data: a straight line is drawn between the
-flux values at the two window edges and subtracted before the Gaussian is fitted, so a
-sloping continuum does not bias the width or area.</p>
+<p>Click <strong>Fit Gaussian</strong>. The application draws the Gaussian on the spectrum and opens a results window.</p>
+<p>The application subtracts a baseline before the fit. If the spectrum of the tab has a fitted continuum (<a class="reference internal" href="continuum_subtraction.html"><span class="doc">Continuum Subtraction</span></a>), that continuum
+is the baseline. If not, the baseline is a straight line between the flux values at the two edges of the
+window. The results window shows which baseline the fit used.</p>
 <figure class="align-default" id="id1">
 <a class="reference internal image-reference" href="../_images/gaussian_1d_fit.png"><img alt="A fitted Gaussian on a spectral line, with the integrated area shaded" src="../_images/gaussian_1d_fit.png" style="width: 100%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">A completed fit, zoomed to the selected window. The green and purple dashed lines are
-the <strong>Fit Left</strong> and <strong>Fit Right</strong> boundaries; the red dotted line is the <strong>Peak</strong> click. The
-black dashed line is the linear <strong>Baseline</strong> connecting the flux at the two edges, and
-the shaded region between it and the red <strong>Gaussian Fit</strong> is the <strong>Integrated Area</strong>:
-the quantity reported as <em>Gaussian Area</em> in erg/s/cm².</span><a class="headerlink" href="#id1" title="Link to this image"></a></p>
-<div class="legend">
-<p>This is the same fit the code sample further down produces: Left <code class="docutils literal notranslate"><span class="pre">7.491492</span></code>, Peak
-<code class="docutils literal notranslate"><span class="pre">7.503455</span></code>, Right <code class="docutils literal notranslate"><span class="pre">7.516985</span></code>.</p>
-</div>
+<p><span class="caption-text">A completed fit of the H2 S(5) line in a MIRI cube, zoomed to the window. The green and purple dashed
+lines are the <strong>Fit Left</strong> and <strong>Fit Right</strong> edges. The red dotted line is the <strong>Peak</strong> click. The orange
+and brown dashed lines are <strong>Noise Left</strong> and <strong>Noise Right</strong>. The black dashed line is the straight
+<strong>Baseline</strong> between the two edges. The shaded region between the baseline and the red <strong>Gaussian Fit</strong> is
+the <strong>Integrated Area</strong>. The results window shows it as <em>Gaussian Area</em> in erg/s/cm².</span><a class="headerlink" href="#id1" title="Link to this image"></a></p>
 </figcaption>
 </figure>
-<p>Note that the area is measured <em>above the baseline</em>, not above zero. The continuum under
-the line is not counted, which is why a sloping continuum does not inflate the result.</p>
+<p>The area is the area <em>above the baseline</em>, not above zero. It does not include the continuum below the line.</p>
 </section>
 <section id="reading-the-results">
 <h2>Reading the Results<a class="headerlink" href="#reading-the-results" title="Link to this heading"></a></h2>
-<p>The results window is organized into the same blocks the application prints:</p>
+<p>The results window has these blocks.</p>
 <section id="user-input">
 <h3>USER INPUT<a class="headerlink" href="#user-input" title="Link to this heading"></a></h3>
-<p>Echoes back the wavelengths you actually clicked (<strong>Fit Left</strong>, <strong>Peak</strong> and
-<strong>Fit Right</strong>) so you can check the fit against what you asked for, plus the
-<strong>Noise region</strong> (or “not set”) and the number of points in the fit window (see
-<a class="reference internal" href="#noise-region-1d"><span class="std std-ref">The Noise Region</span></a>).</p>
+<p>This block shows the wavelengths that you clicked (<strong>Fit Left</strong>, <strong>Peak</strong>, and <strong>Fit Right</strong>). Use it to
+compare the fit with your selection. It also shows the <strong>Noise region</strong> (or “not set”) and the number of
+points in the fit window (see <a class="reference internal" href="#noise-region-1d"><span class="std std-ref">The Noise Region</span></a>).</p>
 </section>
 <section id="fitted-parameters">
 <h3>FITTED PARAMETERS<a class="headerlink" href="#fitted-parameters" title="Link to this heading"></a></h3>
 <ul class="simple">
-<li><p><strong>Center</strong> (μ): fitted line center, in the spectral axis unit (µm, Å, etc.)</p></li>
-<li><p><strong>Amplitude</strong> (A): peak height of the Gaussian above the baseline, in the cube’s flux
-unit (<code class="docutils literal notranslate"><span class="pre">BUNIT</span></code>)</p></li>
-<li><p><strong>Sigma</strong> (σ): Gaussian standard deviation, in the spectral axis unit</p></li>
-<li><p><strong>FWHM</strong>: full width at half maximum, <code class="docutils literal notranslate"><span class="pre">2.355</span> <span class="pre">×</span> <span class="pre">σ</span></code>, in the spectral axis unit</p></li>
+<li><p><strong>Center</strong> (μ): the fitted line center, in the unit of the spectral axis (µm, Å, and others)</p></li>
+<li><p><strong>Amplitude</strong> (A): the height of the Gaussian above the baseline, in the flux unit of the spectrum. For a
+cube in MJy/sr, this unit is Jy. For a different cube, it is the unit of the cube</p></li>
+<li><p><strong>Sigma</strong> (σ): the standard deviation of the Gaussian, in the unit of the spectral axis</p></li>
+<li><p><strong>FWHM</strong>: the full width at half maximum, <span class="math notranslate nohighlight">\(2.355\,\sigma\)</span>, in the unit of the spectral axis</p></li>
 </ul>
 </section>
 <section id="integrated-quantities">
 <h3>INTEGRATED QUANTITIES<a class="headerlink" href="#integrated-quantities" title="Link to this heading"></a></h3>
 <ul>
-<li><p><strong>Gaussian Area</strong>: the integrated line flux, computed analytically as
-<code class="docutils literal notranslate"><span class="pre">A</span> <span class="pre">×</span> <span class="pre">σ</span> <span class="pre">×</span> <span class="pre">√(2π)</span></code>.</p>
-<p id="area-units-1d"><strong>Units.</strong> For all three supported instruments the area is reported in
-<strong>erg/s/cm²</strong>:</p>
-<table class="docutils align-default">
-<colgroup>
-<col style="width: 20.0%" />
-<col style="width: 40.0%" />
-<col style="width: 40.0%" />
-</colgroup>
-<thead>
-<tr class="row-odd"><th class="head"><p>Instrument</p></th>
-<th class="head"><p>Cube unit (<code class="docutils literal notranslate"><span class="pre">BUNIT</span></code>)</p></th>
-<th class="head"><p>Reported area unit</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>MIRI</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">MJy/sr</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">erg/s/cm²</span></code></p></td>
-</tr>
-<tr class="row-odd"><td><p>NIRSpec</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">MJy/sr</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">erg/s/cm²</span></code></p></td>
-</tr>
-<tr class="row-even"><td><p>MUSE</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">10**(-20)*erg/s/cm**2/Angstrom</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">erg/s/cm²</span></code></p></td>
-</tr>
-</tbody>
-</table>
-<p><code class="docutils literal notranslate"><span class="pre">MJy/sr</span></code> is a <em>surface brightness</em>, so converting it to a flux requires multiplying by
-the solid angle of one spatial pixel (read from <code class="docutils literal notranslate"><span class="pre">CDELT1</span></code> and <code class="docutils literal notranslate"><span class="pre">CDELT2</span></code> in the header)
-and applying the <code class="docutils literal notranslate"><span class="pre">c/λ²</span></code> conversion from per-frequency to per-wavelength.</p>
-<p>Because the fitted spectrum is itself a <strong>sum</strong> over every spaxel that went into it
-(the whole cube on the Full tab, or the selected region on Left/Right, see
-<a class="reference internal" href="selecting_regions.html"><span class="doc">Selecting Regions</span></a>), multiplying that sum by one spaxel’s solid angle gives the
-total flux of whatever spatial footprint you fit, not one spaxel’s own flux. Only a
-genuine single-pixel (Point) selection reports one spaxel’s flux on its own.</p>
-<p>MUSE needs no such correction: its <code class="docutils literal notranslate"><span class="pre">BUNIT</span></code> is already a flux density per unit
-wavelength, so <code class="docutils literal notranslate"><span class="pre">A</span> <span class="pre">×</span> <span class="pre">σ</span> <span class="pre">×</span> <span class="pre">√(2π)</span></code> lands directly in erg/s/cm² once the <code class="docutils literal notranslate"><span class="pre">1e-20</span></code> scale
-factor is applied.</p>
-<p>If the header is missing or the units are not recognized, the area is reported in the
-cube’s own flux×wavelength units instead, and the displayed unit label says so. The
-label always states what the number actually is. Do not assume erg/s/cm².</p>
+<li><p><strong>Gaussian Area</strong>: the integrated line flux. The application calculates it as
+<span class="math notranslate nohighlight">\(A\,\sigma\sqrt{2\pi}\)</span>.</p>
+<p id="area-units-1d"><strong>Units.</strong> For MIRI, NIRSpec, and MUSE, the area is in <strong>erg/s/cm²</strong>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">MJy/sr</span></code> is a unit of <em>surface brightness</em>. Thus the application first makes the spectrum into a flux in
+<strong>Jy</strong>. It sums the pixels and multiplies by the solid angle of one spatial pixel, which comes from the WCS
+of the header. The area in erg/s/cm² then needs only the <span class="math notranslate nohighlight">\(c/\lambda^2\)</span> conversion from flux per
+frequency to flux per wavelength.</p>
+<p>The spectrum is the <strong>sum</strong> of all its pixels: the whole cube on the Full tab, or the region on the Left or
+Right tab (see <a class="reference internal" href="selecting_regions.html"><span class="doc">Selecting Regions</span></a>). Thus the area is the total flux of the area that you fit, not the
+flux of one pixel.</p>
+<p>MUSE does not need this conversion. Its <code class="docutils literal notranslate"><span class="pre">BUNIT</span></code> is a flux density per unit of wavelength, so
+<span class="math notranslate nohighlight">\(A\,\sigma\sqrt{2\pi}\)</span> is in erg/s/cm² after the <code class="docutils literal notranslate"><span class="pre">1e-20</span></code> scale factor.</p>
+<p>If the header is missing or the application does not know the units, the area stays in the original units
+of the cube (flux × wavelength). The unit label shows this. Always read the unit label. Do not assume
+erg/s/cm².</p>
 </li>
-<li><p><strong>Equivalent Width</strong>: how wide a rectangle at the continuum’s height would need to be
-to hold the same total flux as this line. It’s a way to describe a line’s strength that
-doesn’t depend on how bright the continuum happens to be, so it’s comparable across
-different targets or instruments. Computed as the area in the cube’s <em>native</em> units
-divided by the mean fitted baseline across the window, so it comes out in the spectral
-axis unit (µm, Å, etc.), not in flux units.</p></li>
+<li><p><strong>Equivalent Width</strong>: the width of a rectangle at the height of the continuum that has the same total flux
+as the line.</p></li>
 </ul>
 </section>
 <section id="baseline">
 <h3>BASELINE<a class="headerlink" href="#baseline" title="Link to this heading"></a></h3>
-<p>The straight line subtracted before fitting:</p>
+<p>The baseline is the line that the application subtracts before the fit. It is the fitted continuum or a
+straight line:</p>
 <ul class="simple">
-<li><p><strong>Slope</strong>: continuum gradient across the fit window, in flux per spectral unit</p></li>
-<li><p><strong>Left endpoint</strong>: not a coordinate. It’s the continuum’s flux level at λ_left, one of
-the two points defining the straight baseline that was subtracted before fitting.
-Diagnostic info, in the cube’s flux unit, confirming what baseline the fit assumed.</p></li>
+<li><p><strong>Slope</strong>: the slope of the continuum across the fit window, in flux per unit of the spectral axis</p></li>
+<li><p><strong>Left endpoint</strong>: the flux of the baseline at <span class="math notranslate nohighlight">\(\lambda_\mathrm{left}\)</span>, in the flux unit of the
+spectrum. It is not a position. Use it to check the baseline of the fit</p></li>
 </ul>
 </section>
 <section id="fit-quality">
 <h3>FIT QUALITY<a class="headerlink" href="#fit-quality" title="Link to this heading"></a></h3>
 <ul>
-<li><p><strong>R² (coefficient)</strong>: coefficient of determination, 0 to 1, higher is better.</p>
+<li><p><strong>R² (coefficient)</strong>: the coefficient of determination, from 0 to 1. A higher value is better.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
-<p>R² is sensitive to how wide a window you picked. Compare R² only between fits
-using comparable windows, and judge the overlay by eye as well. Below <strong>0.5</strong>, the
-application flags the result as poor fit quality in the status message.</p>
+<p>R² depends on the width of your window. Compare R² only between fits with similar windows, and look at
+the fit on the plot. If R² is below <strong>0.5</strong>, the status message says that the fit quality is poor.</p>
 </div>
 </li>
-<li><p><strong>Data points</strong>: number of wavelength samples inside the window that entered the fit.</p>
-<p>A Gaussian has three free parameters, so this must be at least 4 for the fit to be
-meaningful, and you want considerably more. Check the sampling against the width:
-fewer than roughly 3 points per FWHM means the line is undersampled and the fitted
-σ, FWHM and area should not be trusted.</p>
-</li>
+<li><p><strong>Data points</strong>: the number of wavelength samples in the window that the fit used.</p></li>
 </ul>
 </section>
 <section id="status">
 <h3>STATUS<a class="headerlink" href="#status" title="Link to this heading"></a></h3>
-<p>A message summarizing the outcome: success with the R² value, a poor-fit-quality
-warning, or the reason the fit failed.</p>
+<p>This message gives the result: a success with the R² value, a warning of poor quality, or the reason for a
+failure.</p>
+</section>
+<section id="saving-and-loading-a-fit">
+<h3>Saving and Loading a Fit<a class="headerlink" href="#saving-and-loading-a-fit" title="Link to this heading"></a></h3>
+<p><strong>Save Fit…</strong> in the results window writes the spectrum, the fit, the baseline, the markers, and the fitted
+parameters to a text file. <strong>Save Parameters…</strong> writes the parameters as a table. <strong>Load Fit</strong>, in the
+<strong>Gaussian Fit</strong> group, shows a saved fit again with its markers. It does not fit again. The spectrum must
+have the same wavelengths as the fit.</p>
 </section>
 </section>
 <section id="the-noise-region">
 <span id="noise-region-1d"></span><h2>The Noise Region<a class="headerlink" href="#the-noise-region" title="Link to this heading"></a></h2>
-<p><strong>Noise Left</strong> and <strong>Noise Right</strong> work like the other buttons: click one, then click the
-spectrum. They mark a line-free stretch of spectrum.</p>
-<p>For a 1D fit the noise region is <strong>optional</strong>. You can ignore it.</p>
-<p><strong>The noise region does not change any fitted value.</strong> The noise estimate is not used in
-the optimization, the area, or R².</p>
+<p><strong>Noise Left</strong> and <strong>Noise Right</strong> work as the other buttons do: click one button, then click on the
+spectrum. They mark a part of the spectrum with no lines.</p>
+<p>For a 1D fit, the noise region is <strong>optional</strong>.</p>
+<p><strong>The noise region does not change any fitted value.</strong> The fit, the area, and R² do not use the noise
+estimate.</p>
 <ul class="simple">
-<li><p>If you set only one of the two, the application ignores both.</p></li>
-<li><p>If you set both, the region needs at least <strong>4</strong> finite data points. If it has fewer,
-a “Noise Region Too Narrow” message asks you to move Noise Left and Noise Right further
-apart, or to clear them.</p></li>
+<li><p>If you set only one of the two edges, the application ignores both</p></li>
+<li><p>If you set both edges, the region must have at least <strong>4</strong> finite data points. If it has fewer, a “Noise
+Region Too Narrow” message tells you to move the two edges farther apart, or to clear them</p></li>
 </ul>
-<p>The results window shows the noise region you set, or “not set”, with the number of
-points in the fit window:</p>
+<p>The results window shows your noise region, or “not set”, with the number of points in the fit window:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Noise region:          not set (25 points in fit window)
 Noise region:          7.100000 µm - 7.150000 µm (25 points in fit window)
 </pre></div>
 </div>
-<p>Noise Left / Noise Right carry their full weight in <a class="reference internal" href="gaussian_fitting_cube.html"><span class="doc">Pixel-by-Pixel Cube Fitting</span></a>, where they are
-always mandatory and set the detection threshold that separates detections from upper
-limits.</p>
-</section>
-<section id="constraints">
-<h2>Constraints<a class="headerlink" href="#constraints" title="Link to this heading"></a></h2>
-<ol class="arabic simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">λ_left</span> <span class="pre">&lt;</span> <span class="pre">λ_peak</span> <span class="pre">&lt;</span> <span class="pre">λ_right</span></code>, enforced; see
-<a class="reference internal" href="#ordering-rules"><span class="std std-ref">the ordering rules above</span></a></p></li>
-<li><p>The window needs at least <strong>5</strong> finite samples in the GUI (“Not Enough Data” message),
-since a Gaussian has three free parameters. The fitter itself fails below 4 samples
-with “Not enough points in selected region (need at least 4)”. Through the API, an
-empty or all-NaN window raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>, and so does <code class="docutils literal notranslate"><span class="pre">x1</span> <span class="pre">&gt;=</span> <span class="pre">x2</span></code></p></li>
-<li><p>Keep the window tight around the line. A window many times wider than the FWHM
-depresses R² and lets baseline structure far from the line influence the linear
-baseline subtraction</p></li>
-<li><p>The noise region is optional. If you set it, it needs at least 4 finite samples; see
-<a class="reference internal" href="#noise-region-1d"><span class="std std-ref">The Noise Region</span></a> above</p></li>
-<li><p>The fitted center is bounded to <code class="docutils literal notranslate"><span class="pre">[λ_left,</span> <span class="pre">λ_right]</span></code>. A line whose true center lies
-outside your window cannot be recovered. You have to move the boundaries</p></li>
-</ol>
+<p>In the pixel-by-pixel fit (<a class="reference internal" href="gaussian_fitting_cube.html"><span class="doc">Pixel-by-Pixel Cube Fitting</span></a>), the noise region is mandatory. There it sets the
+detection threshold.</p>
 </section>
 <section id="using-the-api">
 <h2>Using the API<a class="headerlink" href="#using-the-api" title="Link to this heading"></a></h2>
-<p>The same fit is available without the GUI. The code on this page comes from the notebook
+<p>You can do the same fit without the GUI. The code on this page comes from the notebook
 <code class="docutils literal notranslate"><span class="pre">notebooks/api_tutorial.ipynb</span></code>, which runs on the sample data in <code class="docutils literal notranslate"><span class="pre">docs_data/</span></code>. The page
-<a class="reference internal" href="api_tutorial.html"><span class="doc">Using IFU Analyzer Without the GUI</span></a> explains the first lines that every example needs: <code class="docutils literal notranslate"><span class="pre">api</span></code> is
-<code class="docutils literal notranslate"><span class="pre">cube_explorer.api</span></code>, and <code class="docutils literal notranslate"><span class="pre">miri_cube(...)</span></code> and <code class="docutils literal notranslate"><span class="pre">out(...)</span></code> give the path of a sample cube and of a
-file that the example writes.</p>
+<a class="reference internal" href="api_tutorial.html"><span class="doc">Using IFU Analyzer Without the GUI</span></a> explains the first lines that every example needs. <code class="docutils literal notranslate"><span class="pre">api</span></code> is <code class="docutils literal notranslate"><span class="pre">cube_explorer.api</span></code>,
+<code class="docutils literal notranslate"><span class="pre">DATA</span></code> is the folder of the sample data, and <code class="docutils literal notranslate"><span class="pre">out(...)</span></code> gives the path of a file that the example writes.</p>
 <p><strong>Fitting one line</strong></p>
-<p><code class="docutils literal notranslate"><span class="pre">fit_gaussian</span></code> is the <strong>Fit Gaussian</strong> button, and its arguments are the markers of the GUI.
-<code class="docutils literal notranslate"><span class="pre">x1</span></code> and <code class="docutils literal notranslate"><span class="pre">x2</span></code> are Fit Left and Fit Right, <code class="docutils literal notranslate"><span class="pre">peak_x</span></code> is the click on Peak (optional), and
-<code class="docutils literal notranslate"><span class="pre">noise_min</span></code> and <code class="docutils literal notranslate"><span class="pre">noise_max</span></code> are Noise Left and Noise Right. <code class="docutils literal notranslate"><span class="pre">continuum</span></code> is the continuum that the
-window has fitted for the spectrum. Without it, the baseline is the straight line between the two edges of
-the window. <code class="docutils literal notranslate"><span class="pre">save_path</span></code> and <code class="docutils literal notranslate"><span class="pre">parameters_path</span></code> write the same files as <strong>Save Fit</strong> and
-<strong>Save Parameters</strong>.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">cube</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_cube</span><span class="p">(</span><span class="n">miri_cube</span><span class="p">(</span><span class="s2">&quot;ch1-long&quot;</span><span class="p">))</span>
+<p><code class="docutils literal notranslate"><span class="pre">fit_gaussian</span></code> is the <strong>Fit Gaussian</strong> button. Its arguments are the markers of the GUI:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">x1</span></code> and <code class="docutils literal notranslate"><span class="pre">x2</span></code>: Fit Left and Fit Right</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">peak_x</span></code>: the click on Peak. It is necessary, as in the window</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">noise_min</span></code> and <code class="docutils literal notranslate"><span class="pre">noise_max</span></code>: Noise Left and Noise Right</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">continuum</span></code>: the continuum that you fitted for the spectrum. Without it, the baseline is the straight
+line between the two edges of the window. <code class="docutils literal notranslate"><span class="pre">continuum_params</span></code> or <code class="docutils literal notranslate"><span class="pre">continuum_points</span></code> say how you made it,
+for the saved files</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">tab</span></code>: the spectrum that you fit, for the saved files: <code class="docutils literal notranslate"><span class="pre">'full'</span></code>, <code class="docutils literal notranslate"><span class="pre">'left'</span></code>, or <code class="docutils literal notranslate"><span class="pre">'right'</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">save_path</span></code> and <code class="docutils literal notranslate"><span class="pre">parameters_path</span></code>: write the same files as <strong>Save Fit</strong> and <strong>Save Parameters</strong></p></li>
+</ul>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">cube</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_cube</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;cubes/MIRI/HH30/jw01282-c1024_t029_miri_ch1-long_s3d.fits&quot;</span><span class="p">))</span>
 <span class="n">wavelength</span><span class="p">,</span> <span class="n">flux</span> <span class="o">=</span> <span class="n">cube</span><span class="o">.</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">cube</span><span class="o">.</span><span class="n">spectrum</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">cube</span><span class="o">.</span><span class="n">instrument</span><span class="p">,</span> <span class="n">cube</span><span class="o">.</span><span class="n">cube</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">cube</span><span class="o">.</span><span class="n">wave_unit</span><span class="p">,</span> <span class="n">flux</span><span class="o">.</span><span class="n">unit</span><span class="p">)</span>
 
-<span class="n">auto</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_auto_continuum</span><span class="p">(</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">flux</span><span class="p">)</span>
-<span class="n">line_only</span> <span class="o">=</span> <span class="n">flux</span> <span class="o">-</span> <span class="n">auto</span>
+<span class="c1"># The five clicks of the window, in um.</span>
+<span class="n">fit_left</span><span class="p">,</span> <span class="n">peak</span><span class="p">,</span> <span class="n">fit_right</span> <span class="o">=</span> <span class="mf">6.906174</span><span class="p">,</span> <span class="mf">6.909917</span><span class="p">,</span> <span class="mf">6.913741</span>
+<span class="n">noise_left</span><span class="p">,</span> <span class="n">noise_right</span> <span class="o">=</span> <span class="mf">6.916397</span><span class="p">,</span> <span class="mf">6.933662</span>
 
-<span class="n">ax</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">cube</span><span class="p">,</span> <span class="n">continuum</span><span class="o">=</span><span class="n">auto</span><span class="p">)</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
-
-<span class="n">fit</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_gaussian</span><span class="p">(</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">flux</span><span class="p">,</span> <span class="mf">6.89</span><span class="p">,</span> <span class="mf">6.93</span><span class="p">,</span> <span class="n">continuum</span><span class="o">=</span><span class="n">auto</span><span class="p">,</span> <span class="n">noise_min</span><span class="o">=</span><span class="mf">6.95</span><span class="p">,</span> <span class="n">noise_max</span><span class="o">=</span><span class="mf">7.05</span><span class="p">,</span>
-                   <span class="n">header</span><span class="o">=</span><span class="n">cube</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="n">wave_unit</span><span class="o">=</span><span class="n">cube</span><span class="o">.</span><span class="n">wave_unit</span><span class="p">,</span>
-                   <span class="n">save_path</span><span class="o">=</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;S5_fit.txt&quot;</span><span class="p">),</span> <span class="n">parameters_path</span><span class="o">=</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;S5_parameters.txt&quot;</span><span class="p">))</span>
+<span class="n">fit</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_gaussian</span><span class="p">(</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">flux</span><span class="p">,</span> <span class="n">fit_left</span><span class="p">,</span> <span class="n">fit_right</span><span class="p">,</span> <span class="n">peak_x</span><span class="o">=</span><span class="n">peak</span><span class="p">,</span> <span class="n">noise_min</span><span class="o">=</span><span class="n">noise_left</span><span class="p">,</span> <span class="n">noise_max</span><span class="o">=</span><span class="n">noise_right</span><span class="p">,</span>
+                       <span class="n">header</span><span class="o">=</span><span class="n">cube</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="n">wave_unit</span><span class="o">=</span><span class="n">cube</span><span class="o">.</span><span class="n">wave_unit</span><span class="p">,</span>
+                       <span class="n">save_path</span><span class="o">=</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;S5_fit.txt&quot;</span><span class="p">),</span> <span class="n">parameters_path</span><span class="o">=</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;S5_parameters.txt&quot;</span><span class="p">))</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;center </span><span class="si">{</span><span class="n">fit</span><span class="o">.</span><span class="n">center</span><span class="si">:</span><span class="s2">.5f</span><span class="si">}</span><span class="s2"> um, FWHM </span><span class="si">{</span><span class="n">fit</span><span class="o">.</span><span class="n">fwhm</span><span class="si">:</span><span class="s2">.5f</span><span class="si">}</span><span class="s2"> um, R2 </span><span class="si">{</span><span class="n">fit</span><span class="o">.</span><span class="n">r_squared</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
 </pre></div>
 </div>
 <div class="literal-block-wrapper docutils container" id="id2">
 <div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id2" title="Link to this code"></a></div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>MIRI (1400, 33, 39) um Jy
-center 6.90992 um, FWHM 0.00201 um, R2 0.9707
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>center 6.90991 um, FWHM 0.00207 um, R2 0.9922
 </pre></div>
 </div>
 </div>
-<div class="admonition important">
-<p class="admonition-title">Important</p>
-<p>Pass <code class="docutils literal notranslate"><span class="pre">header=cube.header</span></code> and <code class="docutils literal notranslate"><span class="pre">wave_unit=cube.wave_unit</span></code>, as the GUI does. The area is in
-erg/s/cm² when the spectrum is in Jy, which is the unit of <code class="docutils literal notranslate"><span class="pre">cube.spectrum</span></code>. For a spectrum in
-MJy/sr, the header gives the pixel scale for the conversion, and without it the area stays in the
-native flux×wavelength units. Always read <code class="docutils literal notranslate"><span class="pre">fit.area_unit</span></code> rather than assuming.</p>
-<p><code class="docutils literal notranslate"><span class="pre">peak_x</span></code> is optional. It defaults to the brightest sample inside the window, which is the
-programmatic equivalent of clicking on the peak.</p>
-</div>
-<p>To fit more than one line, call <code class="docutils literal notranslate"><span class="pre">fit_gaussian</span></code> again for each region. There is no batch
-function. The lines are independent fits, not one simultaneous model. To fit many lines together,
-use the Multi-Gaussian fit (<a class="reference internal" href="flux_extraction.html"><span class="doc">Flux Extraction</span></a>).</p>
+<p>To fit more than one line, call <code class="docutils literal notranslate"><span class="pre">fit_gaussian</span></code> again for each line. These fits are independent. To fit
+many lines together, use the Multi-Gaussian fit (<a class="reference internal" href="multi_gaussian_fit.html"><span class="doc">Multi-Gaussian Fit</span></a>).</p>
 <p><strong>The results window and the plot</strong></p>
-<p><code class="docutils literal notranslate"><span class="pre">fit_report</span></code> gives the text of the results window, and <code class="docutils literal notranslate"><span class="pre">plot</span></code> draws the spectrum with the
-continuum, the Gaussian, and the markers of the fit (the fit window and the noise region).</p>
+<p><code class="docutils literal notranslate"><span class="pre">fit_report</span></code> gives the text of the results window. <code class="docutils literal notranslate"><span class="pre">plot</span></code> draws the spectrum with the Gaussian and the
+markers of the fit (the fit window and the noise region).</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">report</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_report</span><span class="p">(</span><span class="n">fit</span><span class="p">,</span> <span class="n">cube</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">report</span><span class="p">)</span>
 </pre></div>
@@ -423,42 +324,42 @@ continuum, the Gaussian, and the markers of the fit (the fit window and the nois
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>GAUSSIAN FIT RESULTS
 ============================================================
 USER INPUT:
-  Fit Left:              6.890000 µm
-  Peak:                  6.909600 µm
-  Fit Right:             6.930000 µm
-  Noise region:          6.950000 µm - 7.050000 µm (50 points in fit window)
+  Fit Left:              6.906174 µm
+  Peak:                  6.909917 µm
+  Fit Right:             6.913741 µm
+  Noise region:          6.916397 µm - 6.933662 µm (10 points in fit window)
 
 FITTED PARAMETERS:
-  Center (Wavelength):  6.909916 µm
-  Amplitude:             2.9297e-02 Jy
-  Sigma (σ):             0.000855157 µm
-  FWHM:                  0.00201374 µm
+  Center (Wavelength):  6.909905 µm
+  Amplitude:             2.9624e-02 Jy
+  Sigma (σ):             0.000878017 µm
+  FWHM:                  0.00206757 µm
 
 INTEGRATED QUANTITIES:
-  Gaussian Area:         3.9430e-15 erg s⁻¹ cm⁻²
-  Equivalent Width:      0.0000e+00 µm
+  Gaussian Area:         4.0936e-15 erg s⁻¹ cm⁻²
+  Equivalent Width:      not defined (the baseline is not above 0)
 
 BASELINE:
-  Source:                fitted continuum
-  Slope:                 6.3584e-03 Jy/µm
-  Left endpoint:         -6.2558e-03 Jy
+  Source:                straight line between the window edges
+  Slope:                 1.2657e-01 Jy/µm
+  Left endpoint:         -7.1254e-03 Jy
 
 FIT QUALITY:
-  R² (coefficient):      0.9707
-  Data points:           50
+  R² (coefficient):      0.9922
+  Data points:           10
 
-STATUS: Success: Good fit (R² = 0.971)
+STATUS: Success: Good fit (R² = 0.992)
 ============================================================
 </pre></div>
 </div>
 </div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ax</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">cube</span><span class="p">,</span> <span class="n">continuum</span><span class="o">=</span><span class="n">auto</span><span class="p">,</span> <span class="n">fit</span><span class="o">=</span><span class="n">fit</span><span class="p">,</span> <span class="n">xlim</span><span class="o">=</span><span class="p">(</span><span class="mf">6.80</span><span class="p">,</span> <span class="mf">7.10</span><span class="p">))</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ax</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">cube</span><span class="p">,</span> <span class="n">fit</span><span class="o">=</span><span class="n">fit</span><span class="p">,</span> <span class="n">xlim</span><span class="o">=</span><span class="p">(</span><span class="mf">6.80</span><span class="p">,</span> <span class="mf">7.10</span><span class="p">))</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
 </div>
 <p><strong>Save and load a fit</strong></p>
-<p>The two files that <code class="docutils literal notranslate"><span class="pre">save_path</span></code> and <code class="docutils literal notranslate"><span class="pre">parameters_path</span></code> write are the files of <strong>Save Fit</strong> and
-<strong>Save Parameters</strong>. <code class="docutils literal notranslate"><span class="pre">load_fit</span></code> gives a saved fit back, with its markers, without a new fit.</p>
+<p><code class="docutils literal notranslate"><span class="pre">save_path</span></code> and <code class="docutils literal notranslate"><span class="pre">parameters_path</span></code> write the files of <strong>Save Fit</strong> and <strong>Save Parameters</strong>. <code class="docutils literal notranslate"><span class="pre">load_fit</span></code>
+reads a saved fit with its markers. It does not fit again.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">loaded</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_fit</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;S5_fit.txt&quot;</span><span class="p">))</span>
 <span class="n">loaded_fit</span> <span class="o">=</span> <span class="n">loaded</span><span class="p">[</span><span class="s2">&quot;lines&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">][</span><span class="s2">&quot;result&quot;</span><span class="p">]</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;center </span><span class="si">{</span><span class="n">loaded_fit</span><span class="o">.</span><span class="n">center</span><span class="si">:</span><span class="s2">.5f</span><span class="si">}</span><span class="s2"> um, FWHM </span><span class="si">{</span><span class="n">loaded_fit</span><span class="o">.</span><span class="n">fwhm</span><span class="si">:</span><span class="s2">.5f</span><span class="si">}</span><span class="s2"> um&quot;</span><span class="p">)</span>
@@ -466,42 +367,48 @@ STATUS: Success: Good fit (R² = 0.971)
 </div>
 <div class="literal-block-wrapper docutils container" id="id4">
 <div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id4" title="Link to this code"></a></div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>center 6.90992 um, FWHM 0.00201 um
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>center 6.90991 um, FWHM 0.00207 um
+</pre></div>
+</div>
+</div>
+<p><strong>Repeat a saved fit</strong></p>
+<p>The markers of a saved fit are enough to run it again. This example uses a fit of the sample data, the
+H2 S(5) line in <code class="docutils literal notranslate"><span class="pre">docs_data/fit_results/fits/</span></code>, and gets the same numbers:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">saved</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_fit</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;fit_results/fits/HH30_MIRI_H2_S5_gaussian_fit.txt&quot;</span><span class="p">))[</span><span class="s2">&quot;lines&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">][</span><span class="s2">&quot;result&quot;</span><span class="p">]</span>
+
+<span class="c1"># The file keeps the markers, so the same fit can run again.</span>
+<span class="n">noise_low</span><span class="p">,</span> <span class="n">noise_high</span> <span class="o">=</span> <span class="n">saved</span><span class="o">.</span><span class="n">noise_window</span>
+<span class="n">again</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_gaussian</span><span class="p">(</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">flux</span><span class="p">,</span> <span class="o">*</span><span class="n">saved</span><span class="o">.</span><span class="n">fit_window</span><span class="p">,</span> <span class="n">peak_x</span><span class="o">=</span><span class="n">saved</span><span class="o">.</span><span class="n">peak_marker</span><span class="p">,</span>
+                         <span class="n">noise_min</span><span class="o">=</span><span class="n">noise_low</span><span class="p">,</span> <span class="n">noise_max</span><span class="o">=</span><span class="n">noise_high</span><span class="p">,</span> <span class="n">header</span><span class="o">=</span><span class="n">cube</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="n">wave_unit</span><span class="o">=</span><span class="n">cube</span><span class="o">.</span><span class="n">wave_unit</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;saved fit: center </span><span class="si">{</span><span class="n">saved</span><span class="o">.</span><span class="n">center</span><span class="si">:</span><span class="s2">.5f</span><span class="si">}</span><span class="s2"> um, area </span><span class="si">{</span><span class="n">saved</span><span class="o">.</span><span class="n">area</span><span class="si">:</span><span class="s2">.4e</span><span class="si">}</span><span class="s2">, R2 </span><span class="si">{</span><span class="n">saved</span><span class="o">.</span><span class="n">r_squared</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;new fit:   center </span><span class="si">{</span><span class="n">again</span><span class="o">.</span><span class="n">center</span><span class="si">:</span><span class="s2">.5f</span><span class="si">}</span><span class="s2"> um, area </span><span class="si">{</span><span class="n">again</span><span class="o">.</span><span class="n">area</span><span class="si">:</span><span class="s2">.4e</span><span class="si">}</span><span class="s2">, R2 </span><span class="si">{</span><span class="n">again</span><span class="o">.</span><span class="n">r_squared</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<div class="literal-block-wrapper docutils container" id="id5">
+<div class="code-block-caption"><span class="caption-text">Output</span><a class="headerlink" href="#id5" title="Link to this code"></a></div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>saved fit: center 6.90991 um, area 4.0936e-15, R2 0.9922
+new fit:   center 6.90991 um, area 4.0936e-15, R2 0.9922
 </pre></div>
 </div>
 </div>
 <p><strong>Result fields</strong></p>
-<p><code class="docutils literal notranslate"><span class="pre">fit_gaussian</span></code> gives a <code class="docutils literal notranslate"><span class="pre">GaussianFitResult</span></code> object:</p>
+<p><code class="docutils literal notranslate"><span class="pre">fit_gaussian</span></code> gives an object with the values of the results window:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">center</span></code>, <code class="docutils literal notranslate"><span class="pre">amplitude</span></code>, <code class="docutils literal notranslate"><span class="pre">sigma</span></code>, <code class="docutils literal notranslate"><span class="pre">fwhm</span></code>: the fitted Gaussian. The center, the sigma and the
-FWHM are in the unit of the wavelength axis, and the amplitude is above the baseline</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">area</span></code>, <code class="docutils literal notranslate"><span class="pre">area_unit</span></code>, <code class="docutils literal notranslate"><span class="pre">area_native</span></code>: the integrated flux. <code class="docutils literal notranslate"><span class="pre">area_unit</span></code> says the unit of <code class="docutils literal notranslate"><span class="pre">area</span></code>,
-and <code class="docutils literal notranslate"><span class="pre">area_native</span></code> is the area before the conversion to erg/s/cm²</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">amplitude_error</span></code>, <code class="docutils literal notranslate"><span class="pre">sigma_error</span></code>, <code class="docutils literal notranslate"><span class="pre">area_error</span></code>: the uncertainties of the fit</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">equivalent_width</span></code>: <code class="docutils literal notranslate"><span class="pre">area_native</span></code> divided by the mean baseline of the fit, in the unit of the
-wavelength axis. It is 0.0 when the mean baseline is not above 0</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">baseline_slope</span></code>, <code class="docutils literal notranslate"><span class="pre">baseline_intercept</span></code>, <code class="docutils literal notranslate"><span class="pre">baseline_source</span></code>: the baseline. <code class="docutils literal notranslate"><span class="pre">baseline_source</span></code> is
-“fitted continuum”, or “straight line between the window edges”</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">r_squared</span></code>, <code class="docutils literal notranslate"><span class="pre">success</span></code>, <code class="docutils literal notranslate"><span class="pre">message</span></code>: the quality of the fit, whether it converged, and a status
-or error text</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">fit_window</span></code>, <code class="docutils literal notranslate"><span class="pre">peak_marker</span></code>, <code class="docutils literal notranslate"><span class="pre">noise_window</span></code>: the markers of the fit. <code class="docutils literal notranslate"><span class="pre">fit_gaussian_map</span></code>
-takes the window and the noise region from them (<a class="reference internal" href="gaussian_fitting_cube.html"><span class="doc">Pixel-by-Pixel Cube Fitting</span></a>)</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">x_data</span></code>, <code class="docutils literal notranslate"><span class="pre">y_data</span></code>, <code class="docutils literal notranslate"><span class="pre">baseline</span></code>, <code class="docutils literal notranslate"><span class="pre">y_corrected</span></code>, <code class="docutils literal notranslate"><span class="pre">y_fit</span></code>, <code class="docutils literal notranslate"><span class="pre">residuals</span></code>: the arrays of the fit
-window. These are the wavelengths, the flux, the baseline, the flux minus the baseline, the fitted
-Gaussian, and the residuals</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">fit_window</span></code>, <code class="docutils literal notranslate"><span class="pre">peak_marker</span></code>, <code class="docutils literal notranslate"><span class="pre">noise_window</span></code>: the USER INPUT block</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">center</span></code>, <code class="docutils literal notranslate"><span class="pre">amplitude</span></code>, <code class="docutils literal notranslate"><span class="pre">sigma</span></code>, <code class="docutils literal notranslate"><span class="pre">fwhm</span></code>: the fitted parameters</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">area</span></code>, <code class="docutils literal notranslate"><span class="pre">area_unit</span></code>: the Gaussian Area and its unit</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">equivalent_width</span></code>: the Equivalent Width. It is NaN if the mean of the baseline is not above 0</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">baseline_source</span></code>, <code class="docutils literal notranslate"><span class="pre">baseline_slope</span></code>, <code class="docutils literal notranslate"><span class="pre">baseline_intercept</span></code>: Source, Slope, and Left endpoint</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">r_squared</span></code> and <code class="docutils literal notranslate"><span class="pre">len(fit.x_data)</span></code>: R² and Data points</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">success</span></code>, <code class="docutils literal notranslate"><span class="pre">message</span></code>: the status</p></li>
 </ul>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>Use <code class="docutils literal notranslate"><span class="pre">area_native</span></code>, not <code class="docutils literal notranslate"><span class="pre">area</span></code>, whenever you divide by something in the units of the cube. The
-<code class="docutils literal notranslate"><span class="pre">equivalent_width</span></code> field does this for you. Dividing an area in erg/s/cm² by a continuum in Jy
-mixes unit systems and gives a number that has no meaning.</p>
-</div>
+<p>The object has more values for scripts, for example the uncertainties and the arrays of the fit window.</p>
 </section>
 <section id="next-steps">
 <h2>Next Steps<a class="headerlink" href="#next-steps" title="Link to this heading"></a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="gaussian_fitting_cube.html"><span class="doc">Pixel-by-Pixel Cube Fitting</span></a>: repeat this fit across every spatial pixel</p></li>
-<li><p><a class="reference internal" href="continuum_subtraction.html"><span class="doc">Continuum Subtraction</span></a>: remove the continuum before fitting</p></li>
+<li><p><a class="reference internal" href="gaussian_fitting_cube.html"><span class="doc">Pixel-by-Pixel Cube Fitting</span></a>: do this fit at every spatial pixel</p></li>
+<li><p><a class="reference internal" href="continuum_subtraction.html"><span class="doc">Continuum Subtraction</span></a>: remove the continuum before the fit</p></li>
 <li><p><a class="reference internal" href="exporting_data.html"><span class="doc">Exporting Data</span></a>: save spectra and fit results</p></li>
 </ul>
 </section>

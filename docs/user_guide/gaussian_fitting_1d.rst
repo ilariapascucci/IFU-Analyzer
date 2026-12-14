@@ -42,8 +42,7 @@ Running the Fit
 
 Click **Fit Gaussian**. The application draws the Gaussian on the spectrum and opens a results window.
 
-The application subtracts a baseline before the fit, so a continuum with a slope does not change the width or
-the area. If the spectrum of the tab has a fitted continuum (:doc:`continuum_subtraction`), that continuum
+The application subtracts a baseline before the fit. If the spectrum of the tab has a fitted continuum (:doc:`continuum_subtraction`), that continuum
 is the baseline. If not, the baseline is a straight line between the flux values at the two edges of the
 window. The results window shows which baseline the fit used.
 

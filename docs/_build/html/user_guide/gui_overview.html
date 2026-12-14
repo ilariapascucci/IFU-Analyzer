@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GUI Overview &mdash; IFU Analyzer 1.0 documentation</title>
+  <title>GUI Overview &mdash; IFU Analyzer 0.1.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=d667c02a" />
@@ -14,9 +14,10 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=f2a433a1"></script>
+      <script src="../_static/documentation_options.js?v=01f34227"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/new_tab_images.js?v=f266e49b"></script>
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
@@ -64,17 +65,15 @@
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_1d.html">1D Spectrum Fitting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_cube.html">Pixel-by-Pixel Cube Fitting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="continuum_subtraction.html">Continuum Subtraction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="flux_extraction.html">Flux Extraction</a></li>
+<li class="toctree-l2"><a class="reference internal" href="multi_gaussian_fit.html">Multi-Gaussian Fit</a></li>
+<li class="toctree-l2"><a class="reference internal" href="flux_map.html">Flux Map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="rotational_diagram.html">Rotational Diagram</a></li>
-<li class="toctree-l2"><a class="reference internal" href="exporting_data.html">Exporting Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="1d_spectrum.html">1D Spectra</a></li>
 <li class="toctree-l2"><a class="reference internal" href="2d_viewer.html">2D FITS Dual Image Viewer</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting_data.html">Exporting Data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api_tutorial.html">Using IFU Analyzer Without the GUI</a></li>
 </ul>
 </li>
-</ul>
-<p class="caption" role="heading"><span class="caption-text">Features &amp; Analysis</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="../features.html">Features</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
@@ -115,55 +114,62 @@
              
   <section id="gui-overview">
 <h1>GUI Overview<a class="headerlink" href="#gui-overview" title="Link to this heading"></a></h1>
-<p>The main window is built around two mirrored slice panels, Left and Right, that drive one
-shared spectrum panel below them – setting a slice or selecting a region on either side
-updates that side’s own analysis and spectrum tab independently of the other.</p>
+<p>The main window has two slice panels, Left and Right, and one spectrum panel below them. When you set a
+slice or select a region on one side, only the analysis and the spectrum tab of that side change.</p>
 <section id="main-window-layout">
 <h2>Main Window Layout<a class="headerlink" href="#main-window-layout" title="Link to this heading"></a></h2>
 <img alt="The main Cube Explorer window, showing the Left/Right slice panels, tool group toolbar, and spectrum panel with display controls" src="../_images/gui_overview.png" />
-<p>The window loaded above (a MIRI cube): Left and Right intensity maps at top, each with its
-own running stats (min/max/mean/sum/std) and cursor readout; the Region / Export / Gaussian
-Fit / Continuum Tools / Lines &amp; Fit tool groups in the bar below them; and the spectrum
-panel with its Set Slice / tab / Normalize / Shift controls and plot at the bottom.</p>
-<p><strong>1. Top Bar</strong> (Top)</p>
+<p>The main window has these parts:</p>
+<ul class="simple">
+<li><p>The Left and Right intensity maps at the top. Each map has its statistics (min, max, mean, sum, std) and
+a cursor readout</p></li>
+<li><p>The <strong>Gaussian Fit</strong>, <strong>Continuum Fit</strong>, and <strong>Lines &amp; Fit</strong> tool groups below the maps</p></li>
+<li><p>The spectrum panel at the bottom, with its controls and the plot</p></li>
+</ul>
+<p><strong>1. Top Bar</strong></p>
 <p>The top bar has three sets of buttons. Thin lines separate the sets.</p>
 <ul class="simple">
-<li><p><strong>Open FITS</strong>: browse for and load a FITS cube or 2D image; the instrument is
-auto-detected from the header</p></li>
-<li><p><strong>Header</strong>: view the FITS header of the loaded file(s)</p></li>
-<li><p><strong>Refresh</strong> (arrow icon): asks “Reset the view?” first. If you confirm, it clears every
-plot, region selection, normalization, and Gaussian fit, then reloads the spectrum from
-the original data</p></li>
-<li><p><strong>New window</strong> (icon): open a second, independent Cube Explorer window</p></li>
-<li><p><strong>Rotational Diagram</strong>: open the <a class="reference internal" href="rotational_diagram.html"><span class="doc">rotational diagram analyzer</span></a></p></li>
-<li><p><strong>2D</strong>: open the <a class="reference internal" href="2d_viewer.html"><span class="doc">2D FITS Dual Viewer</span></a></p></li>
+<li><p><strong>Load Cube</strong>: Load a FITS data cube. The application finds the instrument from the header. 2D images open
+in the 2D viewer, not in this window</p></li>
+<li><p><strong>Header</strong>: Show the FITS header of the loaded file</p></li>
+<li><p><strong>Refresh</strong> (arrow icon): The application asks “Reset the view?”. If you confirm, it clears all plots,
+region selections, normalization, and Gaussian fits. Then it loads the spectrum again from the original data</p></li>
+<li><p><strong>New window</strong> (icon): Open a second, independent Cube Explorer window</p></li>
+<li><p><strong>Load Spectrum</strong>: Work on one spectrum from a file, with no cube. If this window already shows data, the
+spectrum opens in a new window (<a class="reference internal" href="loading_data.html"><span class="doc">Loading Data</span></a>)</p></li>
+<li><p><strong>2D</strong>: Open the <a class="reference internal" href="2d_viewer.html"><span class="doc">2D FITS Dual Viewer</span></a></p></li>
+<li><p><strong>Rotational Diagram</strong>: Open the <a class="reference internal" href="rotational_diagram.html"><span class="doc">rotational diagram analyzer</span></a></p></li>
 </ul>
 <p>The name of the loaded instrument shows at the right end of the bar.</p>
-<p><strong>2. Main Viewing Area</strong> (Top Center)</p>
-<p>Displays the currently selected wavelength left and right slices:</p>
+<p><strong>2. Slices</strong></p>
+<p>The two slice panels show the cube at the selected Left and Right wavelengths:</p>
 <ul class="simple">
-<li><p><strong>Intensity Map</strong>: Color-coded flux data with statistics</p></li>
-<li><p><strong>Region Selection</strong>: Select a region of a slice for analysis. Each slice has its own
-row of icon buttons:</p>
+<li><p><strong>Intensity map</strong>: The flux of each pixel as a color, with statistics</p></li>
+<li><p><strong>Region selection</strong>: Each slice has its own column of icon buttons:</p>
 <ul>
-<li><p><strong>Point</strong>, <strong>Rectangle</strong>, <strong>Circle</strong>, <strong>Ellipse</strong>, <strong>Freehand</strong>: the five shape tools</p></li>
-<li><p><strong>Edit shape</strong>: drag or resize the placed region</p></li>
+<li><p><strong>Point</strong>, <strong>Rectangle</strong>, <strong>Ellipse</strong>, <strong>Freehand</strong>: the four shape tools</p></li>
+<li><p><strong>Edit shape</strong>: move or resize the region</p></li>
 <li><p><strong>Clear</strong>: remove the region</p></li>
-<li><p><strong>Copy</strong> (menu): copy the selection, the colormap, or the scale and range from the
-other slice</p></li>
-<li><p><strong>Colormap</strong>: choose a colormap</p></li>
-<li><p><strong>Scale</strong>: choose the scale (Linear, Log, or Power) and the color range</p></li>
+<li><p><strong>Grid</strong>: show or hide the RA and Dec grid</p></li>
+<li><p><strong>Colormap</strong>: select a colormap</p></li>
+<li><p><strong>Scale</strong>: select the scale (Linear, Log, or Power) and the color range</p></li>
+<li><p><strong>Copy</strong> (menu): copy the selection, the colormap, or the scale and range from the other slice</p></li>
+<li><p><strong>Region</strong> (menu): save or import a region as sky coordinates</p></li>
+<li><p><strong>Save</strong>: save the slice as a FITS file</p></li>
 </ul>
 </li>
 </ul>
-<p>Hover over an icon to read its tooltip. Saving a slice or a region is done from the
-<strong>Region</strong> and <strong>Export</strong> tool groups below, not from a button here
-(<a class="reference internal" href="selecting_regions.html"><span class="doc">Selecting Regions</span></a>).</p>
-<p><strong>3. Spectrum Panel</strong> (Bottom Center)</p>
-<p>Shows the 1D spectrum, with its axes in flux and wavelength. Two rows of
-controls sit above the plot: a row of collapsible analysis tool groups, and
-a row of display/navigation controls that are always visible.</p>
-<p><em>Tool Groups (top row)</em></p>
+<p>Put the cursor on an icon to read its tooltip (<a class="reference internal" href="selecting_regions.html"><span class="doc">Selecting Regions</span></a>).</p>
+<p><strong>Screen Split</strong></p>
+<p>The window has two parts. The slices are on top. The tool groups and the spectrum are below. Drag the
+divider between them to change their heights. The divider stops at the smallest height of each part, so you
+cannot close a part. With tall slices, the buttons of a slice are in one column. With shorter slices, the
+buttons are in two columns. Double-click the divider to put it back.</p>
+<p><strong>3. Spectrum Panel</strong></p>
+<p>This panel shows the 1D spectrum, with flux and wavelength axes. Two rows of controls are above the plot.
+The first row has the tool groups, which you can open and close. The second row has the display controls,
+which always show.</p>
+<p><em>Tool Groups (first row)</em></p>
 <table class="docutils align-default">
 <colgroup>
 <col style="width: 25.0%" />
@@ -175,29 +181,22 @@ a row of display/navigation controls that are always visible.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><strong>Region</strong></p></td>
-<td><p>Save a region as sky coordinates, or import a region saved on another cube
-(<a class="reference internal" href="selecting_regions.html"><span class="doc">Selecting Regions</span></a>)</p></td>
-</tr>
-<tr class="row-odd"><td><p><strong>Export</strong></p></td>
-<td><p>Save a slice, a masked slice, or a masked cube as FITS
-(<a class="reference internal" href="selecting_regions.html"><span class="doc">Selecting Regions</span></a>)</p></td>
-</tr>
 <tr class="row-even"><td><p><strong>Gaussian Fit</strong></p></td>
-<td><p>Fit lines, mark noise regions, and build full-cube parameter maps</p></td>
+<td><p>Fit lines, set noise regions, make parameter maps of the full cube, and load a saved fit
+(<strong>Load Fit</strong>)</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Continuum Tools</strong></p></td>
-<td><p>Fit and subtract the continuum, automatically or from custom anchor
-points</p></td>
+<tr class="row-odd"><td><p><strong>Continuum Fit</strong></p></td>
+<td><p>Fit and subtract the continuum of the spectrum, automatically or from your own anchor points
+(<strong>Integrated Spectrum</strong>). Or fit every pixel and save the continuum cubes (<strong>Pixel-by-Pixel</strong>)</p></td>
 </tr>
 <tr class="row-even"><td><p><strong>Lines &amp; Fit</strong></p></td>
-<td><p>Set the wavelength range (λ min and λ max, in µm). Fetch HITRAN lines or
-import your own, show them on the spectrum, mark contaminating lines, then
-run Multi-Gauss or Flux Map</p></td>
+<td><p>Set the wavelength range (λ min and λ max, in µm). Get HITRAN lines or import your own lines, show
+them on the spectrum, and mark contaminating lines. Then run Multi-Gauss or Flux Map. <strong>Load Fits</strong>
+loads a saved Multi-Gaussian fit</p></td>
 </tr>
 </tbody>
 </table>
-<p><em>Display Controls (bottom row)</em></p>
+<p><em>Display Controls (second row)</em></p>
 <table class="docutils align-default">
 <colgroup>
 <col style="width: 25.0%" />
@@ -210,48 +209,53 @@ run Multi-Gauss or Flux Map</p></td>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><strong>Set Left Slice / Set Right Slice</strong></p></td>
-<td><p>Click a slice to set the left or right wavelength from that pixel</p></td>
+<td><p>Click the button, then click on the spectrum to set the wavelength of that slice. Click the button
+again to stop. You can also type a wavelength in the box next to the button</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Full / Left Region / Right Region tabs</strong></p></td>
-<td><p>Switch which spectrum is displayed. Full always shows the whole
-cube’s spectrum; Left Region and Right Region each show only that
-side’s own selected region (nothing, if no region is selected there)</p></td>
+<td><p>Select the spectrum to show. The Full tab shows the spectrum of the whole cube. Each region tab shows
+only the region of its side. A region tab is empty if its side has no region</p></td>
 </tr>
 <tr class="row-even"><td><p><strong>Show Left / Show Right</strong></p></td>
-<td><p>While on the Full tab, overlay the Left and/or Right selection’s own
-spectrum on top of the Full spectrum for comparison</p></td>
+<td><p>On the Full tab, draw the Left or Right region spectrum over the Full spectrum</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Normalize</strong></p></td>
-<td><p>Divide every displayed spectrum by the Full spectrum’s own peak</p></td>
+<td><p>Divide every spectrum by the peak of the Full spectrum</p></td>
 </tr>
 <tr class="row-even"><td><p><strong>Self-Normalize Left / Self-Normalize Right</strong></p></td>
-<td><p>While Normalize is on, normalize that side to its own peak instead
-of Full’s, useful for studying a region’s line shape independent
-of its contribution to the total</p></td>
+<td><p>Divide the spectrum of that side by its own peak. This works with Normalize on or off. Use it to
+study the line shape of a region</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Shift / Apply Shift / Cancel Preview / Revert Shift</strong></p></td>
-<td><p>Preview a Doppler shift on the active tab’s spectrum, then apply,
-cancel, or revert it</p></td>
+<tr class="row-odd"><td><p><strong>Preview Shift / Apply Shift</strong></p></td>
+<td><p>Preview a Doppler shift on the spectrum of the active tab, then apply it. Click the button again to
+cancel the preview or to remove the shift (<a class="reference internal" href="spectrum_display.html"><span class="doc">Spectrum Display</span></a>)</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Error bars</strong></p></td>
+<td><p>Draw the flux error of each point. This box shows only after you load a spectrum that has an error
+column</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Save Spectrum</strong></p></td>
+<td><p>Save the spectrum of the active tab as a text file (<a class="reference internal" href="spectrum_display.html"><span class="doc">Spectrum Display</span></a>)</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Show</strong> (menu)</p></td>
+<td><p>Show or hide groups of lines on the spectrum plot, and the legend box (<a class="reference internal" href="spectrum_display.html"><span class="doc">Spectrum Display</span></a>)</p></td>
 </tr>
 </tbody>
 </table>
-<p>The <strong>Save Spectrum</strong> button sits alone under the spectrum plot. It saves the
-displayed spectrum as a text file (<a class="reference internal" href="exporting_data.html"><span class="doc">Exporting Data</span></a>).</p>
 </section>
 <section id="getting-help">
 <h2>Getting Help<a class="headerlink" href="#getting-help" title="Link to this heading"></a></h2>
-<p>Every button has a tooltip – hover over one if you’re not sure what it does.</p>
+<p>Every button has a tooltip. Put the cursor on a button to read it.</p>
 </section>
 <section id="next-steps">
 <h2>Next Steps<a class="headerlink" href="#next-steps" title="Link to this heading"></a></h2>
-<p>Each tool group above has its own dedicated page with the full workflow:</p>
+<p>Each tool group has its own page:</p>
 <ol class="arabic simple">
-<li><p><a class="reference internal" href="gaussian_fitting_1d.html"><span class="doc">1D Spectrum Fitting</span></a> and <a class="reference internal" href="gaussian_fitting_cube.html"><span class="doc">Pixel-by-Pixel Cube Fitting</span></a> for the Gaussian Fit group</p></li>
-<li><p><a class="reference internal" href="continuum_subtraction.html"><span class="doc">Continuum Subtraction</span></a> for the Continuum Tools group</p></li>
-<li><p><a class="reference internal" href="rotational_diagram.html"><span class="doc">Rotational Diagram</span></a> for the Rotational Diagram button in the top bar</p></li>
-<li><p><a class="reference internal" href="flux_extraction.html"><span class="doc">Flux Extraction</span></a> for the Lines &amp; Fit group’s fetch/plot workflow</p></li>
-<li><p><a class="reference internal" href="selecting_regions.html"><span class="doc">Selecting Regions</span></a> and <a class="reference internal" href="spectrum_display.html"><span class="doc">Spectrum Display</span></a> for the display
-controls row (Set Slice, Full/Left Region/Right Region tabs, Normalize, Shift)</p></li>
+<li><p><a class="reference internal" href="gaussian_fitting_1d.html"><span class="doc">1D Spectrum Fitting</span></a> and <a class="reference internal" href="gaussian_fitting_cube.html"><span class="doc">Pixel-by-Pixel Cube Fitting</span></a> for the <strong>Gaussian Fit</strong> group</p></li>
+<li><p><a class="reference internal" href="continuum_subtraction.html"><span class="doc">Continuum Subtraction</span></a> for the <strong>Continuum Fit</strong> group</p></li>
+<li><p><a class="reference internal" href="rotational_diagram.html"><span class="doc">Rotational Diagram</span></a> for the <strong>Rotational Diagram</strong> button in the top bar</p></li>
+<li><p><a class="reference internal" href="multi_gaussian_fit.html"><span class="doc">Multi-Gaussian Fit</span></a> and <a class="reference internal" href="flux_map.html"><span class="doc">Flux Map</span></a> for the <strong>Lines &amp; Fit</strong> group</p></li>
+<li><p><a class="reference internal" href="selecting_regions.html"><span class="doc">Selecting Regions</span></a> and <a class="reference internal" href="spectrum_display.html"><span class="doc">Spectrum Display</span></a> for the display controls</p></li>
 </ol>
 </section>
 </section>

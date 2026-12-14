@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Continuum Subtraction &mdash; IFU Analyzer 1.0 documentation</title>
+  <title>Continuum Subtraction &mdash; IFU Analyzer 0.1.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=d667c02a" />
@@ -14,13 +14,14 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=f2a433a1"></script>
+      <script src="../_static/documentation_options.js?v=01f34227"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/new_tab_images.js?v=f266e49b"></script>
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="Flux Extraction" href="flux_extraction.html" />
+    <link rel="next" title="Multi-Gaussian Fit" href="multi_gaussian_fit.html" />
     <link rel="prev" title="Pixel-by-Pixel Cube Fitting" href="gaussian_fitting_cube.html" /> 
 </head>
 
@@ -59,22 +60,23 @@
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_1d.html">1D Spectrum Fitting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="gaussian_fitting_cube.html">Pixel-by-Pixel Cube Fitting</a></li>
 <li class="toctree-l2 current"><a class="current reference internal" href="#">Continuum Subtraction</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="#automatic-continuum-subtraction">Automatic Continuum Subtraction</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#automatic-continuum-subtraction">Automatic Continuum Subtraction</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#masks">Masks</a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="#custom-continuum-subtraction">Custom Continuum Subtraction</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#save-continuum-cubes">Save Continuum Cubes</a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="flux_extraction.html">Flux Extraction</a></li>
+<li class="toctree-l2"><a class="reference internal" href="multi_gaussian_fit.html">Multi-Gaussian Fit</a></li>
+<li class="toctree-l2"><a class="reference internal" href="flux_map.html">Flux Map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="rotational_diagram.html">Rotational Diagram</a></li>
-<li class="toctree-l2"><a class="reference internal" href="exporting_data.html">Exporting Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="1d_spectrum.html">1D Spectra</a></li>
 <li class="toctree-l2"><a class="reference internal" href="2d_viewer.html">2D FITS Dual Image Viewer</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting_data.html">Exporting Data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api_tutorial.html">Using IFU Analyzer Without the GUI</a></li>
 </ul>
 </li>
-</ul>
-<p class="caption" role="heading"><span class="caption-text">Features &amp; Analysis</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="../features.html">Features</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
@@ -106,7 +108,7 @@
       </li>
   </ul><div class="rst-breadcrumbs-buttons" role="navigation" aria-label="Sequential page navigation">
         <a href="gaussian_fitting_cube.html" class="btn btn-neutral float-left" title="Pixel-by-Pixel Cube Fitting" accesskey="p"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="flux_extraction.html" class="btn btn-neutral float-right" title="Flux Extraction" accesskey="n">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="multi_gaussian_fit.html" class="btn btn-neutral float-right" title="Multi-Gaussian Fit" accesskey="n">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
   </div>
   <hr/>
 </div>
@@ -115,135 +117,195 @@
              
   <section id="continuum-subtraction">
 <h1>Continuum Subtraction<a class="headerlink" href="#continuum-subtraction" title="Link to this heading"></a></h1>
-<p>The continuum is the underlying stellar/background emission that spans the entire spectrum
-(as opposed to narrow spectral lines which are superimposed on top). Removing the continuum
-is essential for accurate line flux measurements.</p>
+<p>The continuum is the broad emission of the star or the background across the whole spectrum. The spectral
+lines are on top of it. You must remove the continuum to measure line fluxes accurately.</p>
 <section id="automatic-continuum-subtraction">
 <h2>Automatic Continuum Subtraction<a class="headerlink" href="#automatic-continuum-subtraction" title="Link to this heading"></a></h2>
-<p>IFU Analyzer includes an automatic continuum fitting algorithm that:</p>
+<p>The automatic fit does these steps:</p>
 <ol class="arabic simple">
-<li><p>Detects emission/absorption peaks (spectral lines) in the spectrum</p></li>
-<li><p>Fits a smooth curve through the remaining “line-free” pixels</p></li>
-<li><p>Subtracts this fitted continuum from the spectrum</p></li>
+<li><p>It finds the emission peaks in the spectrum. It does not find absorption features, so you must mask them
+(see <a class="reference internal" href="#masks">Masks</a>)</p></li>
+<li><p>It fits a smooth curve through the other points</p></li>
 </ol>
+<p>The application subtracts this curve only when you click <strong>Subtract Continuum</strong>.</p>
 <p><strong>Via the GUI:</strong></p>
+<p>The <strong>Continuum Fit</strong> group has two buttons. <strong>Integrated Spectrum</strong> opens a window that fits the spectrum of
+the active tab. <strong>Pixel-by-Pixel</strong> opens a window that fits every pixel (see <a class="reference internal" href="#save-continuum-cubes">Save Continuum Cubes</a>). The
+windows stay open while you click on the spectrum.</p>
 <ol class="arabic simple">
-<li><p>Click <strong>Continuum Tools</strong> in the toolbar</p></li>
-<li><p>Click <strong>Automatic Continuum</strong>. Two buttons appear in a row under the toolbar:
-<strong>Fit Continuum</strong> and <strong>Subtract Continuum</strong></p></li>
-<li><p>Click <strong>Fit Continuum</strong>. The “Continuum Fitting Parameters” window opens. It has seven
-settings: Window Size (pixels), Sigma Threshold (σ), Minimum Peak Width, Minimum Peak
-Separation, Peak Exclusion Zone, Number of Iterations, and Smoothing Factor. Accept the
-defaults or change them, then click OK. The fitted continuum shows on the spectrum</p></li>
-<li><p>Click <strong>Subtract Continuum</strong>. The spectrum updates to show the continuum-subtracted result</p></li>
-<li><p>Click <strong>Subtract Continuum</strong> again to undo the subtraction. Click <strong>Fit Continuum</strong> again
-to remove the continuum line</p></li>
+<li><p>Click <strong>Continuum Fit</strong>, then <strong>Integrated Spectrum</strong></p></li>
+<li><p>Click <strong>Automatic Continuum</strong></p></li>
+<li><p>If necessary, mask parts of the spectrum (see <a class="reference internal" href="#masks">Masks</a>)</p></li>
+<li><p>Click <strong>Fit Continuum</strong>. The “Continuum Fitting Parameters” window opens. It has seven settings: Window
+Size (pixels), Sigma Threshold (σ), Minimum Peak Width, Minimum Peak Separation, Peak Exclusion Zone,
+Number of Iterations, and Smoothing Factor. Keep the default values or change them, then click <strong>OK</strong>.
+The spectrum shows the fitted continuum</p></li>
+<li><p>Click <strong>Subtract Continuum</strong>. The spectrum shows the result without the continuum</p></li>
+<li><p>To undo the subtraction, click <strong>Subtract Continuum</strong> again. To remove the continuum, click <strong>Fit
+Continuum</strong> again</p></li>
 </ol>
-<p>The continuum is fitted and subtracted for the tab that is active (Full, Left Region, or
-Right Region). Each tab keeps its own continuum.</p>
-<p>If you click <strong>Subtract Continuum</strong> before a continuum exists, the message “Click Fit
-Continuum first.” appears. If you switch between Automatic and Custom mode, the application
-asks you to confirm, because it clears the progress of the other mode.</p>
+<p>The application fits and subtracts the continuum of the active tab (Full, Left Region, or Right Region). Each
+tab keeps its own continuum.</p>
+<p>If you click <strong>Subtract Continuum</strong> before a continuum exists, the message “Click Fit Continuum first.”
+shows. If you change between the Automatic and Custom modes, the application asks you to confirm, because it
+clears the work of the other mode.</p>
 <figure class="align-default" id="id1">
 <a class="reference internal image-reference" href="../_images/automatic_continuum.png"><img alt="Spectrum with an automatically-fitted continuum overlaid in orange" src="../_images/automatic_continuum.png" style="width: 100%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">The fitted continuum (orange) overlaid on the total spectrum (blue) before subtraction.</span><a class="headerlink" href="#id1" title="Link to this image"></a></p>
+<p><span class="caption-text">The fitted continuum (orange) on the total spectrum (blue) of a NIRSpec G395H cube, before the
+subtraction.</span><a class="headerlink" href="#id1" title="Link to this image"></a></p>
 </figcaption>
 </figure>
 <figure class="align-default" id="id2">
 <a class="reference internal image-reference" href="../_images/subtract_continuum.png"><img alt="Continuum-subtracted spectrum, centered near zero flux" src="../_images/subtract_continuum.png" style="width: 100%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">The same spectrum after subtraction – lines now sit on a flat, near-zero baseline
-instead of the sloped/varying continuum above.</span><a class="headerlink" href="#id2" title="Link to this image"></a></p>
+<p><span class="caption-text">The same spectrum after the subtraction. The lines are now on a flat baseline near zero.</span><a class="headerlink" href="#id2" title="Link to this image"></a></p>
 </figcaption>
 </figure>
+<section id="masks">
+<h3>Masks<a class="headerlink" href="#masks" title="Link to this heading"></a></h3>
+<p>A mask is a range of wavelengths that the automatic fit does not use, for example a dip or a group of lines.
+The continuum crosses the range as a smooth curve between the two sides. Inside a masked range, the continuum
+is not measured data.</p>
+<ul class="simple">
+<li><p><strong>Mask Spectrum</strong>: Click it, then click two wavelengths on the spectrum. The range between them turns grey.
+Mask more ranges in the same way. Make a mask a little wider than a dip, because the sides of the dip also
+lower the continuum. To remove one range, click inside it</p></li>
+<li><p><strong>Clear Masks</strong>: Remove all ranges of the spectrum that you see</p></li>
+<li><p><strong>Save Masks</strong> and <strong>Load Masks</strong>: Write the ranges to a text file, and read them again</p></li>
+</ul>
+<figure class="align-default" id="id3">
+<a class="reference internal image-reference" href="../_images/automatic_continuum_mask.png"><img alt="A grey masked range over the dips between 4.05 and 4.3 micrometers, with the continuum crossing it" src="../_images/automatic_continuum_mask.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">The automatic continuum with one mask (grey) over the dips near 4.1 and 4.26 µm. The continuum crosses the
+range and does not follow the dips.</span><a class="headerlink" href="#id3" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="id4">
+<a class="reference internal image-reference" href="../_images/subtract_continuum_mask.png"><img alt="The continuum-subtracted spectrum, where the dips stay below zero inside the grey masked range" src="../_images/subtract_continuum_mask.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">The same spectrum after the subtraction. The dips stay in the data, below zero.</span><a class="headerlink" href="#id4" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<p>A change of the masks removes the fitted automatic continuum, so click <strong>Fit Continuum</strong> again. Each tab has
+its own masks:</p>
+<ul class="simple">
+<li><p>The Flux Map and the <strong>Pixel-by-Pixel</strong> automatic fit use the masks of the Full spectrum</p></li>
+<li><p>A Multi-Gaussian fit with no fitted continuum uses the masks of the tab that it fits</p></li>
+</ul>
+</section>
 </section>
 <section id="custom-continuum-subtraction">
 <h2>Custom Continuum Subtraction<a class="headerlink" href="#custom-continuum-subtraction" title="Link to this heading"></a></h2>
-<p>Use the custom mode when the automatic fit does not follow your continuum. You choose the
-points, and the application fits a cubic spline through them.</p>
+<p>Use the custom mode when the automatic fit does not follow your continuum. You select points, and the
+application fits a cubic spline through them.</p>
 <p><strong>Via the GUI:</strong></p>
 <ol class="arabic simple">
-<li><p>Click <strong>Continuum Tools</strong>, then <strong>Custom Continuum</strong>. A row of buttons appears:
-<strong>Custom Subtract</strong>, <strong>Delete Point</strong>, <strong>Save Points</strong>, <strong>Load Points</strong>, and <strong>OK</strong></p></li>
-<li><p>Click <strong>Custom Subtract</strong>. A window with instructions opens</p></li>
-<li><p>Click on the spectrum to add continuum points. Each point snaps to the nearest data
-point. Choose places <strong>without</strong> emission or absorption lines. You need at least <strong>3</strong>
-points, and more points give a better fit</p></li>
-<li><p>To remove a point, right-click its black marker. Or turn on <strong>Delete Point</strong> and
-left-click the marker</p></li>
-<li><p>Click <strong>OK</strong> (or press ENTER) when you are done. The fitted continuum shows in orange, and
-the application asks “Subtract it from the spectrum?”. Click Yes to subtract. Press ESC to cancel</p></li>
-<li><p>Click <strong>Custom Subtract</strong> again to undo the subtraction</p></li>
+<li><p>Click <strong>Continuum Fit</strong>, then <strong>Integrated Spectrum</strong>, then <strong>Custom Continuum</strong></p></li>
+<li><p>Click <strong>Select Points</strong></p></li>
+<li><p>Click on the spectrum to add continuum points. Each point goes to the nearest data point. Select places
+<strong>without</strong> emission or absorption lines. You need at least <strong>3</strong> points</p></li>
+<li><p>To remove a point, turn on <strong>Delete Point</strong> and click its marker</p></li>
+<li><p>Click <strong>Fit Continuum</strong>. The fitted continuum shows in orange. The curve continues past the first and the
+last point. The points stay, so you can add or remove points and fit again</p></li>
+<li><p>When the curve is correct, click <strong>Subtract Continuum</strong>. To undo the subtraction, click it again</p></li>
 </ol>
-<p>If the keys do not work, click on the spectrum plot first.</p>
-<p><strong>Save Points</strong> writes the points to a text or CSV file (wavelength and flux). <strong>Load Points</strong>
-reads such a file into the current session. Use them to reuse the same points on another cube.</p>
+<figure class="align-default" id="id5">
+<a class="reference internal image-reference" href="../_images/custom_preview.png"><img alt="Black continuum points along the spectrum, with the orange spline through them" src="../_images/custom_preview.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">The selected points (black) and the fitted continuum (orange).</span><a class="headerlink" href="#id5" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="id6">
+<a class="reference internal image-reference" href="../_images/custom_subtracted.png"><img alt="The spectrum after the subtraction of the custom continuum" src="../_images/custom_subtracted.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">The same spectrum after the subtraction.</span><a class="headerlink" href="#id6" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<p><strong>Save Points</strong> writes the wavelength and the flux of each point to a text file. <strong>Load Points</strong> reads such a
+file. The loaded points keep the flux values of the file. Thus use them only on the same data. In the
+<strong>Pixel-by-Pixel</strong> window, only the wavelengths of the points matter, so you can use the file on a different
+cube.</p>
 </section>
 <section id="save-continuum-cubes">
 <h2>Save Continuum Cubes<a class="headerlink" href="#save-continuum-cubes" title="Link to this heading"></a></h2>
-<p><strong>Save Continuum Cubes</strong> (in the <strong>Continuum Tools</strong> group) fits the continuum at <strong>every
-pixel</strong> and writes two cubes. The two cubes always add up to the original cube.</p>
+<p>The <strong>Pixel-by-Pixel</strong> window fits the continuum at <strong>every pixel</strong> and writes two cubes. The two cubes add up
+to the original cube.</p>
+<p>The selected tab sets the pixels. On the <strong>Full</strong> tab, the fit uses the whole image. On the <strong>Left</strong> or
+<strong>Right</strong> tab, it uses only the pixels of that region, and the other pixels are NaN in both cubes. Draw a
+region of more than one pixel first.</p>
 <ol class="arabic simple">
-<li><p>Click <strong>Save Continuum Cubes</strong></p></li>
-<li><p>Choose the method:</p>
+<li><p>Click <strong>Continuum Fit</strong>, then <strong>Pixel-by-Pixel</strong></p></li>
+<li><p>Select the method:</p>
 <ul class="simple">
-<li><p><strong>Automatic</strong>: the application asks for the same seven settings as above</p></li>
-<li><p><strong>Custom</strong>: you place the points on the spectrum, as in the custom mode, and press OK.
-Only the wavelengths of the points are used. Each pixel gets a cubic spline through its
-own flux at those wavelengths</p></li>
+<li><p><strong>Automatic</strong>: Click <strong>Set Parameters and Save</strong>. The application asks for the same seven settings</p></li>
+<li><p><strong>Custom</strong>: Click <strong>Select Points</strong> and set the points on the spectrum. <strong>Delete Point</strong>, <strong>Save
+Points</strong>, and <strong>Load Points</strong> work as above. Then click <strong>Save Cubes</strong>. <strong>Cancel</strong> removes the points and
+does not save</p></li>
 </ul>
 </li>
-<li><p>Choose a base file name. The application writes <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;_continuum.fits</span></code> (the continuum
-cube) and <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;_contsub.fits</span></code> (the continuum-subtracted cube). If the files exist,
-it asks before it overwrites them</p></li>
+<li><p>Type a base file name. The application writes <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;_continuum.fits</span></code> (the continuum) and
+<code class="docutils literal notranslate"><span class="pre">&lt;name&gt;_contsub.fits</span></code> (the cube without the continuum). If the files exist, the application asks before
+it replaces them</p></li>
 <li><p>A progress window shows the fit. <strong>Cancel</strong> stops it</p></li>
 </ol>
-<p>Pixels that have data but get no continuum are NaN in both cubes. The completion message
-tells you how many.</p>
+<p>The custom method uses only the wavelengths of your points. At each wavelength, each pixel takes a small
+window of its own flux (7 instrumental σ on each side). It removes the values more than 3σ from the median of
+the window. Then it takes the median of the other values. A cubic spline goes through these medians. The
+curve is flat beyond the first and the last point.</p>
+<p>A pixel that has data but gets no continuum is NaN in both cubes. If there are such pixels, a message gives
+their number.</p>
 <p><strong>Using the Continuum API</strong></p>
-<p>The code on this page comes from the notebook <code class="docutils literal notranslate"><span class="pre">notebooks/api_tutorial.ipynb</span></code>, which runs on the sample
-data in <code class="docutils literal notranslate"><span class="pre">docs_data/</span></code>. The page <a class="reference internal" href="api_tutorial.html"><span class="doc">Using IFU Analyzer Without the GUI</span></a> explains the first lines that every example needs. The
-examples continue each other, so a name like <code class="docutils literal notranslate"><span class="pre">auto</span></code> or <code class="docutils literal notranslate"><span class="pre">cube</span></code> is the result of an earlier example.</p>
+<p>The code on this page comes from the notebook <code class="docutils literal notranslate"><span class="pre">notebooks/api_tutorial.ipynb</span></code>, which runs on the sample data
+in <code class="docutils literal notranslate"><span class="pre">docs_data/</span></code>. The page <a class="reference internal" href="api_tutorial.html"><span class="doc">Using IFU Analyzer Without the GUI</span></a> explains the first lines that every example needs. The
+examples continue each other, so a name such as <code class="docutils literal notranslate"><span class="pre">auto</span></code> or <code class="docutils literal notranslate"><span class="pre">cube</span></code> is the result of an earlier example.</p>
 <p><strong>The automatic continuum</strong></p>
-<p><code class="docutils literal notranslate"><span class="pre">fit_auto_continuum</span></code> is <strong>Fit Continuum</strong>. It gives the continuum with the unit of the spectrum, so the
-subtraction works. The seven settings of the “Continuum Fitting Parameters” window are its keyword
-arguments (<code class="docutils literal notranslate"><span class="pre">window_size</span></code>, <code class="docutils literal notranslate"><span class="pre">sigma_threshold</span></code>, <code class="docutils literal notranslate"><span class="pre">peak_width</span></code>, <code class="docutils literal notranslate"><span class="pre">peak_distance</span></code>, <code class="docutils literal notranslate"><span class="pre">peak_exclusion</span></code>,
-<code class="docutils literal notranslate"><span class="pre">iterations</span></code> and <code class="docutils literal notranslate"><span class="pre">smoothing_factor</span></code>). <code class="docutils literal notranslate"><span class="pre">plot</span></code> draws the continuum on the spectrum:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">cube</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_cube</span><span class="p">(</span><span class="n">miri_cube</span><span class="p">(</span><span class="s2">&quot;ch1-long&quot;</span><span class="p">))</span>
-<span class="n">wavelength</span><span class="p">,</span> <span class="n">flux</span> <span class="o">=</span> <span class="n">cube</span><span class="o">.</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">cube</span><span class="o">.</span><span class="n">spectrum</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">cube</span><span class="o">.</span><span class="n">instrument</span><span class="p">,</span> <span class="n">cube</span><span class="o">.</span><span class="n">cube</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">cube</span><span class="o">.</span><span class="n">wave_unit</span><span class="p">,</span> <span class="n">flux</span><span class="o">.</span><span class="n">unit</span><span class="p">)</span>
+<p><code class="docutils literal notranslate"><span class="pre">fit_auto_continuum</span></code> is <strong>Fit Continuum</strong>. The continuum has the unit of the spectrum, so you can subtract
+it. The seven settings of the “Continuum Fitting Parameters” window are its keyword arguments:
+<code class="docutils literal notranslate"><span class="pre">window_size</span></code>, <code class="docutils literal notranslate"><span class="pre">sigma_threshold</span></code>, <code class="docutils literal notranslate"><span class="pre">peak_width</span></code>, <code class="docutils literal notranslate"><span class="pre">peak_distance</span></code>, <code class="docutils literal notranslate"><span class="pre">peak_exclusion</span></code>, <code class="docutils literal notranslate"><span class="pre">iterations</span></code>,
+and <code class="docutils literal notranslate"><span class="pre">smoothing_factor</span></code>. <code class="docutils literal notranslate"><span class="pre">plot</span></code> draws the continuum on the spectrum. The examples of the automatic and the
+custom continuum use the NIRSpec G395H cube. A mask file keeps the dip near 4.1 µm out of the automatic fit:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">nirspec</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_cube</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;cubes&quot;</span> <span class="o">/</span> <span class="s2">&quot;NIRSpec&quot;</span> <span class="o">/</span> <span class="s2">&quot;HH30&quot;</span> <span class="o">/</span> <span class="s2">&quot;Level3_g395h-f290lp_s3d.fits&quot;</span><span class="p">))</span>
 
-<span class="n">auto</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_auto_continuum</span><span class="p">(</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">flux</span><span class="p">)</span>
-<span class="n">line_only</span> <span class="o">=</span> <span class="n">flux</span> <span class="o">-</span> <span class="n">auto</span>
+<span class="c1"># The mask keeps the dip near 4.1 um out of the fit.</span>
+<span class="n">masks</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_continuum_masks</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;spectra&quot;</span> <span class="o">/</span> <span class="s2">&quot;continuum_fit&quot;</span> <span class="o">/</span> <span class="s2">&quot;HH30_NIRSpec_masks.txt&quot;</span><span class="p">),</span> <span class="n">cube</span><span class="o">=</span><span class="n">nirspec</span><span class="p">)</span>
+<span class="n">auto</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_auto_continuum</span><span class="p">(</span><span class="n">nirspec</span><span class="o">.</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">nirspec</span><span class="o">.</span><span class="n">spectrum</span><span class="p">,</span> <span class="n">mask_ranges</span><span class="o">=</span><span class="n">masks</span><span class="p">)</span>
+<span class="n">line_only</span> <span class="o">=</span> <span class="n">nirspec</span><span class="o">.</span><span class="n">spectrum</span> <span class="o">-</span> <span class="n">auto</span>
 
-<span class="n">ax</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">cube</span><span class="p">,</span> <span class="n">continuum</span><span class="o">=</span><span class="n">auto</span><span class="p">)</span>
+<span class="n">ax</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">nirspec</span><span class="p">,</span> <span class="n">continuum</span><span class="o">=</span><span class="n">auto</span><span class="p">)</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">subtract_continuum=True</span></code> is <strong>Subtract Continuum</strong>: the plot shows the spectrum minus the continuum,
-with the zero line.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ax</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">cube</span><span class="p">,</span> <span class="n">continuum</span><span class="o">=</span><span class="n">auto</span><span class="p">,</span> <span class="n">subtract_continuum</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<p><code class="docutils literal notranslate"><span class="pre">subtract_continuum=True</span></code> is <strong>Subtract Continuum</strong>. The plot shows the spectrum minus the continuum, with
+the zero line.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ax</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">nirspec</span><span class="p">,</span> <span class="n">continuum</span><span class="o">=</span><span class="n">auto</span><span class="p">,</span> <span class="n">subtract_continuum</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
 </div>
 <p><strong>Masks</strong></p>
-<p>A mask is a range of wavelengths that the automatic fit does not use, for example a line that the fit
-would follow. <code class="docutils literal notranslate"><span class="pre">mask_ranges</span></code> is the argument of <code class="docutils literal notranslate"><span class="pre">fit_auto_continuum</span></code> for them. The masks of the GUI
-(<strong>Mask Spectrum</strong>, <strong>Save Masks</strong> and <strong>Load Masks</strong>) have the functions <code class="docutils literal notranslate"><span class="pre">save_continuum_masks</span></code> and
-<code class="docutils literal notranslate"><span class="pre">load_continuum_masks</span></code>.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">api</span><span class="o">.</span><span class="n">save_continuum_masks</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;masks.txt&quot;</span><span class="p">),</span> <span class="p">[(</span><span class="mf">6.89</span><span class="p">,</span> <span class="mf">6.93</span><span class="p">)],</span> <span class="n">wave_unit</span><span class="o">=</span><span class="s2">&quot;um&quot;</span><span class="p">)</span>
-<span class="n">masks</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_continuum_masks</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;masks.txt&quot;</span><span class="p">),</span> <span class="n">wave_unit</span><span class="o">=</span><span class="s2">&quot;um&quot;</span><span class="p">)</span>
-<span class="n">masked</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_auto_continuum</span><span class="p">(</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">flux</span><span class="p">,</span> <span class="n">mask_ranges</span><span class="o">=</span><span class="n">masks</span><span class="p">)</span>
+<p><code class="docutils literal notranslate"><span class="pre">mask_ranges</span></code> is the argument of <code class="docutils literal notranslate"><span class="pre">fit_auto_continuum</span></code> for the masks. <code class="docutils literal notranslate"><span class="pre">save_continuum_masks</span></code> and
+<code class="docutils literal notranslate"><span class="pre">load_continuum_masks</span></code> write and read the file of <strong>Save Masks</strong> and <strong>Load Masks</strong>. Give them <code class="docutils literal notranslate"><span class="pre">cube</span></code>, so
+that they use its wavelength unit and its Doppler shift, as the window does. Without a cube, give
+<code class="docutils literal notranslate"><span class="pre">shift_factor</span></code> (1.0 if the wavelengths are not shifted). The example saves the mask of the fit above and
+compares the fit with and without it.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">api</span><span class="o">.</span><span class="n">save_continuum_masks</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;masks.txt&quot;</span><span class="p">),</span> <span class="n">masks</span><span class="p">,</span> <span class="n">cube</span><span class="o">=</span><span class="n">nirspec</span><span class="p">)</span>
+
+<span class="c1"># The same fit without the mask, to see what the mask changes.</span>
+<span class="n">unmasked</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_auto_continuum</span><span class="p">(</span><span class="n">nirspec</span><span class="o">.</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">nirspec</span><span class="o">.</span><span class="n">spectrum</span><span class="p">)</span>
 
 <span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">9</span><span class="p">,</span> <span class="mf">3.5</span><span class="p">))</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">wavelength</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">flux</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">&quot;0.6&quot;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;spectrum&quot;</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">wavelength</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">auto</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;automatic&quot;</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">wavelength</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">masked</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;automatic, with the line masked&quot;</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">nirspec</span><span class="o">.</span><span class="n">wavelength</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">nirspec</span><span class="o">.</span><span class="n">spectrum</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">&quot;0.6&quot;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;spectrum&quot;</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">nirspec</span><span class="o">.</span><span class="n">wavelength</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">unmasked</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;automatic&quot;</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">nirspec</span><span class="o">.</span><span class="n">wavelength</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">auto</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;automatic, with the mask&quot;</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">axvspan</span><span class="p">(</span><span class="o">*</span><span class="n">masks</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">color</span><span class="o">=</span><span class="s2">&quot;tab:red&quot;</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;mask&quot;</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="mf">6.7</span><span class="p">,</span> <span class="mf">7.1</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="mf">3.9</span><span class="p">,</span> <span class="mf">4.4</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.007</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">&quot;Wavelength [um]&quot;</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">&quot;Flux [Jy]&quot;</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
@@ -251,36 +313,38 @@ would follow. <code class="docutils literal notranslate"><span class="pre">mask_
 </pre></div>
 </div>
 <p><strong>The custom continuum</strong></p>
-<p><code class="docutils literal notranslate"><span class="pre">select_continuum_points</span></code> gives the points of the spectrum that a click at each wavelength gives in the
-application. <code class="docutils literal notranslate"><span class="pre">fit_custom_continuum</span></code> fits the cubic spline through the points. <code class="docutils literal notranslate"><span class="pre">save_continuum_points</span></code> and
-<code class="docutils literal notranslate"><span class="pre">load_continuum_points</span></code> are <strong>Save Points</strong> and <strong>Load Points</strong>.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">anchor_wavelengths</span> <span class="o">=</span> <span class="p">[</span><span class="mf">6.60</span><span class="p">,</span> <span class="mf">6.75</span><span class="p">,</span> <span class="mf">6.85</span><span class="p">,</span> <span class="mf">6.97</span><span class="p">,</span> <span class="mf">7.15</span><span class="p">,</span> <span class="mf">7.40</span><span class="p">,</span> <span class="mf">7.60</span><span class="p">]</span>
-<span class="n">points</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">select_continuum_points</span><span class="p">(</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">flux</span><span class="p">,</span> <span class="n">anchor_wavelengths</span><span class="p">)</span>
-<span class="n">api</span><span class="o">.</span><span class="n">save_continuum_points</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;points.txt&quot;</span><span class="p">),</span> <span class="n">points</span><span class="p">,</span> <span class="n">flux_unit</span><span class="o">=</span><span class="n">flux</span><span class="o">.</span><span class="n">unit</span><span class="p">)</span>
-<span class="n">points_back</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_continuum_points</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;points.txt&quot;</span><span class="p">),</span> <span class="n">flux_unit</span><span class="o">=</span><span class="n">flux</span><span class="o">.</span><span class="n">unit</span><span class="p">)</span>
-<span class="n">custom</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_custom_continuum</span><span class="p">(</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">flux</span><span class="p">,</span> <span class="n">points_back</span><span class="p">)</span>
+<p><code class="docutils literal notranslate"><span class="pre">load_continuum_points</span></code> is <strong>Load Points</strong>, and <code class="docutils literal notranslate"><span class="pre">fit_custom_continuum</span></code> fits the cubic spline through the
+points. <code class="docutils literal notranslate"><span class="pre">select_continuum_points</span></code> gives the points that a click at each wavelength gives in the
+application, and <code class="docutils literal notranslate"><span class="pre">save_continuum_points</span></code> is <strong>Save Points</strong>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">points</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_continuum_points</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;spectra&quot;</span> <span class="o">/</span> <span class="s2">&quot;continuum_fit&quot;</span> <span class="o">/</span> <span class="s2">&quot;HH30_NIRSpec_points_custom_continuum.txt&quot;</span><span class="p">),</span>
+                                   <span class="n">flux_unit</span><span class="o">=</span><span class="n">nirspec</span><span class="o">.</span><span class="n">spectrum</span><span class="o">.</span><span class="n">unit</span><span class="p">)</span>
+<span class="n">custom</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">fit_custom_continuum</span><span class="p">(</span><span class="n">nirspec</span><span class="o">.</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">nirspec</span><span class="o">.</span><span class="n">spectrum</span><span class="p">,</span> <span class="n">points</span><span class="p">)</span>
 
-<span class="n">ax</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">cube</span><span class="p">,</span> <span class="n">continuum</span><span class="o">=</span><span class="n">custom</span><span class="p">)</span>
+<span class="n">ax</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">nirspec</span><span class="p">,</span> <span class="n">continuum</span><span class="o">=</span><span class="n">custom</span><span class="p">)</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+
+<span class="c1"># Clicks at the wavelengths of the points give the same points.</span>
+<span class="n">clicked</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">select_continuum_points</span><span class="p">(</span><span class="n">nirspec</span><span class="o">.</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">nirspec</span><span class="o">.</span><span class="n">spectrum</span><span class="p">,</span> <span class="p">[</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">points</span><span class="p">])</span>
+<span class="n">api</span><span class="o">.</span><span class="n">save_continuum_points</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;points.txt&quot;</span><span class="p">),</span> <span class="n">clicked</span><span class="p">,</span> <span class="n">flux_unit</span><span class="o">=</span><span class="n">nirspec</span><span class="o">.</span><span class="n">spectrum</span><span class="o">.</span><span class="n">unit</span><span class="p">)</span>
+<span class="n">points_back</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_continuum_points</span><span class="p">(</span><span class="n">out</span><span class="p">(</span><span class="s2">&quot;points.txt&quot;</span><span class="p">),</span> <span class="n">flux_unit</span><span class="o">=</span><span class="n">nirspec</span><span class="o">.</span><span class="n">spectrum</span><span class="o">.</span><span class="n">unit</span><span class="p">)</span>
 </pre></div>
 </div>
 <p><strong>Saving continuum cubes</strong></p>
-<p><code class="docutils literal notranslate"><span class="pre">save_continuum_cubes</span></code> does the same as the <strong>Save Continuum Cubes</strong> button. Without
-<code class="docutils literal notranslate"><span class="pre">anchor_wavelengths</span></code> it uses the automatic fit at every pixel. With them it uses the custom method: the
-wavelengths of the points that you would click in the GUI. The function returns the number of pixels that
-have data but got no continuum. Each call takes about 15 seconds. It uses several processes, so a script
-needs an <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">__name__</span> <span class="pre">==</span> <span class="pre">&quot;__main__&quot;:</span></code> guard on Windows and macOS. A notebook does not need it.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">api</span><span class="o">.</span><span class="n">save_continuum_cubes</span><span class="p">(</span><span class="n">cube</span><span class="p">,</span> <span class="n">out</span><span class="p">(</span><span class="s2">&quot;continuum.fits&quot;</span><span class="p">),</span> <span class="n">out</span><span class="p">(</span><span class="s2">&quot;contsub.fits&quot;</span><span class="p">))</span>
+<p><code class="docutils literal notranslate"><span class="pre">save_continuum_cubes</span></code> does the same as the <strong>Pixel-by-Pixel</strong> window. Without <code class="docutils literal notranslate"><span class="pre">anchor_wavelengths</span></code>, it
+uses the automatic fit at every pixel. With them, it uses the custom method. Give the wavelengths of the
+points that you want to click. <code class="docutils literal notranslate"><span class="pre">region_mask</span></code> limits the fit to a region, as the <strong>Left</strong> and <strong>Right</strong> tabs
+do. The function returns the number of pixels that have data but get no continuum.
+This example uses the MIRI cube.
+Each call takes about 15 seconds. It uses several processes, so a script needs an
+<code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">__name__</span> <span class="pre">==</span> <span class="pre">&quot;__main__&quot;:</span></code> guard on Windows and macOS. A notebook does not need it.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">cube</span> <span class="o">=</span> <span class="n">api</span><span class="o">.</span><span class="n">load_cube</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">DATA</span> <span class="o">/</span> <span class="s2">&quot;cubes/MIRI/HH30/jw01282-c1024_t029_miri_ch1-long_s3d.fits&quot;</span><span class="p">))</span>
+<span class="n">wavelength</span><span class="p">,</span> <span class="n">flux</span> <span class="o">=</span> <span class="n">cube</span><span class="o">.</span><span class="n">wavelength</span><span class="p">,</span> <span class="n">cube</span><span class="o">.</span><span class="n">spectrum</span>
+
+<span class="n">anchor_wavelengths</span> <span class="o">=</span> <span class="p">[</span><span class="mf">6.60</span><span class="p">,</span> <span class="mf">6.75</span><span class="p">,</span> <span class="mf">6.85</span><span class="p">,</span> <span class="mf">6.97</span><span class="p">,</span> <span class="mf">7.15</span><span class="p">,</span> <span class="mf">7.40</span><span class="p">,</span> <span class="mf">7.60</span><span class="p">]</span>
+<span class="n">api</span><span class="o">.</span><span class="n">save_continuum_cubes</span><span class="p">(</span><span class="n">cube</span><span class="p">,</span> <span class="n">out</span><span class="p">(</span><span class="s2">&quot;continuum.fits&quot;</span><span class="p">),</span> <span class="n">out</span><span class="p">(</span><span class="s2">&quot;contsub.fits&quot;</span><span class="p">))</span>
 <span class="n">api</span><span class="o">.</span><span class="n">save_continuum_cubes</span><span class="p">(</span><span class="n">cube</span><span class="p">,</span> <span class="n">out</span><span class="p">(</span><span class="s2">&quot;continuum_custom.fits&quot;</span><span class="p">),</span> <span class="n">out</span><span class="p">(</span><span class="s2">&quot;contsub_custom.fits&quot;</span><span class="p">),</span> <span class="n">anchor_wavelengths</span><span class="o">=</span><span class="n">anchor_wavelengths</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><strong>Tips for Better Continuum Fits</strong></p>
-<ul class="simple">
-<li><p>If too much continuum is being subtracted, increase <code class="docutils literal notranslate"><span class="pre">sigma_threshold</span></code></p></li>
-<li><p>If not enough continuum is being subtracted, decrease <code class="docutils literal notranslate"><span class="pre">sigma_threshold</span></code></p></li>
-<li><p>For noisy data, increase <code class="docutils literal notranslate"><span class="pre">iterations</span></code> for more refinement</p></li>
-<li><p>Adjust <code class="docutils literal notranslate"><span class="pre">window_size</span></code> based on the width of spectral features (wider features = larger window)</p></li>
-</ul>
 </section>
 </section>
 
@@ -289,7 +353,7 @@ needs an <code class="docutils literal notranslate"><span class="pre">if</span> 
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
         <a href="gaussian_fitting_cube.html" class="btn btn-neutral float-left" title="Pixel-by-Pixel Cube Fitting" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="flux_extraction.html" class="btn btn-neutral float-right" title="Flux Extraction" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="multi_gaussian_fit.html" class="btn btn-neutral float-right" title="Multi-Gaussian Fit" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

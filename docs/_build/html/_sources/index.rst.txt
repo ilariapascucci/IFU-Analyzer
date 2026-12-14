@@ -1,9 +1,10 @@
 IFU Analyzer Documentation
 ==========================
 
-Welcome to the **IFU Analyzer** documentation! IFU Analyzer is an interactive Python tool for visualizing and analyzing Integral Field Unit (IFU) spectroscopic data from various astronomical instruments including MUSE, MIRI, and NIRSpec.
+**IFU Analyzer** is an interactive Python application. It shows and analyzes Integral Field Unit (IFU)
+spectroscopic data from MUSE, MIRI, and NIRSpec.
 
-This comprehensive documentation covers everything you need to get started, use the application effectively, and perform advanced analysis on your IFU data.
+This documentation tells you how to install the application, how to use it, and how to analyze your data.
 
 .. toctree::
    :maxdepth: 2
@@ -17,12 +18,6 @@ This comprehensive documentation covers everything you need to get started, use 
    :caption: User Guide
 
    user_guide/index
-
-.. toctree::
-   :maxdepth: 2
-   :caption: Features & Analysis
-
-   features
 
 .. toctree::
    :maxdepth: 2
@@ -42,4 +37,3 @@ Search
 * :ref:`genindex`
 * :ref:`modindex`
 * :ref:`search`
-

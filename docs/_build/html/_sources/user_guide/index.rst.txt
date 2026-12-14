@@ -2,17 +2,17 @@
 User Guide
 ==========
 
-The User Guide provides comprehensive, task-oriented documentation for using IFU Analyzer.
+The User Guide tells you how to do each task in IFU Analyzer.
 
-Whether you're just starting out or looking for specific features, this section covers:
+It covers:
 
-- What the different panels and buttons do
+- The function of each panel and button
 - How to load and explore your data
-- Common analysis workflows
-- Advanced visualization options
-- Exporting your results
+- The usual analysis procedures
+- The display options
+- How to export your results
 
-Choose a topic below to get started, or read through sequentially for a complete overview.
+Select a topic below, or read the pages in order.
 
 .. toctree::
    :maxdepth: 2
@@ -25,8 +25,10 @@ Choose a topic below to get started, or read through sequentially for a complete
    gaussian_fitting_1d
    gaussian_fitting_cube
    continuum_subtraction
-   flux_extraction
+   multi_gaussian_fit
+   flux_map
    rotational_diagram
-   exporting_data
+   1d_spectrum
    2d_viewer
+   exporting_data
    api_tutorial

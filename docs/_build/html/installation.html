@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Installation &mdash; IFU Analyzer 1.0 documentation</title>
+  <title>Installation &mdash; IFU Analyzer 0.1.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/custom.css?v=d667c02a" />
@@ -14,9 +14,10 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=f2a433a1"></script>
+      <script src="_static/documentation_options.js?v=01f34227"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="_static/new_tab_images.js?v=f266e49b"></script>
     <script src="_static/js/theme.js"></script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
@@ -48,11 +49,13 @@
 <li class="toctree-l1"><a class="reference internal" href="introduction.html">Introduction</a></li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Installation</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#prerequisites">Prerequisites</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#getting-started">Getting Started</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="#step-0-recommended-create-an-isolated-environment">Step 0 (Recommended): Create an Isolated Environment</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#two-ways-to-install">Two Ways to Install</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#install-with-pip">Install with pip</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#install-from-a-copy-of-the-repository">Install from a Copy of the Repository</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#download-the-repository">1. Download the Repository</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#install-required-packages">2. Install Required Packages</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#launch-the-application">3. Launch the Application</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#create-the-environment">2. Create the Environment</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#install-the-required-packages">3. Install the Required Packages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#start-the-application">4. Start the Application</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#updating-ifu-analyzer">Updating IFU Analyzer</a></li>
@@ -65,10 +68,6 @@
 <p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="user_guide/index.html">User Guide</a></li>
-</ul>
-<p class="caption" role="heading"><span class="caption-text">Features &amp; Analysis</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="features.html">Features</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
@@ -110,93 +109,117 @@
 <h1>Installation<a class="headerlink" href="#installation" title="Link to this heading"></a></h1>
 <section id="prerequisites">
 <h2>Prerequisites<a class="headerlink" href="#prerequisites" title="Link to this heading"></a></h2>
-<p>Before installing IFU Analyzer, you need:</p>
+<p>Before you install IFU Analyzer, you need:</p>
 <ul class="simple">
-<li><p><strong>Python</strong>: 3.12 only. The pinned versions in <code class="docutils literal notranslate"><span class="pre">requirements.txt</span></code> are tested on 3.12.
-Python 3.11 and 3.13 fail at the install step. If you do not have 3.12, use Conda (Step 0 below).</p></li>
-<li><p><strong>Conda</strong> (recommended): Installs Python 3.12 for you, in a separate environment</p></li>
-<li><p><strong>Git</strong> (recommended): To clone the repository and to get updates</p></li>
-<li><p><strong>Operating System</strong>: Windows, macOS, or Linux</p></li>
+<li><p><strong>Python</strong>: 3.13</p></li>
+<li><p><strong>Conda</strong>: Conda installs Python 3.13 for you in a separate environment. If you do not have Conda, install
+Miniconda</p></li>
+<li><p><strong>Git</strong>: Git installs the application with pip, or clones the repository and gets updates</p></li>
+<li><p><strong>Operating system</strong>: Windows, macOS, or Linux</p></li>
 </ul>
 </section>
-<section id="getting-started">
-<h2>Getting Started<a class="headerlink" href="#getting-started" title="Link to this heading"></a></h2>
-<p><strong>Important</strong>: IFU Analyzer requires specific versions of packages to avoid compatibility issues.
-Creating a dedicated environment (via conda or <code class="docutils literal notranslate"><span class="pre">venv</span></code>) is strongly recommended.</p>
-<section id="step-0-recommended-create-an-isolated-environment">
-<h3>Step 0 (Recommended): Create an Isolated Environment<a class="headerlink" href="#step-0-recommended-create-an-isolated-environment" title="Link to this heading"></a></h3>
-<p>Creating a dedicated environment before installing anything keeps IFU Analyzer’s
-dependencies separate from your system Python. Pick one:</p>
-<p><strong>Option A: Conda</strong> (recommended)</p>
-<p>Conda installs Python 3.12 for you. You do not need to change the Python on your computer.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>conda<span class="w"> </span>create<span class="w"> </span>-n<span class="w"> </span>ifu-analyzer<span class="w"> </span><span class="nv">python</span><span class="o">=</span><span class="m">3</span>.12
-conda<span class="w"> </span>activate<span class="w"> </span>ifu-analyzer
-</pre></div>
-</div>
-<p><strong>Option B: venv</strong> (Python 3.12 must already be installed; activation differs by platform)</p>
-<p><em>Windows:</em></p>
-<div class="highlight-bat notranslate"><div class="highlight"><pre><span></span>python -m venv venv
-venv\Scripts\activate
-</pre></div>
-</div>
-<p><em>macOS / Linux:</em></p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python3<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>venv
-<span class="nb">source</span><span class="w"> </span>venv/bin/activate
-</pre></div>
-</div>
+<section id="two-ways-to-install">
+<h2>Two Ways to Install<a class="headerlink" href="#two-ways-to-install" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><strong>pip</strong>: Use this to run the application, and to use the API from your own scripts and notebooks</p></li>
+<li><p><strong>A copy of the repository</strong>: Use this if you also want the sample cubes and the documentation</p></li>
+</ul>
+<p><strong>Important</strong>: IFU Analyzer needs specific versions of its packages. Install it in its own Conda
+environment. Then these versions do not change your other projects.</p>
 </section>
+<section id="install-with-pip">
+<h2>Install with pip<a class="headerlink" href="#install-with-pip" title="Link to this heading"></a></h2>
+<p>Git must be on your computer (see <em>Download the Repository</em> below). Create a new environment, then install
+the application:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>conda<span class="w"> </span>create<span class="w"> </span>-n<span class="w"> </span>ifu-analyzer<span class="w"> </span><span class="nv">python</span><span class="o">=</span><span class="m">3</span>.13
+conda<span class="w"> </span>activate<span class="w"> </span>ifu-analyzer
+pip<span class="w"> </span>install<span class="w"> </span>git+https://github.com/ilariapascucci/IFU-Analyzer
+</pre></div>
+</div>
+<p>Start the application:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>ifu-analyzer
+</pre></div>
+</div>
+<p>The command works in any folder, but only in the environment where you installed the application. In each new
+terminal, activate that environment first. If you do not, the terminal does not find the command:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>conda<span class="w"> </span>activate<span class="w"> </span>ifu-analyzer
+ifu-analyzer
+</pre></div>
+</div>
+<p>You can also use the API in this environment, from any folder. <code class="docutils literal notranslate"><span class="pre">from</span> <span class="pre">cube_explorer</span> <span class="pre">import</span> <span class="pre">api</span></code> works in
+<code class="docutils literal notranslate"><span class="pre">python</span></code>, in your scripts, and in notebooks. For a notebook, select the <code class="docutils literal notranslate"><span class="pre">ifu-analyzer</span></code> environment as its
+kernel. A pip installation does not include the sample cubes or the documentation.</p>
+<p>The application does not tell you about new versions, and it does not update itself. To update, activate the
+environment and run these two commands. The first command gets the newest code. The second command updates
+each library whose required version changed. <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">--upgrade</span></code> alone can keep the old code without a
+message, if the version number of the application did not change.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>--upgrade<span class="w"> </span>--force-reinstall<span class="w"> </span>--no-deps<span class="w"> </span>git+https://github.com/ilariapascucci/IFU-Analyzer
+pip<span class="w"> </span>install<span class="w"> </span>git+https://github.com/ilariapascucci/IFU-Analyzer
+</pre></div>
+</div>
+<p>To see your version, for example when you report a problem, run <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">show</span> <span class="pre">ifu-analyzer</span></code> in the
+environment.</p>
+<p>To remove the application, delete the environment. The downloaded HITRAN lines stay in the folder
+<code class="docutils literal notranslate"><span class="pre">.ifu-analyzer</span></code> in your home folder until you delete it. The folder is hidden on macOS and Linux. In the
+macOS Finder, press Command+Shift+Period to see it.</p>
+</section>
+<section id="install-from-a-copy-of-the-repository">
+<h2>Install from a Copy of the Repository<a class="headerlink" href="#install-from-a-copy-of-the-repository" title="Link to this heading"></a></h2>
 <section id="download-the-repository">
 <h3>1. Download the Repository<a class="headerlink" href="#download-the-repository" title="Link to this heading"></a></h3>
-<p>Option A: Using Git (recommended, because it lets you get updates)</p>
+<p>Option A: Use Git. This is recommended, because Git lets you get updates.</p>
 <ol class="arabic">
-<li><p>Install Git, if it is not on your computer yet:</p>
+<li><p>If Git is not on your computer, install it:</p>
 <ul class="simple">
 <li><p><strong>macOS:</strong> <code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">git</span></code></p></li>
 <li><p><strong>Windows:</strong> download the installer from <a class="reference external" href="https://git-scm.com">https://git-scm.com</a></p></li>
 <li><p><strong>Linux:</strong> use your package manager, for example <code class="docutils literal notranslate"><span class="pre">sudo</span> <span class="pre">apt</span> <span class="pre">install</span> <span class="pre">git</span></code></p></li>
 </ul>
 </li>
-<li><p>Go to the folder where you want the <code class="docutils literal notranslate"><span class="pre">IFU-Analyzer</span></code> folder to be created. Then clone the repository:</p>
+<li><p>Go to the folder where you want the <code class="docutils literal notranslate"><span class="pre">IFU-Analyzer</span></code> folder. Then clone the repository:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/ilariapascucci/IFU-Analyzer.git
 <span class="nb">cd</span><span class="w"> </span>IFU-Analyzer
 </pre></div>
 </div>
-<p>After the clone, you are on the <code class="docutils literal notranslate"><span class="pre">main</span></code> branch.</p>
-</li>
-<li><p>To switch to a different branch, run:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>git<span class="w"> </span>checkout<span class="w"> </span>&lt;branch-name&gt;
-</pre></div>
-</div>
 </li>
 </ol>
-<p>Option B: Download ZIP file</p>
+<p>Option B: Download a ZIP file.</p>
 <ul class="simple">
 <li><p>Go to <a class="reference external" href="https://github.com/ilariapascucci/IFU-Analyzer">https://github.com/ilariapascucci/IFU-Analyzer</a></p></li>
-<li><p>Click “Code” → “Download ZIP”</p></li>
+<li><p>Click “Code”, then “Download ZIP”</p></li>
 <li><p>Extract the ZIP file</p></li>
-<li><p>Open a terminal/command prompt in the extracted folder</p></li>
+<li><p>Open a terminal or command prompt in the extracted folder</p></li>
 </ul>
 <p>A ZIP download cannot update itself. To get a newer version, download the ZIP file again.</p>
 </section>
-<section id="install-required-packages">
-<h3>2. Install Required Packages<a class="headerlink" href="#install-required-packages" title="Link to this heading"></a></h3>
-<p>From the IFU-Analyzer folder, run:</p>
+<section id="create-the-environment">
+<h3>2. Create the Environment<a class="headerlink" href="#create-the-environment" title="Link to this heading"></a></h3>
+<p>Conda installs Python 3.13 for you. You do not need to change the Python on your computer.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>conda<span class="w"> </span>create<span class="w"> </span>-n<span class="w"> </span>ifu-analyzer<span class="w"> </span><span class="nv">python</span><span class="o">=</span><span class="m">3</span>.13
+conda<span class="w"> </span>activate<span class="w"> </span>ifu-analyzer
+</pre></div>
+</div>
+</section>
+<section id="install-the-required-packages">
+<h3>3. Install the Required Packages<a class="headerlink" href="#install-the-required-packages" title="Link to this heading"></a></h3>
+<p>In that environment, go to the IFU-Analyzer folder and run:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>requirements.txt
 </pre></div>
 </div>
-<p>This installs all dependencies needed to run IFU Analyzer. It can take several minutes.</p>
+<p>This command installs all the packages that IFU Analyzer needs. It can take several minutes.</p>
 </section>
-<section id="launch-the-application">
-<h3>3. Launch the Application<a class="headerlink" href="#launch-the-application" title="Link to this heading"></a></h3>
+<section id="start-the-application">
+<h3>4. Start the Application<a class="headerlink" href="#start-the-application" title="Link to this heading"></a></h3>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>main.py
 </pre></div>
 </div>
-<p>A window should open. You’re ready to use IFU Analyzer!</p>
+<p>The main window opens.</p>
 </section>
 </section>
 <section id="updating-ifu-analyzer">
 <h2>Updating IFU Analyzer<a class="headerlink" href="#updating-ifu-analyzer" title="Link to this heading"></a></h2>
-<p>If you cloned the repository with Git, get the latest version each time before you run the program:</p>
+<p>For a pip installation, see <em>Install with pip</em> above.</p>
+<p>If you cloned the repository with Git, get the latest version before you run the application:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">cd</span><span class="w"> </span>IFU-Analyzer
 git<span class="w"> </span>pull
 </pre></div>
@@ -206,37 +229,39 @@ git<span class="w"> </span>pull
 </section>
 <section id="using-your-data">
 <h2>Using Your Data<a class="headerlink" href="#using-your-data" title="Link to this heading"></a></h2>
-<p>IFU Analyzer accepts FITS files from supported instruments:</p>
+<p>IFU Analyzer reads FITS files from these instruments:</p>
 <ul class="simple">
 <li><p><strong>MUSE</strong> (VLT): 3D spectral cubes</p></li>
-<li><p><strong>MIRI</strong> (JWST): Mid-infrared cubes</p></li>
-<li><p><strong>NIRSpec</strong> (JWST): Near-infrared data</p></li>
+<li><p><strong>MIRI</strong> (JWST): mid-infrared cubes</p></li>
+<li><p><strong>NIRSpec</strong> (JWST): near-infrared data</p></li>
 </ul>
 <p>To load data:</p>
 <ol class="arabic simple">
-<li><p>Click <strong>Open FITS</strong> at the top of the window</p></li>
-<li><p>Select your .fits file</p></li>
-<li><p>The application will auto-detect the instrument type</p></li>
+<li><p>Click <strong>Load Cube</strong> at the top of the window</p></li>
+<li><p>Select your <code class="docutils literal notranslate"><span class="pre">.fits</span></code> file</p></li>
 </ol>
-<p>For organizing your data, create a <code class="docutils literal notranslate"><span class="pre">data/</span></code> folder in the IFU-Analyzer directory.</p>
+<p>The application then finds the instrument.</p>
 </section>
 <section id="common-issues">
 <h2>Common Issues<a class="headerlink" href="#common-issues" title="Link to this heading"></a></h2>
-<p>Check the FAQ or user guide for help.</p>
-<p><strong>Quick fixes:</strong></p>
+<p>See also the FAQ and the user guide.</p>
 <ul class="simple">
-<li><p><strong>Module not found</strong>: Make sure you’re in the correct folder and ran <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">-r</span> <span class="pre">requirements.txt</span></code></p></li>
-<li><p><strong>Import error</strong>: Verify that Python 3.12 is installed: <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">--version</span></code></p></li>
-<li><p><strong>Window won’t open</strong>: Check that all packages installed successfully</p></li>
-<li><p><strong>App not reading the file</strong>: Make sure the FITS file is from one of the three supported instruments (MUSE, MIRI, or NIRSpec) and that its header includes the <code class="docutils literal notranslate"><span class="pre">INSTRUME</span></code> or <code class="docutils literal notranslate"><span class="pre">TELESCOP</span></code> keyword IFU Analyzer uses to auto-detect the instrument. Files without a recognized keyword, or from other instruments, won’t load.</p></li>
+<li><p><strong>Command or module not found</strong>: Activate the environment: <code class="docutils literal notranslate"><span class="pre">conda</span> <span class="pre">activate</span> <span class="pre">ifu-analyzer</span></code>. If you use a
+copy of the repository, make sure that you are in its folder. Also make sure that you ran
+<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">-r</span> <span class="pre">requirements.txt</span></code></p></li>
+<li><p><strong>Import error</strong>: Make sure that the environment has Python 3.13: <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">--version</span></code></p></li>
+<li><p><strong>The window does not open</strong>: Make sure that all the packages installed without errors</p></li>
+<li><p><strong>The application does not read the file</strong>: Make sure that the file is from MUSE, MIRI, or NIRSpec. The
+header must include the <code class="docutils literal notranslate"><span class="pre">INSTRUME</span></code> or <code class="docutils literal notranslate"><span class="pre">TELESCOP</span></code> keyword, which the application uses to find the
+instrument. The application does not load a file without a known keyword</p></li>
 </ul>
 </section>
 <section id="next-steps">
 <h2>Next Steps<a class="headerlink" href="#next-steps" title="Link to this heading"></a></h2>
 <ol class="arabic simple">
-<li><p>Start the application: <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">main.py</span></code></p></li>
-<li><p>Explore <a class="reference internal" href="user_guide/index.html"><span class="doc">User Guide</span></a> for features and tutorials</p></li>
-<li><p>Load your first data file!</p></li>
+<li><p>Start the application: <code class="docutils literal notranslate"><span class="pre">ifu-analyzer</span></code>, or <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">main.py</span></code> from a copy of the repository</p></li>
+<li><p>Read the <a class="reference internal" href="user_guide/index.html"><span class="doc">User Guide</span></a></p></li>
+<li><p>Load your first data file</p></li>
 </ol>
 </section>
 </section>

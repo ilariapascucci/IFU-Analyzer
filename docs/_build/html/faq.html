@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FAQ &mdash; IFU Analyzer 1.0 documentation</title>
+  <title>FAQ &mdash; IFU Analyzer 0.1.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/custom.css?v=d667c02a" />
@@ -14,9 +14,10 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=f2a433a1"></script>
+      <script src="_static/documentation_options.js?v=01f34227"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="_static/new_tab_images.js?v=f266e49b"></script>
     <script src="_static/js/theme.js"></script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
@@ -51,10 +52,6 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="user_guide/index.html">User Guide</a></li>
 </ul>
-<p class="caption" role="heading"><span class="caption-text">Features &amp; Analysis</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="features.html">Features</a></li>
-</ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="reference/api.html">API Reference</a></li>
@@ -63,8 +60,8 @@
 <ul class="current">
 <li class="toctree-l1 current"><a class="current reference internal" href="#">FAQ</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#getting-started">Getting Started</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#data-files">Data &amp; Files</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#still-cannot-find-answer">Still Cannot Find Answer?</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#data-and-files">Data and Files</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#problems">Problems</a></li>
 </ul>
 </li>
 </ul>
@@ -97,61 +94,47 @@
              
   <section id="faq">
 <h1>FAQ<a class="headerlink" href="#faq" title="Link to this heading"></a></h1>
-<p>Frequently Asked Questions about IFU Analyzer.</p>
 <section id="getting-started">
 <h2>Getting Started<a class="headerlink" href="#getting-started" title="Link to this heading"></a></h2>
-<p><strong>Q: I just installed IFU Analyzer. Where do I start?</strong></p>
-<p>A: Follow these steps:</p>
+<p><strong>I installed IFU Analyzer. Where do I start?</strong></p>
 <ol class="arabic simple">
-<li><p>See <a class="reference internal" href="installation.html"><span class="doc">Installation</span></a> for setup</p></li>
-<li><p>Install sample data (or find your own FITS cube)</p></li>
-<li><p>Launch the application: <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">main.py</span></code></p></li>
-<li><p>Click <strong>Open FITS</strong> to load your first data cube</p></li>
-<li><p>Explore the interface and refer to <a class="reference internal" href="user_guide/index.html"><span class="doc">User Guide</span></a> for tutorials</p></li>
+<li><p>Start the application: <code class="docutils literal notranslate"><span class="pre">ifu-analyzer</span></code> after a pip installation, or <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">main.py</span></code> from a copy of the
+repository (<a class="reference internal" href="installation.html"><span class="doc">Installation</span></a>)</p></li>
+<li><p>Click <strong>Load Cube</strong>, and select your cube or a sample cube in <code class="docutils literal notranslate"><span class="pre">docs_data/cubes/</span></code></p></li>
+<li><p>Follow the <a class="reference internal" href="user_guide/index.html"><span class="doc">User Guide</span></a></p></li>
 </ol>
-<p><strong>Q: What FITS data can I use?</strong></p>
-<p>A: Any standard FITS cube with:</p>
+<p><strong>Which data can I use?</strong></p>
+<p>Data from MUSE, MIRI, and NIRSpec:</p>
 <ul class="simple">
-<li><p>2D or 3D data (images or cubes)</p></li>
-<li><p>Wavelength calibration (FITS header keywords)</p></li>
-<li><p>Valid coordinate system (optional but useful)</p></li>
+<li><p>3D cubes in the main window (<a class="reference internal" href="user_guide/loading_data.html"><span class="doc">Loading Data</span></a>)</p></li>
+<li><p>One spectrum from a text file or a 1D FITS table (<a class="reference internal" href="user_guide/1d_spectrum.html"><span class="doc">1D Spectra</span></a>)</p></li>
+<li><p>2D images in the 2D viewer (<a class="reference internal" href="user_guide/2d_viewer.html"><span class="doc">2D FITS Dual Image Viewer</span></a>)</p></li>
 </ul>
-<p>Confirmed supported instruments: MUSE, MIRI, NIRSpec.</p>
+<p>The RA and Dec tools need complete sky coordinates in the header.</p>
 </section>
-<section id="data-files">
-<h2>Data &amp; Files<a class="headerlink" href="#data-files" title="Link to this heading"></a></h2>
-<p><strong>Q: Where do I find example data?</strong></p>
-<p>A: IFU Analyzer doesn’t include sample data. You’ll need to:</p>
+<section id="data-and-files">
+<h2>Data and Files<a class="headerlink" href="#data-and-files" title="Link to this heading"></a></h2>
+<p><strong>Where do I find example data?</strong></p>
+<p>The repository has JWST cubes of HH 30 (MIRI and NIRSpec) in <code class="docutils literal notranslate"><span class="pre">docs_data/cubes/</span></code>, with line lists and saved
+results. <code class="docutils literal notranslate"><span class="pre">docs_data/README.md</span></code> describes them. A pip installation does not include them: download or clone the
+repository.</p>
+<p><strong>How large can a cube be?</strong></p>
+<p>The memory of your computer sets the limit.</p>
+<p><strong>Why does my cube not open?</strong></p>
+<p>The error message gives the reason. Frequent causes:</p>
 <ul class="simple">
-<li><p>Use your own observational data</p></li>
-<li><p>Download public data</p></li>
-<li><p>Ensure it’s in FITS format</p></li>
+<li><p>The application cannot find the instrument in the header. It reads MUSE, MIRI, and NIRSpec files</p></li>
+<li><p>The file holds a 2D image, not a cube. Open it in the 2D viewer</p></li>
 </ul>
-<p><strong>Q: How large can cubes be?</strong></p>
-<p>A: Practically limited by your computer’s RAM.</p>
-<p><strong>Q: I get an error opening a file. What’s wrong?</strong></p>
-<p>A: Try:</p>
-<ol class="arabic simple">
-<li><p>Verify file is valid FITS</p></li>
-<li><p>Check FITS header is valid</p></li>
-</ol>
-<p><strong>Q: Why is cube fitting so slow?</strong></p>
-<p>A: Large cubes are slow because:</p>
-<ul class="simple">
-<li><p>Many pixels to process</p></li>
-<li><p>Complex fitting at each pixel</p></li>
-<li><p>Solution: Use fewer cores, smaller wavelength range, or subset region</p></li>
-</ul>
+<p><strong>Why is the fit of a whole cube slow?</strong></p>
+<p>The application fits each pixel. To make it faster, use a narrower fit window, or fewer lines for a flux map.
+The application already uses several processor cores.</p>
 </section>
-<section id="still-cannot-find-answer">
-<h2>Still Cannot Find Answer?<a class="headerlink" href="#still-cannot-find-answer" title="Link to this heading"></a></h2>
-<ol class="arabic simple">
-<li><p>Check the FAQ section or documentation guides</p></li>
-<li><p>Check related user guide sections</p></li>
-<li><p>Try online documentation</p></li>
-<li><p>File an issue on project repository</p></li>
-<li><p>Contact development team</p></li>
-</ol>
+<section id="problems">
+<h2>Problems<a class="headerlink" href="#problems" title="Link to this heading"></a></h2>
+<p>If this guide does not answer your question, open an issue on the
+<a class="reference external" href="https://github.com/ilariapascucci/IFU-Analyzer/issues">GitHub repository</a>. Include the error message and the
+steps that cause it.</p>
 </section>
 </section>
 
