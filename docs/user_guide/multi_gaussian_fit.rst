@@ -66,7 +66,7 @@ To use your own lines, or when you cannot connect to HITRAN, click **Import Line
 
 The application keeps only the lines between **λ min** and **λ max**. These lines must be of one species. A
 CSV file with more than one species in the range is not accepted. For a ``.par`` or ``.lst`` file with more
-than one species, the application asks you to select one.
+than one species, the application asks you to select one. Unzip a HITEMP file before you load it.
 
 The Lines on the Spectrum
 -------------------------
@@ -108,7 +108,12 @@ with the same lines, contaminating lines, tab, spectrum, and continuum, the appl
 results.
 
 **Save Fit** and **Save Parameters** in the results window write the fit to text files. **Load Fits**, in the
-**Lines & Fit** group, shows a saved fit again. It does not fit again.
+**Lines & Fit** group, shows a saved fit again. It does not fit again. The rules of
+:doc:`gaussian_fitting_1d` for saved files apply.
+
+The baseline column of this file is the continuum that was subtracted before the fit. The fit also has a local
+line (an offset and a slope) in each group of lines, so the fit column can be lower than the baseline column.
+The plot draws the baseline that the fit used: the continuum plus the local line.
 
 .. figure:: ../_static/multigaussian_contam_lines.png
    :alt: 74 fitted CO v=1→0 Gaussians on a NIRSpec spectrum, with eight H2 contaminants in grey

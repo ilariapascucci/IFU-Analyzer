@@ -142,7 +142,21 @@ Saving and Loading a Fit
 **Save Fit...** in the results window writes the spectrum, the fit, the baseline, the markers, and the fitted
 parameters to a text file. **Save Parameters...** writes the parameters as a table. **Load Fit**, in the
 **Gaussian Fit** group, shows a saved fit again with its markers. It does not fit again. The spectrum must
-have the same wavelengths as the fit.
+have the same wavelengths as the fit. If no spectrum is open, **Load Fit** first loads the spectrum of the fit
+file.
+
+The data columns of a **Save Fit** file are the wavelength, the original spectrum, the fit, the original minus
+the fit, and the baseline. The fit and the difference are NaN where no line was fitted. The header lines say
+which continuum gave the baseline.
+
+**Load Fit** refuses a fit if the Doppler shift of the spectrum differs from the shift of the fit, and the
+message says so. A fit file from an older version has no parameters, so it cannot be loaded. A fit that an
+earlier version saved in MJy/sr cannot be loaded on a spectrum in Jy, so save the fit again.
+
+Each tab (Full, Left Region, Right Region) keeps its own fit curves. The plot shows only the fits of the
+spectrum that you see.
+
+If the Gaussian fit fails, make sure that the window has a positive peak above the baseline.
 
 .. _noise-region-1d:
 

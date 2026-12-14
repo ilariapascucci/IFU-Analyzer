@@ -27,6 +27,10 @@ that holds a 2D image. The two images can have different pixel scales and orient
 
 A file that holds only a cube does not load. Save a slice in the main window, then open that file.
 
+A label above each panel gives the instrument, what the map shows, and the file name. The text of the map comes
+from the ``DESC`` keyword of the HDU, or from ``PARAM`` (Gaussian maps), or from the HDU name. The application
+writes ``DESC`` in its saved slices, convolved images, flux maps, and rotational diagram maps.
+
 RA and Dec Grid
 ---------------
 
@@ -34,7 +38,11 @@ The grid is on when the header has complete sky coordinates. To hide or show it,
 The grid labels give RA and Dec as angles in degrees, arcminutes, and arcseconds.
 
 An image with incomplete sky coordinates shows in pixels, and a message tells you what is missing. The tools
-that need sky positions do not work with that image.
+that need sky positions do not work with that image: **Rotate**, **Shift**, **Save**, **Pair Superimposition**,
+and a contour from the other image.
+
+If the grid does not show, make sure that the **Grid** button is on, and that ``CTYPE1`` and ``CTYPE2`` in the
+header give an RA and Dec projection. The terminal shows why the application could not read the coordinates.
 
 Cursor and Statistics
 ---------------------
@@ -55,7 +63,8 @@ Header
 ------
 
 **Header** lists the keywords of the image. The window also lists every HDU of the file. If you select an HDU
-that holds a 2D image, the panel shows that image.
+that holds a 2D image, the panel shows that image. For example, select ``NCOL`` in a rotational diagram map file
+to see the column density.
 
 Image Rotation
 ==============
@@ -64,7 +73,9 @@ Image Rotation
 2. Set the **Angle** and the **Direction** (**Counter-Clockwise** or **Clockwise**)
 3. Click **Rotate**
 
-**Revert** puts the image back as you loaded it. A line under the statistics shows the total rotation.
+**Revert** puts the image back as you loaded it. It does not change a shift. A line under the statistics shows
+the total rotation in the shorter direction, so the angle is never more than 180°. A file with no record shows
+"Rotation: 0°".
 **Save FITS** records this angle in the header (``IFUAROT``, positive is clockwise), so the line shows it when
 you open the file again. The image needs complete sky coordinates.
 
@@ -179,7 +190,8 @@ Save Contour and Load Contour
 -----------------------------
 
 **Save Contour...** writes all the contours of the panel to one ``.txt`` or ``.csv`` file. The file does not
-keep the line colors.
+keep the line colors. If the image has no complete sky coordinates, the RA and Dec columns are empty, and a
+message says so.
 
 The values in the file are separated by commas:
 
@@ -206,7 +218,8 @@ before it, because the levels can have different units.
 
 **Load Contour...** reads such a file and asks for the line color. It puts the lines on the panel by their sky
 positions, so the image can have a different pixel grid. If the file or the panel has no sky coordinates, the
-application uses the saved pixel positions and tells you.
+application uses the saved pixel positions and tells you. You can save a loaded contour again. The new file has
+the positions on that panel.
 
 Superimposition
 ===============
@@ -238,7 +251,7 @@ lines.
    * - **Mode**
      - **Image** (a colormap) or **Contour** (lines). Row 1 is always an **Image**
    * - **Color**, **Line Style**, **Thickness**
-     - The lines of a **Contour** row
+     - The lines of a **Contour** row. The line style is solid, dashed, dotted, or dashdot
    * - **Levels (σ)**, **Sigma**
      - The levels of a **Contour** row, as in **Plot Contour**. The first levels are ``3, 5, 10``
    * - **Colormap**, **Scale**
@@ -256,7 +269,21 @@ Set **Rotation** in row 1. A positive angle is clockwise. The boxes of the other
 angle, because all layers turn together. The rotation turns only the picture, so no pixel value changes.
 
 **Shift RA** and **Shift Dec** move a layer in the picture only. The file and the pixel values do not change. A
-picture with a shift gives the values in its lower left corner.
+picture with a shift gives the values in its lower left corner. The values are angles on the sky: if you have a
+difference of two RA coordinates, multiply it by cos(Dec) first. If two images have an offset, compare their
+coordinate keywords with **Header**. A pointing offset between two instruments is corrected with these cells.
+On an image with north up, east is to the left. A shift in the table does not change Convolution or the
+rotational diagram.
+
+A new row starts with an **Alpha** of 1.0 for row 1, 0.5 for another **Image** row, and 0.8 for a **Contour**
+row. Each mode keeps its own value, and the value stays with the row when you move it. A lower **Alpha** on
+row 1 shows the white of the figure through it. In **Batch Superimposition**, row 1 starts with the ``magma``
+colormap and the other **Image** rows with ``hot``.
+
+A **Contour** row cannot become row 1. You also cannot remove row 1 while row 2 is a **Contour** row. The
+trash button at the end of a row removes it. A cell that a mode does not use shows a dash. A ``NaN`` pixel of an
+image is empty and shows the layer below it. The **Sigma** cell is not used when every level has ``%``. The
+**Rotation** value stays with row 1 when you move the rows.
 
 - In **Pair Superimposition**, each row can have a shift, also row 1. The cells start as the shift of the panel,
   and the value in the cell replaces it
@@ -265,7 +292,9 @@ picture with a shift gives the values in its lower left corner.
   The two add together, so do not type one correction in both places
 
 **View** shows the row on its own sky coordinates, with its **Alpha** and its shift, so all of its image shows.
-It does not use the field or the angle of row 1, except in the **View** of row 1.
+It does not use the field or the angle of row 1, except in the **View** of row 1. An **Image** row shows its
+image with its own colormap and scale. A **Contour** row shows only the lines on an empty frame. The pictures
+of **View** and **Produce** have RA and Dec labels, but no grid lines.
 
 **Produce** stops if a row has no sky area in common with row 1. **Produce** and **View** stop if a contour
 level is outside the data of its image.
@@ -282,7 +311,8 @@ Pair Superimposition
    from one of the two panels. Row 1 is always the **Left** image
 4. Click **Produce**. The picture opens in a new window. Its toolbar saves it
 
-The contours of the panels are not in the picture. To draw contour lines, use a **Contour** row. **Produce** and
+The contours, colormaps, and scales of the panels are not used in the picture. To draw contour lines, use a
+**Contour** row. A row cannot use a contour file. **Produce** and
 **View** use the images that the panels have when you click, so the table can stay open while you load another
 image.
 
@@ -321,7 +351,8 @@ Batch Superimposition
 
 1. Click **Batch Superimposition**
 2. Click **+ Add FITS Files** and select the files. Each file must be a 2D image with sky coordinates, and
-   becomes an **Image** row
+   becomes an **Image** row. A message names each file that is not added. A rotation from a panel is not used,
+   so save the rotated image as a FITS file first
 3. Set the rows. To draw a file as lines, change its **Mode** to **Contour**
 4. Click **Produce**. The picture opens in a new window. Its toolbar saves it
 
@@ -329,7 +360,8 @@ To draw one file as an image and as contours, add the file two times. The color 
 row 1.
 
 The **Colormap** list also has **Pure Red**, **Pure Green**, and **Pure Blue**, which go from black to one
-color. The layers mix by their **Alpha**, so a picture of three such layers is not a true RGB composite.
+color. **Reds**, **Greens**, and **Blues** are different: they go from near white to a dark shade. The layers
+mix by their **Alpha**, so a picture of three such layers is not a true RGB composite.
 
 Convolution
 ===========
@@ -358,7 +390,9 @@ Pair Convolution
 
 1. Load one image in each panel
 2. In the **Convolution** group, click **Pair Convolution**
-3. Check the table. It shows the wavelength, file, pixel scale, original PSF, and kernel width of each image
+3. Check the table. It shows the wavelength, file, pixel scale, original PSF, and kernel width of each image. It
+   marks the reference and gives the output grid. **Run Map** and **Convolve Maps** of the rotational diagram
+   show the same table
 4. Click **Convolve**. The result opens in a new window, with the flux audit under the map. The **Colormap**
    list and the **Scale** button change how the map looks
 5. To keep the result, click **Save FITS**. The file has the image and a ``COVERAGE`` extension
@@ -372,7 +406,28 @@ Batch Convolution
 4. Check the table, then click **Convolve**
 
 The ZIP file has one ``matched_<name>.fits`` file for each input, all on the same grid. The reference is not
-smoothed.
+smoothed. The result keeps the unit of the image that was convolved.
+
+Messages
+--------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Message
+     - What to do
+   * - **Unsupported Instrument**
+     - Use MIRI or NIRSpec images only
+   * - **Unsupported BUNIT**
+     - Use a flux per pixel or a surface brightness
+   * - **Missing Pixel Scale**
+     - The header needs a ``CDELT`` or ``CD`` pixel scale
+   * - **No Sky Overlap**
+     - Use images of the same field. **Batch Convolution** lists the pairs that share no sky, so you can remove
+       the file that is off the field
+   * - Same wavelength
+     - There is nothing to convolve
 
 The Flux Audit
 --------------
@@ -382,6 +437,7 @@ At the end, the application shows the output total divided by the input total:
 - A ratio near 1 (within about 1%) means that the flux is conserved
 - A lower ratio usually means that part of the image is outside the grid of the reference
 - A ratio near 0 means that the two images have almost no overlap
+- A small difference can also come from ``NaN`` pixels at the edge of an image
 
 How the Convolution Works
 -------------------------
@@ -462,7 +518,8 @@ of HH30, in ``docs_data/maps/area/``. The examples of a section continue the exa
 **Rotate and Save FITS**
 
 ``rotate_image`` turns the image and its sky coordinates together, as **Rotate** does. It turns
-counter-clockwise, as the window does at the start. Give ``clockwise=True`` for the other direction.
+counter-clockwise, as the window does at the start. Give ``clockwise=True`` for the other direction. It turns the
+image that you give it. If you give it a rotated image, the new angle adds to the angle in the header.
 ``save_image_fits`` is **Save FITS**.
 
 .. literalinclude:: ../_snippets/rotate_image.py

@@ -11,13 +11,14 @@ Before you install IFU Analyzer, you need:
 - **Conda**: Conda installs Python 3.13 for you in a separate environment. If you do not have Conda, install
   Miniconda
 - **Git**: Git installs the application with pip, or clones the repository and gets updates
-- **Operating system**: Windows, macOS, or Linux
+- **Computer**: 64-bit, with Windows, Linux (Intel or AMD processor), or macOS (Intel or Apple Silicon).
+  Linux on an ARM processor is not supported, because PyQt5 has no files for it
 
 Two Ways to Install
 ===================
 
 - **pip**: Use this to run the application, and to use the API from your own scripts and notebooks
-- **A copy of the repository**: Use this if you also want the sample cubes and the documentation
+- **A copy of the repository**: Use this if you also want the sample cubes
 
 **Important**: IFU Analyzer needs specific versions of its packages. Install it in its own Conda
 environment. Then these versions do not change your other projects.
@@ -50,7 +51,7 @@ terminal, activate that environment first. If you do not, the terminal does not 
 
 You can also use the API in this environment, from any folder. ``from cube_explorer import api`` works in
 ``python``, in your scripts, and in notebooks. For a notebook, select the ``ifu-analyzer`` environment as its
-kernel. A pip installation does not include the sample cubes or the documentation.
+kernel. A pip installation does not include the sample cubes.
 
 The application does not tell you about new versions, and it does not update itself. To update, activate the
 environment and run these two commands. The first command gets the newest code. The second command updates
@@ -120,7 +121,8 @@ In that environment, go to the IFU-Analyzer folder and run:
 
    pip install -r requirements.txt
 
-This command installs all the packages that IFU Analyzer needs. It can take several minutes.
+This command installs all the packages that IFU Analyzer needs. It can take several minutes. For an exact copy
+of the tested environment, install ``requirements-lock.txt`` instead.
 
 
 4. Start the Application
@@ -180,6 +182,15 @@ See also the FAQ and the user guide.
 - **The application does not read the file**: Make sure that the file is from MUSE, MIRI, or NIRSpec. The
   header must include the ``INSTRUME`` or ``TELESCOP`` keyword, which the application uses to find the
   instrument. The application does not load a file without a known keyword
+- **"Failed building wheel" for llvmlite or numba**: pip tried to build a package from source code. Run
+  ``python -m pip install --upgrade pip``. Make sure that ``python --version`` shows 3.13, then install again
+- **Older llvmlite and numba on an Intel Mac**: This is correct. The newest versions have no files for Intel
+  Macs
+- **"No matching distribution found for PyQt5" on Linux**: The computer has an ARM processor, which is not
+  supported
+- **Slow program on an Apple Silicon Mac**: Run ``python -c "import platform; print(platform.machine())"``. If
+  it shows ``x86_64``, conda runs under Rosetta. The application works, but a conda for Apple Silicon (for
+  example Miniforge) is faster
 
 
 Next Steps

@@ -17,7 +17,8 @@ This is the spectrum of a Left Region tab, without normalization:
 **Normalize**
 
 **Normalize** is one switch for all spectra. When it is on, the application divides every spectrum (Full,
-Left, Right) by the **peak of the Full spectrum**:
+Left, Right) by the **peak of the Full spectrum**. A normalized spectrum has no unit, so the y-axis says
+"Normalized flux":
 
 - On the Full tab, the peak of the spectrum becomes 1
 - On Left and Right, the values are relative to the peak of the Full spectrum. They show how much of the
@@ -133,7 +134,9 @@ entries. Nothing is removed. Set the check mark again to see the lines.
 The spectrum and the other line markers always show. A hidden group shows again when you add something to
 it, for example when you place a **Fit Left** marker.
 
-**Legend box**, at the end of the menu, hides only the box of the legend. The lines stay.
+**Legend box**, at the end of the menu, hides only the box of the legend. The lines stay. Each window keeps its
+own **Show** settings. The pixel-fit window of a Gaussian map and the fit windows of the rotational diagram
+have a **Legend** check box in the toolbar row of the plot.
 
 Saving a Spectrum
 =================
@@ -165,8 +168,14 @@ wavelength shift, and the continuum. Then the columns follow, separated by tabs:
    ...
 
 - **continuum** and **subtracted** have values only if the tab has a continuum. Without one, they are ``nan``
-- **plotted** is the spectrum as the plot shows it, with the subtraction and the normalization that are on
+- **plotted** is the spectrum as the plot shows it, with the subtraction and the normalization that are on. The
+  ``# Plotted`` line gives the steps and the number. A normalized column has no unit
 - A spectrum that you loaded with flux errors also has an error column
+
+The ``# Continuum`` line says which continuum the file used. For an automatic continuum, it lists the settings
+and the masked ranges (``mask_ranges``). For a custom continuum, a ``# Continuum points`` line also lists the
+points, so you can make the same curve again. The line says ``none`` if the tab has no continuum, and
+``unknown`` if the settings were not recorded.
 
 **Load Spectrum** reads the file again (:doc:`1d_spectrum`).
 

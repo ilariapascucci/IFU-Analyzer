@@ -60,7 +60,7 @@ Output Maps
 
 The **Display** list in the results window selects the map. The first part of a name is the species, for
 example "CO Flux". The two maps of contaminating lines show only when you loaded contaminating lines. A pixel
-with no detected line is NaN in the flux map.
+with no detected line is NaN in the flux map, and the statistics count only the detected pixels.
 
 .. figure:: ../_static/flux_map.png
    :alt: CO rovibrational flux map, showing a bright compact source

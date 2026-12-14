@@ -50,7 +50,13 @@ Click **Load Cube** and select your FITS file. The window shows:
 Click **Header** to see the FITS header, for example the data dimensions and the observation date.
 
 A MIRI or NIRSpec cube must have the ``CUNIT3`` keyword in its header. Without it, the wavelength unit is not
-known. A cube with no ``BUNIT`` keyword loads, but its values have no unit.
+known. A cube with no ``BUNIT`` keyword loads, but its values have no unit, and the application does not compute
+fluxes in CGS units. A cube does not load if all its values are NaN, or if its ``NAXIS3`` keyword does not
+agree with the data.
+
+The RA and Dec grid and the RA and Dec of the cursor need complete sky coordinates in the header. If a keyword
+is missing, a message names it, and the slices show in pixels. The application never fills a missing keyword
+with a default value.
 
 If the application cannot load the file, a message gives the reason, and the window does not change. The
 main window does not load a 1D spectrum or a 2D image. For a 1D spectrum, the message tells you to use
@@ -108,6 +114,13 @@ Replacing a File or Opening a New Window
 
 To load a second cube and keep the first cube, click the **New window** icon in the top bar. Then click
 **Load Cube** in the new window. Each click on **2D** opens one more 2D viewer.
+
+A new cube starts as a new start. The fits, markers, continuum, Doppler shifts, regions, line lists, cached
+maps, **Normalize**, and the colormap and scale of the slices go back to their defaults. The 2D viewer and the
+rotational diagram window stay open, because they do not use this cube.
+
+Each open and save window starts in the folder of the last file that you opened or saved, also after you close
+the application. The save button of a plot toolbar starts in the same folder, but does not change it.
 
 Next Steps
 ==========

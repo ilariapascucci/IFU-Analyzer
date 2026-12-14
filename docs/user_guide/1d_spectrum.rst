@@ -22,6 +22,15 @@ column. If the window already shows data, the spectrum opens in a new window.
 The application removes rows with no number, and rows that the ``DQ`` column marks as DO_NOT_USE. It sorts rows
 that are out of order. A message tells you.
 
+**Load Spectrum** does not accept a FITS file that holds a cube or an image. It reads only the spectrum of a
+file from **Save Fit**, and a message says which button loads the fit.
+
+With a file from **Save Spectrum**:
+
+- ``original``: the masked ranges of the automatic continuum come back on the plot. The fitted continuum does
+  not load, so click **Fit Continuum** again
+- ``subtracted``: this column is empty if the file has no continuum, and a message says so
+
 What You Can Do
 ===============
 
@@ -34,8 +43,8 @@ The window shows only the spectrum, with no slices. These tools work as they do 
 
 The tools that need a cube are off: the Gaussian map, Flux Map, Pixel-by-Pixel continuum, and regions.
 
-If the file has a flux error column, the **Error bars** box shows. It draws the error of each point. **Header**
-shows the comment lines of a text file, or the header of a FITS file.
+If the file has a flux error column, the **Error bars** box shows. It draws the error of each point. No fit
+uses the error as a weight. **Header** shows the comment lines of a text file, or the header of a FITS file.
 
 .. figure:: ../_static/load_spectrum_overview.png
    :alt: The main window with one spectrum and no slices, with the Error bars box set

@@ -31,7 +31,8 @@ This fit gives the start value for every pixel. If loaded lines are in the fit w
 window.
 
 **Baseline.** Each pixel has its own baseline: a straight line between the two edges of the fit window. The
-map does not use the fitted continuum, because that continuum belongs to the summed spectrum.
+map does not use the fitted continuum, because that continuum belongs to the summed spectrum. A bad value at
+the first or the last point of the window changes the continuum of that pixel.
 
 **Noise region.** The noise region is mandatory. Set **Noise Left** and **Noise Right** on a part of the
 spectrum with no lines. Without them, the fit does not start ("Noise Region Required"). The region must have
@@ -191,9 +192,14 @@ reason.
 
 - **Change rest line...** selects a different line, and the application draws the map again
 - **Systemic velocity [km/s]** moves the zero of the Velocity map by that velocity. Type a value and click
-  **Apply**. The other maps do not change
-- **Load line list file...** in the table adds your own lines from a CSV, ``.par``, or ``.lst`` file
+  **Apply**. The other maps and the color scale do not change. The title and the statistics give the velocity,
+  and the exported FITS file has it in the ``VSYS`` keyword
+- **Load line list file...** in the table adds your own lines from a CSV, ``.par``, or ``.lst`` file. Unzip a
+  HITEMP file before you load it
+- The LST catalog starts at 0.70 µm, and HITRAN has no atomic lines. Thus for a MUSE line such as H-alpha, you
+  must load a file
 - MUSE cubes use air wavelengths, so the application first converts the rest line to air
+- A cube whose header gives no ``AWAV`` or ``WAVE`` axis type has no Velocity map
 - A map from a shifted spectrum has no Velocity map. Remove the shift and fit again
 
 .. figure:: ../_static/gaussian_map_velocity.png
@@ -240,7 +246,8 @@ Statistics** counts them:
      - The whole spectrum is NaN (outside the field of view). All values are NaN, and the pixel is in neither
        mask
 
-The three counts add up to the number of pixels.
+The three counts add up to the number of pixels. If only few pixels are detections, the noise can be too high
+for this line.
 
 Upper limits
 ------------
@@ -253,6 +260,10 @@ Inspecting Individual Pixels
 
 When **Pixel Select: ON** is set (the default), click a pixel on the map to open the fit of that pixel. Set
 **Pixel Select** to OFF to zoom or pan the map.
+
+For a cube in MJy/sr, the spectrum of this window is in Jy and the maps stay in MJy/sr. Thus its **Amplitude**
+is the value of the Amplitude map times the solid angle of one pixel times 1e6. The Flux Map and the
+rotational diagram windows also show their spectra in Jy.
 
 .. figure:: ../_static/gaussian_map_pixel.png
    :alt: The fit of pixel (16, 12), with the data, the baseline, and the fitted Gaussian

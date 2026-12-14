@@ -59,7 +59,8 @@ Put the cursor on an icon to read its tooltip (:doc:`selecting_regions`).
 The window has two parts. The slices are on top. The tool groups and the spectrum are below. Drag the
 divider between them to change their heights. The divider stops at the smallest height of each part, so you
 cannot close a part. With tall slices, the buttons of a slice are in one column. With shorter slices, the
-buttons are in two columns. Double-click the divider to put it back.
+buttons are in two columns. Double-click the divider to put it back. Until you move the divider, it stays at its
+start position, also when you change the size of the window.
 
 **3. Spectrum Panel**
 

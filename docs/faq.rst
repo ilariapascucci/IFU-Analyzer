@@ -33,7 +33,8 @@ repository.
 
 **How large can a cube be?**
 
-The memory of your computer sets the limit.
+The memory of your computer sets the limit. The application uses memory mapping for a large file. If you get a
+memory error, close other applications or use a smaller cube.
 
 **Why does my cube not open?**
 
@@ -41,6 +42,7 @@ The error message gives the reason. Frequent causes:
 
 - The application cannot find the instrument in the header. It reads MUSE, MIRI, and NIRSpec files
 - The file holds a 2D image, not a cube. Open it in the 2D viewer
+- A header keyword is missing or wrong (:doc:`user_guide/loading_data`)
 
 **Why is the fit of a whole cube slow?**
 
@@ -49,6 +51,14 @@ The application already uses several processor cores.
 
 Problems
 ========
+
+**Where is the help for a message or a wrong result?**
+
+- Installation: :doc:`installation`
+- A file that does not load: :doc:`user_guide/loading_data` and :doc:`user_guide/1d_spectrum`
+- Continuum: :doc:`user_guide/continuum_subtraction`
+- Line fits: :doc:`user_guide/gaussian_fitting_1d` and :doc:`user_guide/gaussian_fitting_cube`
+- RA and Dec grid, superimposition, and convolution: :doc:`user_guide/2d_viewer`
 
 If this guide does not answer your question, open an issue on the
 `GitHub repository <https://github.com/ilariapascucci/IFU-Analyzer/issues>`_. Include the error message and the

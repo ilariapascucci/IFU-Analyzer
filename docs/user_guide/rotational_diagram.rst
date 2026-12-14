@@ -11,7 +11,8 @@ Using the Rotational Diagram Tool
 **Opening the Tool**
 
 Click the **Rotational Diagram** button in the top bar of the main window. The analyzer window opens. The
-molecule (H2 or CO) shows above the table.
+molecule (H2 or CO) shows above the table. It shows "--" until you fetch or import lines. The tool reads
+wavelengths in µm, so use it with MIRI and NIRSpec cubes.
 
 The buttons of the window are in five groups that you can open and close:
 
@@ -64,7 +65,8 @@ a CSV file. **Import from CSV** reads this file, so you do not have to measure t
 The table has three groups of columns:
 
 - **Use**, **λ (μm)**, **Transition**, **A_ul (s⁻¹)**, **E_u (K)**, **g_u**: the line data. **Use** includes
-  the line in the fit. **Select All** and **Deselect All** change all lines
+  the line in the fit. Click a box, or drag down the column. **Select All** and **Deselect All** change all
+  lines
 - **Flux**, **Flux Error**, **Error %**, **Upper Limit?**: type them, or let **Calculate Fluxes** fill them.
   Type the flux error or the error percentage, and the application calculates the other. For a non-detection,
   check **Upper Limit?**. A calculated flux cannot be edited
@@ -150,7 +152,11 @@ With **Fit OPR**, the text gives the best OPR and its 1σ range. With an upper l
 Fluxes**, the text also says which pixels they used, for example ``Region = polygon`` or
 ``Region = whole cube``.
 
-**Save Fit** writes the text and the fit line to a text file.
+**Save Fit** writes a tab-separated text file. The lines that start with ``#`` are the results. Below them is
+one row for each plotted point: the wavelength, E\ :sub:`u`, log\ :sub:`10`\ (N\ :sub:`u` / g\ :sub:`u`), its
+error, and the upper-limit flag. After a blank line comes the fit line at 200 values of E\ :sub:`u`. A 2T fit
+has a column for each component and one for the combined model. The file does not have the flux values.
+**Save Fluxes** writes those.
 
 **Use a Region (optional)**
 
@@ -162,7 +168,28 @@ By default, **Calculate Fluxes** and **Run Fit** use the whole cube. To use only
 - **Save Region**: save the region as a text file
 - **Delete Region**: use the whole cube again
 
-While a region is active, **Calculate Maps**, **Convolve Maps**, and **Run Map** are off.
+While a region is active, **Calculate Maps**, **Convolve Maps**, and **Run Map** are off, and the **Map** and
+**Convolved Map** links are hidden. The maps always use the whole cube. They stay in memory, and **Delete
+Region** brings them back.
+
+A region change clears the calculated fluxes, because they belong to the old region. Fluxes that you typed
+stay. If only some lines of a fit have a calculated flux, the ``Region`` line of the results adds
+``(calculated lines only)``.
+
+**Cubes, Sources, and New Windows**
+
+- **Header** shows the FITS header of each loaded cube. To see the header of the cube that gave one flux,
+  double-click **View** in the **Source** column
+- A calculated flux is read-only, but you can edit its error. The error cell then turns yellow, and its tooltip
+  shows the value from the fit
+- **Save Fit...** in the window of one line (the **Fit** column) saves the wavelength, the spectrum, and the fit
+  curve of that line. The curve is NaN outside 3σ of the line center. A line from a Gaussian map has no full
+  spectrum, so its file has only the fit window
+- The window of a pixel of the temperature map also has **Save Fit**
+- **Clear Cubes** removes the cubes, the region, the calculated fluxes, and the maps. It asks first. Fluxes that
+  you typed stay
+- When you fetch or import a new line list with cubes loaded, the application asks if it must clear the cubes
+- To keep the first analysis, click the new-window button. The new window starts empty
 
 Worked Examples
 ================
@@ -290,6 +317,15 @@ Do these steps in order:
 6. Click **Save Maps** to save the maps in a ZIP file (FITS and PNG files)
 
 The tooltip of a button that is off tells you what is missing.
+
+**What the application calculates again**
+
+- **Calculate Maps** fits only the lines that have no map. It makes all maps again if you change the threshold,
+  the contaminating lines, or the cubes
+- **Run Map** works immediately if all checked lines are in the last convolution, and the line with the longest
+  wavelength is the reference line of that convolution
+- If you clear that reference line, or check a line that is not in the last convolution, click **Convolve Maps**
+  again. It does not fit the lines again
 
 **Detections at Each Pixel**
 
@@ -457,7 +493,8 @@ other, so a name such as ``lines`` or ``pairs`` is the result of an earlier exam
 **Run Fit, from line fluxes**
 
 ``load_line_fluxes`` is **Import from CSV**. It reads a CSV file of lines and fluxes, and adds the HITRAN data of
-each line. ``run_fit`` is **Run Fit**:
+each line. The ``upper_limit`` column must hold 1, 0, true, false, yes, or no, or be empty. Any other value
+stops the load. ``run_fit`` is **Run Fit**:
 
 - ``dist_pc`` (the distance) is required
 - ``r_au`` (the radius) is optional. Without it, N is a total number of molecules

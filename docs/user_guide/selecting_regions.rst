@@ -86,6 +86,8 @@ Rectangle and Ellipse Select
 3. Drag to the opposite corner
 4. Release the mouse button
 
+To make a circle, draw an ellipse, then use **Edit shape** to give it the same width and height.
+
 To change the region later, click **Edit shape** and drag the handles:
 
 - **Drag an edge**: resize in one direction
@@ -116,6 +118,9 @@ The panel next to each slice shows these numbers. With a region, they are for th
 - **Std**: the spread of the values
 - **Min/Max**: the range of the values
 - **Sum**: the total
+
+For a cube in MJy/sr, the **Sum** is in Jy. It equals the value of the region spectrum at the wavelength of the
+slice. The other numbers stay in MJy/sr.
 
 Each Region Gets Its Own Spectrum
 ==================================
@@ -201,7 +206,7 @@ scale of the whole cube. ``self_normalize=True`` is **Self-Normalize**: it divid
 
 ``save_region`` writes the region as RA and Dec sky coordinates. ``load_region`` reads a region file and gives
 the mask on the pixels of a cube. The file holds sky coordinates, so it also works on a different cube of the
-same field.
+same field. A polygon can change by a few pixels on its edge when it loads, because the coordinates are rounded.
 
 .. literalinclude:: ../_snippets/save_region.py
    :language: python

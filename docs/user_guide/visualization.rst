@@ -35,7 +35,7 @@ The spectrum panel shows 1D data:
 **RA and Dec Grid**
 
 The grid is on when a cube loads. To hide or show it, click the **Grid** button in the column of buttons
-beside the slice. The grid needs complete sky coordinates in the FITS header.
+beside the slice. The grid needs complete sky coordinates in the FITS header. Without them, the button is off.
 
 Color Scales
 ============
@@ -79,7 +79,8 @@ To use the same scale and range on the other slice, click the **Copy** icon and 
 Colormaps
 =========
 
-A colormap sets the color of each intensity value.
+A colormap sets the color of each intensity value. The list has colorblind-friendly colormaps, for example
+``viridis`` and ``cividis``.
 
 **Changing Colormaps**
 

@@ -10,11 +10,13 @@ Automatic Continuum Subtraction
 
 The automatic fit does these steps:
 
-1. It finds the emission peaks in the spectrum. It does not find absorption features, so you must mask them
-   (see `Masks`_)
-2. It fits a smooth curve through the other points
+1. It smooths the spectrum with a median filter and finds the emission peaks. It does not find absorption
+   features, so you must mask them (see `Masks`_)
+2. It clips the outliers in several iterations
+3. It fits a cubic spline through the other points
 
-The application subtracts this curve only when you click **Subtract Continuum**.
+The application subtracts this curve only when you click **Subtract Continuum**. Each fit uses the original
+spectrum, so you can fit and subtract again without a compounding error.
 
 **Via the GUI:**
 
@@ -64,7 +66,14 @@ is not measured data.
   Mask more ranges in the same way. Make a mask a little wider than a dip, because the sides of the dip also
   lower the continuum. To remove one range, click inside it
 - **Clear Masks**: Remove all ranges of the spectrum that you see
-- **Save Masks** and **Load Masks**: Write the ranges to a text file, and read them again
+- **Save Masks** and **Load Masks**: Write the ranges to a text file, and read them again. The loaded ranges
+  replace the ranges of the spectrum that you see. Ranges that you add later join them, and ranges that overlap
+  become one. The file records the wavelength unit and the Doppler shift, so the ranges stay on the same part
+  of the spectrum if the shift changed
+
+If the masks leave fewer than 10 points to fit, a message says so, and the application makes no continuum.
+If the continuum of a very noisy spectrum is poor, increase the Window Size (for example to 101) and the Sigma
+Threshold (for example to 3).
 
 .. figure:: ../_static/automatic_continuum_mask.png
    :alt: A grey masked range over the dips between 4.05 and 4.3 micrometers, with the continuum crossing it
@@ -80,7 +89,7 @@ is not measured data.
    The same spectrum after the subtraction. The dips stay in the data, below zero.
 
 A change of the masks removes the fitted automatic continuum, so click **Fit Continuum** again. Each tab has
-its own masks:
+its own masks, and a Doppler shift moves them with the spectrum:
 
 - The Flux Map and the **Pixel-by-Pixel** automatic fit use the masks of the Full spectrum
 - A Multi-Gaussian fit with no fitted continuum uses the masks of the tab that it fits
@@ -114,10 +123,16 @@ application fits a cubic spline through them.
 
    The same spectrum after the subtraction.
 
+If you change the points after **Fit Continuum**, click it again before **Subtract Continuum**. To start over,
+click **Select Points** again. If you turn it off or click the Home icon, the application removes the points and
+the custom continuum.
+
 **Save Points** writes the wavelength and the flux of each point to a text file. **Load Points** reads such a
-file. The loaded points keep the flux values of the file. Thus use them only on the same data. In the
-**Pixel-by-Pixel** window, only the wavelengths of the points matter, so you can use the file on a different
-cube.
+file. It turns on the point selection if necessary, and the loaded points replace the points on the plot. A
+line that is not ``wavelength, flux`` is skipped, and a message lists the skipped lines. If the file gives no
+flux unit, a message says which unit the points use. The loaded points keep the flux values of the file. Thus
+use them only on the same data. In the **Pixel-by-Pixel** window, only the wavelengths of the points matter, so
+you can use the file on a different cube.
 
 Save Continuum Cubes
 ====================
