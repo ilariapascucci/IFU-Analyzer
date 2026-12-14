@@ -2,6 +2,8 @@
 
 IFU Analyzer is a Python application for analyzing Integral Field Unit (IFU) spectroscopic data. It currently reads 3D spectral data cubes only from MUSE, MIRI, and NIRSpec, with other instruments to be added and tested in future. The interface shows the data cube, extracts spectra from selected regions, fits Gaussian line profiles, subtracts the continuum, creates line-intensity and velocity maps, and performs pixel-by-pixel rotational diagram fits among other functionalities.
 
+**Documentation:** <https://ilariapascucci.github.io/IFU-Analyzer/>
+
 > [!WARNING]
 > **This project is still under development.** Some features can change, and some parts can have bugs.
 >
@@ -332,7 +334,7 @@ print(f"Line centre: {result.center:.4f} um, FWHM: {result.fwhm:.4f} um")
 - Git, to install with pip, or to clone the repository and get updates
 - A 64-bit computer with Windows, Linux (Intel or AMD processor), or macOS (Intel or Apple Silicon). Linux on an ARM processor is not supported, because PyQt5 has no files for it.
 
-There are two ways to install. Use **pip** to run the program and to use the API from your own scripts and notebooks. Use a **copy of the repository** if you also want the sample cubes and the documentation.
+There are two ways to install. Use **pip** to run the program and to use the API from your own scripts and notebooks. Use a **copy of the repository** if you also want the sample cubes.
 
 ### Install with pip
 
@@ -357,7 +359,7 @@ conda activate ifu-analyzer
 ifu-analyzer
 ```
 
-You can also use the API in this environment, from any folder: `from cube_explorer import api` works in `python`, in your scripts, and in notebooks. For a notebook, select the `ifu-analyzer` environment as its kernel. A pip installation does not include the sample cubes or the documentation.
+You can also use the API in this environment, from any folder: `from cube_explorer import api` works in `python`, in your scripts, and in notebooks. For a notebook, select the `ifu-analyzer` environment as its kernel. A pip installation does not include the sample cubes.
 
 The program does not tell you when there is a new version, and it does not update itself. To update, activate the environment and run these two commands. The first gets the newest code, and the second gets any library whose version changed. `pip install --upgrade` alone can keep the old code without a message, when the version number of the program did not change.
 
