@@ -61,11 +61,12 @@ hitran-api==1.3.0.0        # HITRAN line lists (>=1.3.0.0 adds molecules 56-61; 
 ipykernel==6.30.1           # Kernel that VS Code and Jupyter use to run a notebook
 
 # ============================================================================
-# DOCUMENTATION (only needed to rebuild docs/ with `cd docs && make html`)
+# DOCUMENTATION (only needed to preview docs/ on your computer)
 # ============================================================================
-#sphinx>=7.0                # Documentation generator for docs/*.rst
-#sphinx-rtd-theme>=2.0      # Read the Docs theme, required by docs/conf.py
-# Not needed to run the app -- docs/_build/html/ ships prebuilt.
-# To rebuild after editing docs/*.rst:
-#     pip install sphinx sphinx-rtd-theme
-#     cd docs && make html
+#sphinx==9.1.0              # Documentation generator for docs/*.rst
+#sphinx-rtd-theme==3.1.0    # Read the Docs theme, required by docs/conf.py
+# Not needed to run the app. .github/workflows/docs.yml builds and publishes the site
+# at each push to main: https://ilariapascucci.github.io/IFU-Analyzer/
+# To preview after editing docs/*.rst:
+#     pip install sphinx==9.1.0 sphinx-rtd-theme==3.1.0
+#     python -m sphinx -b html docs docs/_build/html

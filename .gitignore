@@ -33,6 +33,8 @@
 !/docs_data/**/*.fits
 !/docs_data/**/*.csv
 !/docs_data/**/*.txt
+# docs/_build/ holds a local build of the pages. The Docs workflow builds and publishes the site.
+/docs/_build/
 # docs/_snippets/*.py come from the notebook at every docs build (docs/conf.py), so they are not committed.
 # The .out.txt files hold the printed lines of a notebook run (docs/make_snippets.py --outputs) and are committed.
 /docs/_snippets/*.py
