@@ -804,7 +804,8 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
                     self.results['residuals_cube'],
                     out_path=out_path,
                     header=self.cube_data.header,
-                    instrument_hint=self.cube_data.instrument
+                    instrument_hint=self.cube_data.instrument,
+                    first_channel=self.results['fit_window_first_channel']
                 )
                 QMessageBox.information(
                     self, 

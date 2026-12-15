@@ -1567,7 +1567,7 @@ def draw_gaussian_map(fig, ax, results, param_name, units, cmap_selection="Defau
             data = residual_cube[residual_cube.shape[0] // 2]
             cmap = 'seismic' if cmap_selection == "Default" else cmap_selection
             norm, data = build_norm(data, settings)
-            draw_map(fig, ax, data, norm, cmap, "Normalized Residuals (Middle Wavelength)", "Residuals")
+            draw_map(fig, ax, data, norm, cmap, "Residuals: (data - fit) / noise, middle wavelength of the fit window", "Residuals")
         else:
             # Fallback if residuals not in results
             data = np.zeros(results['is_detection'].shape)

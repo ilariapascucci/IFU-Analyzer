@@ -1756,7 +1756,8 @@ def export_residual_cube(cube_data, maps, out_path="residual_cube.fits"):
     if residuals is None:
         raise ValueError("maps has no 'residuals_cube'. Pass the result of fit_gaussian_map().")
     _write_residual_cube_fits(residuals, out_path=out_path, header=cube_data.header,
-                              instrument_hint=cube_data.instrument)
+                              instrument_hint=cube_data.instrument,
+                              first_channel=maps['fit_window_first_channel'])
 
 
 # --- CO Flux Extraction API ---

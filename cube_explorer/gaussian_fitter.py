@@ -185,7 +185,8 @@ def save_gaussian_fit(path, wavelength, spectrum, results, wave_unit=None, flux_
                    header_lines=header_lines, markers=markers)
 
 
-def write_residual_cube_fits(residual_cube, out_path="residual_cube.fits", header=None, instrument_hint=None):
+def write_residual_cube_fits(residual_cube, out_path="residual_cube.fits", header=None, instrument_hint=None,
+                             first_channel=0):
     """
     Write the normalized residual cube of a Gaussian map to a FITS file.
     The map keeps these residuals, (y_corrected - y_fit) / noise, when it fits each pixel.
@@ -197,6 +198,8 @@ def write_residual_cube_fits(residual_cube, out_path="residual_cube.fits", heade
         out_path (str): Output FITS filename
         header (astropy.io.fits.Header): Header of the original cube, to copy its metadata, or None
         instrument_hint (str): Instrument name used if the header lacks INSTRUME/TELESCOP
+        first_channel (int): Index of the first channel of the residual cube in the spectral axis of the original
+            cube. The wavelength axis of the file starts there. 0 means the same first channel as the original cube.
 
     Returns:
         None
@@ -224,6 +227,11 @@ def write_residual_cube_fits(residual_cube, out_path="residual_cube.fits", heade
     out_header['NAXIS1'] = int(n_x)
     out_header['NAXIS2'] = int(n_y)
     out_header['NAXIS3'] = int(n_wave_sel)
+
+    # The file keeps only the channels of the fit window. Moving the reference pixel by the number of
+    # skipped channels keeps the wavelength of every channel the same as in the original cube.
+    if 'CRPIX3' in out_header:
+        out_header['CRPIX3'] = float(out_header['CRPIX3']) - int(first_channel)
 
     hdu = fits.PrimaryHDU(residual_cube, header=out_header)
     hdul = fits.HDUList([hdu])
@@ -1654,6 +1662,8 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
             'center_limits': (lowest, highest) line center a pixel fit may use, in the wavelength
                 unit. A center at either end is stuck at the limit, not freely measured
             'fit_window': (low, high) wavelengths of the fit window, in the wavelength unit
+            'fit_window_first_channel': index of the first channel of the fit window in the spectral axis
+                of the cube. The residual cube file uses it for its wavelength axis
             'global_fit': dict with the global 1D fit used to seed initial guesses
                 (also carries area/area_error/r_squared and the x_data/y_data/
                 baseline it was fit from, for the Area (AUC) export), or None
@@ -1870,5 +1880,7 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
                             else (wave_unit or 'unknown')),
         'global_fit': global_fit_info,  # Global 1D fit used for initial guesses
         'center_limits': center_limits,  # Lowest and highest center a pixel fit may use
-        'fit_window': (float(lam_min_orig), float(lam_max_orig))  # The fit window, low to high, for the plots
+        'fit_window': (float(lam_min_orig), float(lam_max_orig)),  # The fit window, low to high, for the plots
+        # Index of the first channel of the fit window in the spectral axis of the cube, for the residual cube file
+        'fit_window_first_channel': int(np.flatnonzero(wave_mask)[0]),
     }
