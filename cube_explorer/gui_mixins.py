@@ -456,7 +456,7 @@ class DualPanelViewMixin:
 
 
 class MapResultsDialogMixin:
-    """Pixel-select toggle, scale dialog and scale reset shared by the map results dialogs.
+    """Pixel-select toggle, scale dialog and range reset shared by the map results dialogs.
 
     The host class must define scale_settings and _update_plot, plus the hook _scale_dialog_inputs
     for the scale dialog, and pixel_select_btn and pixel_selection_enabled for the pixel-select toggle.
@@ -529,8 +529,8 @@ class MapResultsDialogMixin:
             self.pixel_select_btn.setStyleSheet("background-color: #FFB6C6; font-weight: bold;")
 
     def _on_param_changed(self):
-        """Reset the scale to Linear with an Auto range, then redraw. A scale
-        chosen for one map does not suit another.
+        """Keep the scale type, the gamma and the percentiles, and set the Min and Max back to Auto, then redraw.
+        A Min and Max typed for one map do not suit another.
 
         Args:
             None
@@ -538,7 +538,7 @@ class MapResultsDialogMixin:
         Returns:
             None
         """
-        self.scale_settings.reset()
+        self.scale_settings.clear_absolute_range()
         self._update_plot()
 
 

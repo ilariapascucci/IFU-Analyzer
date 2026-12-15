@@ -485,8 +485,8 @@ class RotDiagMapResultsDialog(QDialog):
 
     def _on_param_changed(self):
         """
-        Reset both panels' scale to Linear with an Auto range, then redraw. A scale
-        chosen for one parameter does not suit another.
+        Keep the scale type, the gamma and the percentiles of both panels, and set their Min and Max
+        back to Auto, then redraw. A Min and Max typed for one parameter do not suit another.
 
         Args:
             None
@@ -494,8 +494,8 @@ class RotDiagMapResultsDialog(QDialog):
         Returns:
             None
         """
-        self.scale_t1.reset()
-        self.scale_t2.reset()
+        self.scale_t1.clear_absolute_range()
+        self.scale_t2.clear_absolute_range()
         self._update_plot()
 
     def _update_scale_buttons(self, key, hot_key):
