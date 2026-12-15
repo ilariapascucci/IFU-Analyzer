@@ -342,7 +342,6 @@ class GaussianFitResult:
             f"Gaussian Fit Results:\n"
             f"  Center (μ):     {self.center:.4f}\n"
             f"  Amplitude (A):  {self.amplitude:.4e}\n"
-            f"  Sigma (σ):      {self.sigma:.6g}\n"
             f"  FWHM:           {self.fwhm:.6g}\n"
             f"  Area:           {self.area:.4e} {self.area_unit}\n"
             f"  R²:             {self.r_squared:.4f}\n"
@@ -1218,7 +1217,7 @@ def _fit_row_worker(row_idx: int, spectra_row: np.ndarray, spectra_noise_row: Op
             'unit' (wavelength unit) and 'flux_unit'
 
     Returns:
-        row (tuple): (row_idx, amp_row, ctr_row, sig_row, fwhm_row, area_row,
+        row (tuple): (row_idx, amp_row, ctr_row, fwhm_row, area_row,
             amp_err_row, area_err_row, qual_row, det_row, uplim_row,
             fail_row, residuals_row, cont_row), each a length-n_x array except row_idx
             and residuals_row (shape (n_wave_sel, n_x))
@@ -1237,7 +1236,6 @@ def _fit_row_worker(row_idx: int, spectra_row: np.ndarray, spectra_noise_row: Op
     n_wave_sel, n_x = spectra_row.shape
     amp_row = np.full(n_x, np.nan)
     ctr_row = np.full(n_x, np.nan)
-    sig_row = np.full(n_x, np.nan)
     fwhm_row = np.full(n_x, np.nan)
     area_row = np.full(n_x, np.nan)
     amp_err_row = np.full(n_x, np.nan)
@@ -1273,7 +1271,6 @@ def _fit_row_worker(row_idx: int, spectra_row: np.ndarray, spectra_noise_row: Op
             area_row[ix] = area_native
         amp_row[ix] = np.nan
         ctr_row[ix] = np.nan
-        sig_row[ix] = np.nan
         fwhm_row[ix] = np.nan
         qual_row[ix] = np.nan
         uplim_row[ix] = True
@@ -1440,7 +1437,6 @@ def _fit_row_worker(row_idx: int, spectra_row: np.ndarray, spectra_noise_row: Op
                 # ===== DETECTION: Store full fitted parameters =====
                 amp_row[ix] = amplitude
                 ctr_row[ix] = center
-                sig_row[ix] = sigma
                 fwhm_row[ix] = fwhm
                 area_row[ix] = area
                 amp_err, _sig_err, area_err = _propagate_area_error(
@@ -1465,7 +1461,7 @@ def _fit_row_worker(row_idx: int, spectra_row: np.ndarray, spectra_noise_row: Op
             fail_row[ix] = True
             _mark_upper_limit(ix, std_val, center_guess if 'center_guess' in locals() else (x1 + x2) / 2)
 
-    return (row_idx, amp_row, ctr_row, sig_row, fwhm_row, area_row, amp_err_row, area_err_row,
+    return (row_idx, amp_row, ctr_row, fwhm_row, area_row, amp_err_row, area_err_row,
             qual_row, det_row, uplim_row, fail_row, residuals_row, cont_row)
 
 
@@ -1642,7 +1638,6 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
                 of the baseline that the fit subtracted. A pixel with data has a value, also when it
                 has no line. NaN where the pixel has no data
             'center': Center wavelength map
-            'sigma': Width parameter map
             'fwhm': FWHM map (2*sqrt(2*ln(2)) * sigma)
             'area': Integrated area map, in erg/s/cm**2 if header is given, else cube units
             'amplitude_error': Amplitude uncertainty map, from curve_fit's covariance
@@ -1698,7 +1693,6 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
     # Initialize output maps
     amplitude_map = np.full((n_y, n_x), np.nan)
     center_map = np.full((n_y, n_x), np.nan)
-    sigma_map = np.full((n_y, n_x), np.nan)
     fwhm_map = np.full((n_y, n_x), np.nan)
     area_map = np.full((n_y, n_x), np.nan)
     amplitude_error_map = np.full((n_y, n_x), np.nan)
@@ -1776,11 +1770,10 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
             if cancel_event is not None and cancel_event.is_set():
                 cancelled = True
                 break
-            (_, amp_row, ctr_row, sig_row, f_row, a_row, ae_row, aee_row, q_row,
+            (_, amp_row, ctr_row, f_row, a_row, ae_row, aee_row, q_row,
              d_row, u_row, fl_row, res_row, c_row) = _fit_row_worker(*_row_inputs(iy))
             amplitude_map[iy, :] = amp_row
             center_map[iy, :] = ctr_row
-            sigma_map[iy, :] = sig_row
             fwhm_map[iy, :] = f_row
             area_map[iy, :] = a_row
             amplitude_error_map[iy, :] = ae_row
@@ -1815,11 +1808,10 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
                     next_row += 1
                 done, pending = wait(pending, return_when=FIRST_COMPLETED)
                 for fut in done:
-                    (row_idx, amp_row, ctr_row, sig_row, f_row, a_row, ae_row, aee_row, q_row,
+                    (row_idx, amp_row, ctr_row, f_row, a_row, ae_row, aee_row, q_row,
                      d_row, u_row, fl_row, res_row, c_row) = fut.result()
                     amplitude_map[row_idx, :] = amp_row
                     center_map[row_idx, :] = ctr_row
-                    sigma_map[row_idx, :] = sig_row
                     fwhm_map[row_idx, :] = f_row
                     area_map[row_idx, :] = a_row
                     amplitude_error_map[row_idx, :] = ae_row
@@ -1862,7 +1854,6 @@ def fit_gaussians_per_pixel(cube: np.ndarray, wavelength: np.ndarray,
         'amplitude': amplitude_map,  # Cube flux unit, for example MJy/sr. Not CGS-converted
         'continuum': continuum_map,  # Mean of the subtracted baseline over the fit window, cube flux unit
         'center': center_map,
-        'sigma': sigma_map,
         'fwhm': fwhm_map,
         'area': area_map,
         'amplitude_error': amplitude_error_map,

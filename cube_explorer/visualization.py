@@ -1481,7 +1481,6 @@ def gaussian_map_parameter_units(flux_unit, wave_unit, header, lam_mid):
         'Continuum': (f'Continuum [{flux_unit}]', 'magma'),
         'Center': (f'Center [{wave_display}]', 'twilight'),
         'Velocity': ('Velocity [km/s]', 'coolwarm'),
-        'Sigma': (f'Sigma [{wave_display}]', 'cividis'),
         'FWHM': (f'FWHM [{wave_display}]', 'cividis'),
         'chi2 (fit quality)': ('chi^2 [dimensionless]', 'RdYlGn_r'),
         # A ListedColormap rather than a name: three fixed colors for three states.
@@ -1497,7 +1496,7 @@ def gaussian_map_view(param_name, results, units, velocity=None, rest_species=No
     Pick the 2D array, the title, the unit label and the default colormap of one parameter of a Gaussian map.
 
     Args:
-        param_name (str): 'Area (AUC)', 'Area Error', 'Amplitude', 'Continuum', 'Center', 'Velocity', 'Sigma',
+        param_name (str): 'Area (AUC)', 'Area Error', 'Amplitude', 'Continuum', 'Center', 'Velocity',
             'FWHM', 'chi2 (fit quality)', 'Fit Status' or 'Success Mask'
         results (dict): The Gaussian map result
         units (dict): The result of gaussian_map_parameter_units
@@ -1525,8 +1524,6 @@ def gaussian_map_view(param_name, results, units, velocity=None, rest_species=No
         if systemic_velocity != 0.0:
             title += f", relative to systemic velocity {systemic_velocity:+.2f} km/s"
         return velocity, title, unit_label, default_cmap
-    if param_name == "Sigma":
-        return results['sigma'], "Gaussian Width (sigma)", unit_label, default_cmap
     if param_name == "FWHM":
         return results['fwhm'], "Full Width at Half Maximum", unit_label, default_cmap
     if param_name == "chi2 (fit quality)":
@@ -1642,6 +1639,7 @@ def draw_pixel_fit(fig, cube, wavelength, lam_min, lam_max, fit_results, row, co
             'center', 'sigma', 'area', 'chi2_red', 'y_data', 'y_corrected', 'residuals', 'has_curve',
             'saved_fit' (baseline plus Gaussian, NaN where there is no curve) and 'wave_mask'
     """
+    from astropy.stats import gaussian_sigma_to_fwhm
     from .gaussian_fitter import gaussian, calculate_baseline, pixel_fit_status, STATUS_DETECTION
     from .unit_converter import extract_value_from_quantity
     flux_unit = flux_unit or 'flux units'
@@ -1659,7 +1657,8 @@ def draw_pixel_fit(fig, cube, wavelength, lam_min, lam_max, fit_results, row, co
     # The map keeps the amplitude in the unit of the cube. The area is already a flux.
     amplitude = fit_results['amplitude'][row, col] * scale
     center = fit_results['center'][row, col]
-    sigma = fit_results['sigma'][row, col]
+    # The map keeps the FWHM only. The Gaussian curve needs the sigma: FWHM = 2.3548 * sigma.
+    sigma = fit_results['fwhm'][row, col] / gaussian_sigma_to_fwhm
     area = fit_results['area'][row, col]
     chi2_red = fit_results['chi2'][row, col]
     status = pixel_fit_status(fit_results, row, col)

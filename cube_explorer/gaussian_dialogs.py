@@ -320,7 +320,7 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
         param_layout.addWidget(QLabel("Parameter:"))
         self.param_combo = QComboBox()
         self.param_combo.addItems([
-            "Area (AUC)", "Area Error", "Amplitude", "Continuum", "Center", "Velocity", "Sigma",
+            "Area (AUC)", "Area Error", "Amplitude", "Continuum", "Center", "Velocity",
             "FWHM", "chi2 (fit quality)", "Fit Status", "Success Mask", "Residuals"
         ])
         self.param_combo.setMaxVisibleItems(self.param_combo.count())  # Show the whole list, no scrolling
@@ -664,8 +664,6 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
             return self.results['center']
         if param_name == "Velocity":
             return self._velocity_map()[0]
-        if param_name == "Sigma":
-            return self.results['sigma']
         if param_name == "FWHM":
             return self.results['fwhm']
         if param_name == "chi2 (fit quality)":
@@ -854,7 +852,6 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
             "Continuum": (self.results['continuum'], f"{base_name}_gaussian_continuum_map.fits"),
             "Center": (self.results['center'], f"{base_name}_gaussian_center_map.fits"),
             "Velocity": (self._velocity_map()[0], f"{base_name}_gaussian_velocity_map.fits"),
-            "Sigma": (self.results['sigma'], f"{base_name}_gaussian_sigma_map.fits"),
             "FWHM": (self.results['fwhm'], f"{base_name}_gaussian_fwhm_map.fits"),
             "chi2 (fit quality)": (self.results['chi2'], f"{base_name}_gaussian_chi2_map.fits"),
             "Fit Status": (fit_status_map(self.results), f"{base_name}_gaussian_fit_status.fits"),

@@ -93,7 +93,6 @@ def gaussian_fit_report(result, wave_unit, flux_unit, markers, baseline_source):
 FITTED PARAMETERS:
   Center ({axis_name}):  {result.center:.6f} {wave_unit}
   Amplitude:             {result.amplitude:.4e} {flux_unit}
-  Sigma (σ):             {result.sigma:.6g} {wave_unit}
   FWHM:                  {result.fwhm:.6g} {wave_unit}
 
 INTEGRATED QUANTITIES:
@@ -203,7 +202,6 @@ def multi_gaussian_fit_report(fit_results, contam_results, wave_unit, flux_unit,
   E_upper:               {e_upper_text}
   Center (λ):            {result.center:.6f} {wave_unit}
   Amplitude:             {result.amplitude:.4e} {flux_unit}
-  Sigma (σ):             {result.sigma:.6g} {wave_unit}
   FWHM:                  {result.fwhm:.6g} {wave_unit}
   Integrated Area:       {result.area:.4e}{area_err_text} {result.area_unit or fallback_area_unit}{reliability_tag}
   R²:                    {result.r_squared:.4f}\n  {'─'*60}\n"""
@@ -824,7 +822,6 @@ def pixel_fit_text(status, row, col, amplitude, center, sigma, area, chi2_red, y
         f" Center     {fmt(center, '.6f')} {wave_unit}",
         f" Amplitude  {fmt(amplitude)}",
         f"            {flux_unit}",
-        f" Sigma      {fmt(sigma, '.6f')} {wave_unit}",
         f" FWHM       {fmt(fwhm, '.6f')} {wave_unit}",
         "",
         "INTEGRATED",

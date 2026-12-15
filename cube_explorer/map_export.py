@@ -26,7 +26,6 @@ GAUSSIAN_MAP_PARAMETERS = {
     "continuum": ("Continuum", "continuum", "continuum_map"),
     "center": ("Center", "center", "center_map"),
     "velocity": ("Velocity", None, "velocity_map"),
-    "sigma": ("Sigma", "sigma", "sigma_map"),
     "fwhm": ("FWHM", "fwhm", "fwhm_map"),
     "chi2": ("chi2 (fit quality)", "chi2", "chi2_map"),
     "fit_status": ("Fit Status", None, "fit_status"),
@@ -97,7 +96,7 @@ def save_gaussian_map(cube_data, maps, parameter, out_path, lam_min, lam_max, pe
         cube_data (CubeData): Loaded cube that the map was fitted on
         maps (dict): Result of fit_gaussian_map()
         parameter (str): One of "area", "area_error", "amplitude", "continuum", "center",
-            "velocity", "sigma", "fwhm", "chi2", "fit_status", "success_mask"
+            "velocity", "fwhm", "chi2", "fit_status", "success_mask"
         out_path (str): Path of the FITS file to write
         lam_min (float): Start of the fit window, in the wavelength unit of the cube
         lam_max (float): End of the fit window, in the wavelength unit of the cube
