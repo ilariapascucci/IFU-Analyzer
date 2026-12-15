@@ -29,7 +29,9 @@ from mpl_toolkits.axes_grid1 import make_axes_locatable
 from PyQt5.QtCore import Qt
 from .file_dialogs import open_file_name, open_file_names, save_file_name
 from .gui import CollapsibleButtonGroup, build_group_bar
-from .gui_sizing import fit_to_screen, ResponsiveButtonColumn
+from .gui_sizing import (
+    fit_to_screen, ResponsiveButtonColumn, scaled_app_font, INFO_FONT_SCALE,
+)
 from .visualization import SlicePlotter, apply_wcs_grid, hide_wcs_grid
 from .scale_dialog import ScaleSettings, build_norm
 from .convolution_result_window import ConvolutionResultWindow
@@ -630,12 +632,12 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         self.stats1_label = QLabel("Intensity:\n-")
         self.stats1_label.setMinimumWidth(150)
         self.stats1_label.setWordWrap(True)
-        self.stats1_label.setStyleSheet("font-size: 10pt; font-weight: bold;")
-        
+        self.stats1_label.setFont(scaled_app_font(INFO_FONT_SCALE, bold=True))
+
         self.stats2_label = QLabel("Intensity:\n-")
         self.stats2_label.setMinimumWidth(150)
         self.stats2_label.setWordWrap(True)
-        self.stats2_label.setStyleSheet("font-size: 10pt; font-weight: bold;")
+        self.stats2_label.setFont(scaled_app_font(INFO_FONT_SCALE, bold=True))
 
         self.rotation1_label = QLabel("Rotation: -")
         self.rotation1_label.setStyleSheet("font-size: 10pt;")
@@ -652,12 +654,14 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         self.hover1_label = QLabel("Cursor Info:\n-")
         self.hover1_label.setMinimumWidth(150)
         self.hover1_label.setWordWrap(True)
-        self.hover1_label.setStyleSheet("font-size: 10pt; color: #333;")
-        
+        self.hover1_label.setFont(scaled_app_font(INFO_FONT_SCALE))
+        self.hover1_label.setStyleSheet("color: #333;")
+
         self.hover2_label = QLabel("Cursor Info:\n-")
         self.hover2_label.setMinimumWidth(150)
         self.hover2_label.setWordWrap(True)
-        self.hover2_label.setStyleSheet("font-size: 10pt; color: #333;")
+        self.hover2_label.setFont(scaled_app_font(INFO_FONT_SCALE))
+        self.hover2_label.setStyleSheet("color: #333;")
 
         self._init_plots()
         self._init_shape_controls()

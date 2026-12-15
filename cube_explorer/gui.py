@@ -18,13 +18,13 @@ from PyQt5.QtWidgets import (
     QSizePolicy, QSplitter, QSplitterHandle
 )
 from PyQt5.QtCore import Qt, QPoint, QPropertyAnimation, QEasingCurve, QTimer, pyqtSignal
-from PyQt5.QtGui import QPainter, QColor, QFont, QFontMetrics
+from PyQt5.QtGui import QPainter, QColor, QFontMetrics
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT as NavigationToolbar
 from matplotlib.figure import Figure
 
 from .file_dialogs import open_file_name, save_file_name
-from .gui_sizing import ResponsiveButtonColumn
+from .gui_sizing import ResponsiveButtonColumn, scaled_app_font, INFO_FONT_SCALE
 from .data_loader import CubeData
 from .flow_layout import FlowLayout, row_of
 from .gui_continuum import GuiContinuumMixin
@@ -910,33 +910,30 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
         # Stats labels
         self.stats1_label = QLabel("Slice 1 Stats:\n-")
         self.stats1_label.setMinimumWidth(150)
-        self.stats1_label.setStyleSheet("font-size: 10pt; font-weight: bold;")
-        
+
         self.stats2_label = QLabel("Slice 2 Stats:\n-")
         self.stats2_label.setMinimumWidth(150)
-        self.stats2_label.setStyleSheet("font-size: 10pt; font-weight: bold;")
 
         # Live cursor readout under each slice (Pixel, RA, Dec, Value)
         self.hover1_label = QLabel("Cursor Info:\n-")
         self.hover1_label.setMinimumWidth(150)
         self.hover1_label.setWordWrap(True)
-        self.hover1_label.setStyleSheet("font-size: 10pt; color: #333;")
 
         self.hover2_label = QLabel("Cursor Info:\n-")
         self.hover2_label.setMinimumWidth(150)
         self.hover2_label.setWordWrap(True)
-        self.hover2_label.setStyleSheet("font-size: 10pt; color: #333;")
 
         # Each info label keeps the height of its longest text, with the text at the top.
         # Then a changing text never changes the slice height or moves the divider.
-        stats_font, hover_font = QFont(), QFont()
-        stats_font.setPointSize(10)
-        stats_font.setBold(True)
-        hover_font.setPointSize(10)
+        stats_font = scaled_app_font(INFO_FONT_SCALE, bold=True)
+        hover_font = scaled_app_font(INFO_FONT_SCALE)
         for label in (self.stats1_label, self.stats2_label):
+            label.setFont(stats_font)
             label.setMinimumHeight(_STATS_MAX_LINES * QFontMetrics(stats_font).lineSpacing())
             label.setAlignment(Qt.AlignLeft | Qt.AlignTop)
         for label in (self.hover1_label, self.hover2_label):
+            label.setFont(hover_font)
+            label.setStyleSheet("color: #333;")
             label.setMinimumHeight(_HOVER_MAX_LINES * QFontMetrics(hover_font).lineSpacing())
             label.setAlignment(Qt.AlignLeft | Qt.AlignTop)
 

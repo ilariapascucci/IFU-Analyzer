@@ -3,7 +3,33 @@ Size helpers that keep windows and button columns inside any screen
 """
 
 from PyQt5.QtCore import QSize
+from PyQt5.QtGui import QFont
 from PyQt5.QtWidgets import QApplication, QWidget
+
+# Size of the info text under the slices, as a multiple of the system font.
+INFO_FONT_SCALE = 1.3
+
+
+def scaled_app_font(scale, bold=False):
+    """Make a font that is a multiple of the system font of the application.
+
+    A point is a different size on Windows and on macOS. A size that is relative
+    to the system font looks the same on both, and it follows the user's font settings.
+
+    Args:
+        scale (float): Multiple of the system font size, for example 1.2.
+        bold (bool): True to make the font bold.
+
+    Returns:
+        font (QFont): Copy of the system font with the new size.
+    """
+    font = QFont(QApplication.font())
+    if font.pointSizeF() > 0:
+        font.setPointSizeF(font.pointSizeF() * scale)
+    else:
+        font.setPixelSize(max(1, round(font.pixelSize() * scale)))
+    font.setBold(bold)
+    return font
 
 
 def fit_to_screen(window, width, height, fraction=0.9):
