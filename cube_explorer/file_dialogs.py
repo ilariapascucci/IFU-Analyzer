@@ -7,6 +7,7 @@ and they keep it after the application closes.
 import os
 
 import matplotlib
+import numpy as np
 from PyQt5.QtCore import QSettings
 from PyQt5.QtWidgets import QFileDialog
 
@@ -68,6 +69,41 @@ def _start_path(directory):
         return directory
     folder = last_directory()
     return os.path.join(folder, directory) if folder else directory
+
+
+def default_save_name(cube_filename, what, ext, species=None, wavelength=None, wave_unit="um"):
+    """Make the file name that a save dialog suggests: cube name, content, species, wavelength.
+    A part that is not known is left out. The wavelength has no dot, so that the file name has
+    only one dot, the one of the extension: 6.9095 um gives 6-9095um.
+
+    Args:
+        cube_filename (str): Path or name of the loaded file, or None. Only its name without
+            extension is used.
+        what (str): What the file holds, for example "gaussian_area_map".
+        ext (str): Extension with the dot, for example ".fits".
+        species (str): Molecule or species, for example "H2". None or empty text leaves it out.
+        wavelength (float): Wavelength of the line, in wave_unit. None leaves it out.
+        wave_unit (str): Unit of the wavelength: "um" or "Å". Another text is used as it is.
+
+    Returns:
+        name (str): The file name, for example "hh30_gaussian_area_map_H2_6-9095um.fits".
+    """
+    parts = []
+    if cube_filename:
+        stem = os.path.splitext(os.path.basename(str(cube_filename)))[0]
+        if stem:
+            parts.append(stem)
+    if what:
+        parts.append(what)
+    if species:
+        clean = "".join(c if (c.isalnum() or c in "+-") else "_" for c in str(species).strip())
+        clean = "_".join(piece for piece in clean.split("_") if piece)
+        if clean:
+            parts.append(clean)
+    if wavelength is not None and np.isfinite(wavelength):
+        unit = {"um": "um", "Å": "A"}.get(wave_unit, str(wave_unit or "").replace("/", ""))
+        parts.append(f"{float(wavelength):.4f}".replace(".", "-") + unit)
+    return ("_".join(parts) or "output") + ext
 
 
 def open_file_name(parent, caption, directory="", filter=""):

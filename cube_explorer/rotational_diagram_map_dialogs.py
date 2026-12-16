@@ -19,7 +19,7 @@ from PyQt5.QtWidgets import (
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
 
-from .file_dialogs import save_file_name
+from .file_dialogs import save_file_name, default_save_name
 from .gui_mixins import (CancellableWorker, MapResultsDialogMixin, make_legend_checkbox, make_panel_button,
                          show_text_dialog)
 from .unit_converter import CGS_FLUX_NAME, cgs_flux_label
@@ -629,7 +629,8 @@ class RotDiagMapResultsDialog(QDialog):
             save_btn.setToolTip("Save these results and the plotted points to a text file.")
             save_btn.clicked.connect(lambda: save_fit_text(
                 dlg, plain_text, out["results"]["_plot_data"],
-                f"{self.result.get('molecule', 'H2')}_pixel_{x}_{y}_fit.txt"))
+                default_save_name(None, f"rotdiag_pixel_{x}_{y}_fit", ".txt",
+                                  species=self.result.get('molecule', 'H2'))))
             text_lay.addWidget(save_btn)
             fig = Figure(figsize=(6.5, 5), dpi=100)
             ax = fig.add_subplot(111)
@@ -676,7 +677,7 @@ class RotDiagMapResultsDialog(QDialog):
         """
         path, _ = save_file_name(
             self, "Save Rotational Diagram Map",
-            f"{self.result.get('molecule', 'H2')}_rotdiag_map.fits",
+            default_save_name(None, "rotdiag_map", ".fits", species=self.result.get('molecule', 'H2')),
             "FITS files (*.fits);;All files (*.*)")
         if not path:
             return
@@ -1386,7 +1387,7 @@ class LineFluxMapDialog(MapResultsDialogMixin, QDialog):
         """
         path, _ = save_file_name(
             self, "Save Line Flux Map",
-            f"{self.molecule}_flux_{self.wavelength:.4f}um.fits",
+            default_save_name(None, "line_flux_map", ".fits", species=self.molecule, wavelength=self.wavelength),
             "FITS files (*.fits);;All files (*.*)")
         if not path:
             return

@@ -9,7 +9,7 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtCore import Qt
 from astropy.units import Quantity
 
-from .file_dialogs import save_file_name
+from .file_dialogs import save_file_name, default_save_name
 from .gui_sizing import fit_to_screen
 from .result_text import gaussian_fit_report, multi_gaussian_fit_report, BASELINE_FITTED, BASELINE_STRAIGHT
 from .gaussian_fitter import fit_gaussian_to_line, GaussianFitResult, save_gaussian_fit, DEFAULT_DETECTION_SIGMA, MIN_FINITE_POINTS, MIN_NOISE_POINTS, mask_map_results
@@ -373,13 +373,16 @@ class GuiGaussianMixin:
         save_fit_btn.setToolTip("Save the spectrum, the fit and all fit numbers to a text file. Load Fit can read it again.")
         fit_markers = {'fit_left': left_x, 'peak': peak_x, 'fit_right': right_x,
                        'noise_left': noise_left_x, 'noise_right': noise_right_x}
+        name_args = (self._cube_file_for_names(), peak_x, self.cube_data.wave_unit)
         save_fit_btn.clicked.connect(lambda: self._save_gaussian_fit_curve(
-            dlg, [{'kind': 'line', 'line': {}, 'result': result}], self.gauss_fit_input, "gaussian_fit.txt",
+            dlg, [{'kind': 'line', 'line': {}, 'result': result}], self.gauss_fit_input,
+            self._gaussian_save_name("gaussian_fit", *name_args),
             file_lines, fit_type='single', markers=fit_markers))
         save_params_btn = QPushButton("Save Parameters...")
         save_params_btn.setToolTip("Save the fitted parameters to a text file")
         save_params_btn.clicked.connect(lambda: self._save_gaussian_parameters_table(
-            dlg, [{'kind': 'line', 'line': {}, 'result': result}], "gaussian_parameters.txt", file_lines))
+            dlg, [{'kind': 'line', 'line': {}, 'result': result}],
+            self._gaussian_save_name("gaussian_parameters", *name_args), file_lines))
         close_btn = QPushButton("Close")
         close_btn.clicked.connect(dlg.accept)
         btn_layout = QHBoxLayout()
@@ -753,7 +756,8 @@ class GuiGaussianMixin:
         save_fit_btn = QPushButton("Save Fit...")
         save_fit_btn.setToolTip("Save the spectrum, the fits and all fit numbers to a text file. Load Fits can read it again.")
         save_fit_btn.clicked.connect(lambda: self._save_gaussian_fit_curve(
-            dlg, entries, self.multi_gauss_fit_input, "multi_gaussian_fit.txt", list(continuum_lines),
+            dlg, entries, self.multi_gauss_fit_input,
+            self._gaussian_save_name("multi_gaussian_fit", self._cube_file_for_names()), list(continuum_lines),
             fit_type='multi'))
         # Fitted lines in spectrum order, then the lines that could not be fit.
         fitted = ([dict(info, kind='line') for info in fit_results]
@@ -763,7 +767,8 @@ class GuiGaussianMixin:
         save_params_btn = QPushButton("Save Parameters...")
         save_params_btn.setToolTip("Save the fitted parameters of every line to a text file")
         save_params_btn.clicked.connect(lambda: self._save_gaussian_parameters_table(
-            dlg, entries, "multi_gaussian_parameters.txt", list(continuum_lines)))
+            dlg, entries, self._gaussian_save_name("multi_gaussian_parameters", self._cube_file_for_names()),
+            list(continuum_lines)))
         close_btn = QPushButton("Close")
         close_btn.clicked.connect(dlg.accept)
         btn_layout.addStretch()
@@ -773,6 +778,32 @@ class GuiGaussianMixin:
         layout.addLayout(btn_layout)
         dlg.setLayout(layout)
         dlg.exec_()
+
+    def _cube_file_for_names(self):
+        """Give the name of the loaded file, for the file names that the save dialogs suggest.
+
+        Args:
+            None
+
+        Returns:
+            filename (str): Path or name of the loaded file, or None if there is none.
+        """
+        return getattr(self.cube_data, 'filename', None)
+
+    @staticmethod
+    def _gaussian_save_name(what, cube_filename, wavelength=None, wave_unit="um"):
+        """Make the .txt file name that a Gaussian fit save dialog suggests.
+
+        Args:
+            what (str): What the file holds, for example "gaussian_fit".
+            cube_filename (str): Path or name of the loaded file, or None.
+            wavelength (float): Peak wavelength of the line, or None.
+            wave_unit (str): Unit of the wavelength.
+
+        Returns:
+            name (str): The file name.
+        """
+        return default_save_name(cube_filename, what, ".txt", wavelength=wavelength, wave_unit=wave_unit)
 
     def _save_gaussian_text(self, parent, dialog_title, default_name, write):
         """Ask for a file name, run the writer, and report the result.

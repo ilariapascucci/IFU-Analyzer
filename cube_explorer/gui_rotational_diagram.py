@@ -22,7 +22,7 @@ from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT as NavigationToolbar
 from matplotlib.figure import Figure
 
-from .file_dialogs import open_file_name, open_file_names, save_file_name
+from .file_dialogs import open_file_name, open_file_names, save_file_name, default_save_name
 from .gui_mixins import make_selectable, make_legend_checkbox, make_vertical_separator, confirm_convolution_preview
 from astropy.stats import gaussian_sigma_to_fwhm
 from .unit_converter import CGS_FLUX_NAME, cgs_flux_label
@@ -2447,7 +2447,9 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             return
 
         file_path, _ = save_file_name(
-            self, "Save Fluxes as CSV", "", "CSV Files (*.csv)")
+            self, "Save Fluxes as CSV",
+            default_save_name(None, "line_fluxes", ".csv", species=self.current_molecule),
+            "CSV Files (*.csv)")
         if not file_path:
             return
         if not file_path.lower().endswith(".csv"):
@@ -2954,7 +2956,10 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
                 None
             """
             path, _ = save_file_name(
-                dlg, "Save Fit", f"line_{data['wavelength']:.4f}_fit.txt", "Text files (*.txt)")
+                dlg, "Save Fit",
+                default_save_name(None, "line_fit", ".txt", species=self.current_molecule,
+                                  wavelength=data['wavelength']),
+                "Text files (*.txt)")
             if not path:
                 return
             if not os.path.splitext(path)[1]:
@@ -3284,7 +3289,9 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
                 "No maps to save yet -- run Calculate Maps (and optionally Convolve Maps) first.")
             return
         path, _ = save_file_name(
-            self, "Save Maps", "rot_diag_maps.zip", "Zip files (*.zip)")
+            self, "Save Maps",
+            default_save_name(None, "rotdiag_maps", ".zip", species=self.current_molecule),
+            "Zip files (*.zip)")
         if not path:
             return
         if not path.lower().endswith(".zip"):
@@ -4477,7 +4484,8 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
         region = self._rot_map_region_sky
         if region is None:
             return
-        path, _ = save_file_name(self, "Save Region as WCS Text", "", "Text files (*.txt)")
+        path, _ = save_file_name(
+            self, "Save Region as WCS Text", default_save_name(None, "region", ".txt"), "Text files (*.txt)")
         if not path:
             return
         try:
@@ -5261,7 +5269,7 @@ class RotationalDiagramWindow(QMainWindow, SortableCheckboxTableMixin):
             save_btn.setToolTip("Save these results and the plotted points to a text file.")
             save_btn.clicked.connect(lambda: save_fit_text(
                 dialog, results_text, results["_plot_data"],
-                f"{self.current_molecule}_rotational_diagram_fit.txt"))
+                default_save_name(None, "rotdiag_fit", ".txt", species=self.current_molecule)))
             text_layout.addWidget(save_btn)
 
         # Right side: plot with toolbar

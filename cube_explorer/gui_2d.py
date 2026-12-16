@@ -27,7 +27,7 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from PyQt5.QtCore import Qt
-from .file_dialogs import open_file_name, open_file_names, save_file_name
+from .file_dialogs import open_file_name, open_file_names, save_file_name, default_save_name
 from .gui import CollapsibleButtonGroup, build_group_bar
 from .gui_sizing import (
     fit_to_screen, ResponsiveButtonColumn, scaled_app_font, INFO_FONT_SCALE,
@@ -1439,6 +1439,7 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
 
         fname, _ = save_file_name(
             self, f"Save Contour ({target.capitalize()})",
+            default_save_name(self._region_source_desc(target), "contour", ".txt"),
             filter="Text files (*.txt)")
         if not fname:
             return
@@ -2112,7 +2113,8 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
             return
             
         fname, _ = save_file_name(
-            self, f"Save FITS ({target.capitalize()})", filter="FITS files (*.fits)"
+            self, f"Save FITS ({target.capitalize()})",
+            default_save_name(self._region_source_desc(target), "image", ".fits"), filter="FITS files (*.fits)"
         )
         if not fname:
             return
@@ -2356,7 +2358,9 @@ class Ifu_analyzer_2d_window(QWidget, RegionSelectionMixin, DualPanelViewMixin):
         mask = self._selection_to_full_mask(target, sel) if sel else None
         header = self.header_left if target == "left" else self.header_right
 
-        path, _ = save_file_name(self, "Save Slice as 2D FITS", "", "FITS files (*.fits)")
+        path, _ = save_file_name(
+            self, "Save Slice as 2D FITS",
+            default_save_name(self._region_source_desc(target), "slice", ".fits"), "FITS files (*.fits)")
         if not path:
             return
         if not path.lower().endswith(".fits"):

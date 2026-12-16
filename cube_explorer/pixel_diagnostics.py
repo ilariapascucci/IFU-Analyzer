@@ -13,7 +13,7 @@ shows is exactly what the maps contain.
 import os
 
 import numpy as np
-from .file_dialogs import save_file_name
+from .file_dialogs import save_file_name, default_save_name
 from .gui_mixins import make_selectable, make_legend_checkbox
 from .gui_sizing import fit_to_screen
 from .visualization import draw_pixel_fit
@@ -183,7 +183,7 @@ class PixelFitDialog(QDialog):
             None
         """
         path, _ = save_file_name(
-            self, "Save Fit", f"pixel_{self.col}_{self.row}_fit.txt", "Text files (*.txt)")
+            self, "Save Fit", default_save_name(None, f"pixel_{self.col}_{self.row}_fit", ".txt"), "Text files (*.txt)")
         if not path:
             return
         if not os.path.splitext(path)[1]:

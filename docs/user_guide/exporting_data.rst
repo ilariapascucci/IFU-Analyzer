@@ -84,6 +84,45 @@ What You Can Save
      - FITS, ZIP
      - :doc:`2d_viewer`
 
+Default File Names
+==================
+
+Each save dialog suggests a file name. You can change it. The name has these parts, in this order::
+
+    {cube}_{content}_{species}_{wavelength}um.{extension}
+
+``{cube}`` is the name of the loaded file, without its extension. A part that the program does not know is
+left out. For example, a map that you save without a species has no species part.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 45 55
+
+   * - Button
+     - Suggested name
+   * - **Export as FITS** (Gaussian map, Area)
+     - ``hh30_gaussian_area_map_H2_6-9099um.fits``
+   * - **Export as FITS** (Gaussian map, FWHM)
+     - ``hh30_gaussian_fwhm_map_6-9099um.fits``
+   * - **Save Fit...** (1D line fit)
+     - ``hh30_gaussian_fit_6-9099um.txt``
+   * - **Export as FITS** (Flux Map)
+     - ``hh30_flux_map_CO.fits``
+   * - **Save Spectrum**
+     - ``hh30_spectrum_full.txt``
+
+The wavelength is in micrometers. It has a hyphen in place of the decimal point, so that the file name has only
+one dot. For example, 6.9099 µm is ``6-9099um``. A wavelength in Angstroms ends with ``A``.
+
+For the Area map of a Gaussian map, **Export as FITS** asks for the species before it asks for the file name.
+Then the species is in the suggested name. If you cancel this question, the export stops. If you leave the answer
+empty, the file has no species.
+
+The windows of the rotational diagram have no one cube, so their names start with the content and the species,
+for example ``rotdiag_map_H2.fits``.
+
+The API functions do not suggest a name. You give the path.
+
 Pictures
 ========
 

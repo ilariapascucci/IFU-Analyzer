@@ -14,7 +14,7 @@ from PyQt5.QtWidgets import (
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
 
-from .file_dialogs import save_file_name
+from .file_dialogs import save_file_name, default_save_name
 from .gui_sizing import fit_to_screen
 from .fits_export import build_2d_export_header, build_line_map_header, write_fits_product
 from .scale_dialog import ScaleSettings
@@ -453,7 +453,8 @@ class FluxMapResultsDialog(MapResultsDialogMixin, QDialog):
         path, _ = save_file_name(
             self,
             "Save Flux Results",
-            f"{self.species_label}_flux_map.fits",
+            default_save_name(getattr(self.cube_data, 'filename', None), "flux_map", ".fits",
+                              species=self.species_label),
             "FITS files (*.fits);;All files (*.*)"
         )
         

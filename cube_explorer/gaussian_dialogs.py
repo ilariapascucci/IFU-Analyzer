@@ -8,7 +8,7 @@ to keep the main GUI file cleaner and more maintainable.
 import numpy as np
 import os
 import threading
-from .file_dialogs import save_file_name
+from .file_dialogs import save_file_name, default_save_name
 from .gui_sizing import fit_to_screen
 from .unit_converter import gaussian_map_unit_labels, cube_rest_wavelength, remove_systemic_velocity
 from .gaussian_fitter import (fit_status_map, STATUS_NO_DATA, DEFAULT_DETECTION_SIGMA, velocity_shift_reason,
@@ -775,6 +775,23 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
             return
         dlg.exec_()
 
+    def _default_export_name(self, what, species=None):
+        """Make the file name that an export dialog suggests: cube name, map, species, line wavelength.
+
+        Args:
+            what (str): What the file holds, for example "gaussian_area_map".
+            species (str): Species of the line, or None.
+
+        Returns:
+            name (str): File name with the .fits extension.
+        """
+        line_wave = self.gauss_peak_x
+        if line_wave is None and self.gauss_left_x is not None and self.gauss_right_x is not None:
+            line_wave = (self.gauss_left_x + self.gauss_right_x) / 2.0
+        return default_save_name(getattr(self.cube_data, 'filename', None), what, ".fits",
+                                 species=species, wavelength=line_wave,
+                                 wave_unit=getattr(self.cube_data, 'wave_unit', "um"))
+
     def _export_residuals(self):
         """Export residuals cube to FITS file.
 
@@ -784,13 +801,8 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
         Returns:
             None
         """
-        # Generate filename from original cube filename
-        if hasattr(self.cube_data, 'filename') and self.cube_data.filename:
-            base_name = os.path.splitext(os.path.basename(self.cube_data.filename))[0]
-            default_filename = f"{base_name}_residual_cube.fits"
-        else:
-            default_filename = "residual_cube.fits"
-        
+        default_filename = self._default_export_name("gaussian_residual_cube")
+
         out_path, _ = save_file_name(
             self, 
             "Export Residuals FITS", 
@@ -830,12 +842,6 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
         """
         param_name = self.param_combo.currentText()
         
-        # Generate base filename from original cube filename
-        if hasattr(self.cube_data, 'filename') and self.cube_data.filename:
-            base_name = os.path.splitext(os.path.basename(self.cube_data.filename))[0]
-        else:
-            base_name = "gaussian"
-        
         # Residuals already has its own correct export path -- reuse it
         # instead of duplicating it here (the old copy had NAXIS wrong).
         if param_name == "Residuals":
@@ -845,47 +851,50 @@ class GaussianMapResultsDialog(MapResultsDialogMixin, QDialog):
             self._export_residuals()
             return
         
-        # Map parameter names to data and default filenames (2D maps)
+        # Map parameter names to data and what the file holds (2D maps)
         param_map = {
-            "Area (AUC)": (self.results['area'], f"{base_name}_gaussian_area_map.fits"),
-            "Area Error": (self.results['area_error'], f"{base_name}_gaussian_area_error_map.fits"),
-            "Amplitude": (self.results['amplitude'], f"{base_name}_gaussian_amplitude_map.fits"),
-            "Continuum": (self.results['continuum'], f"{base_name}_gaussian_continuum_map.fits"),
-            "Center": (self.results['center'], f"{base_name}_gaussian_center_map.fits"),
-            "Velocity": (self._velocity_map()[0], f"{base_name}_gaussian_velocity_map.fits"),
-            "FWHM": (self.results['fwhm'], f"{base_name}_gaussian_fwhm_map.fits"),
-            "chi2 (fit quality)": (self.results['chi2'], f"{base_name}_gaussian_chi2_map.fits"),
-            "Fit Status": (fit_status_map(self.results), f"{base_name}_gaussian_fit_status.fits"),
-            "Success Mask": (self.results['is_detection'].astype(float), f"{base_name}_gaussian_success_mask.fits"),
+            "Area (AUC)": (self.results['area'], "gaussian_area_map"),
+            "Area Error": (self.results['area_error'], "gaussian_area_error_map"),
+            "Amplitude": (self.results['amplitude'], "gaussian_amplitude_map"),
+            "Continuum": (self.results['continuum'], "gaussian_continuum_map"),
+            "Center": (self.results['center'], "gaussian_center_map"),
+            "Velocity": (self._velocity_map()[0], "gaussian_velocity_map"),
+            "FWHM": (self.results['fwhm'], "gaussian_fwhm_map"),
+            "chi2 (fit quality)": (self.results['chi2'], "gaussian_chi2_map"),
+            "Fit Status": (fit_status_map(self.results), "gaussian_fit_status"),
+            "Success Mask": (self.results['is_detection'].astype(float), "gaussian_success_mask"),
         }
         
         if param_name not in param_map:
             QMessageBox.warning(self, "Invalid Parameter", f"Cannot export {param_name}")
             return
         
-        data, default_filename = param_map[param_name]
+        data, what = param_map[param_name]
         if data is None:
             QMessageBox.warning(self, "No Data", f"{param_name} map unavailable:\n{self._velocity_map()[1]}")
             return
 
+        # Only Area (AUC) is a flux map (what Import Map wants); blank skips
+        # the lookup, so plain feature-fitting is unchanged. The species is asked first,
+        # so that it goes into the suggested file name.
+        species_text = ""
+        if param_name == "Area (AUC)":
+            species_text, ok = QInputDialog.getText(
+                self, "Species (optional)",
+                "Species for HITRAN lookup, e.g. H2 (blank to skip):")
+            if not ok:
+                return
+            species_text = species_text.strip().upper()
+
         out_path, _ = save_file_name(
             self,
             f"Export {param_name} Map",
-            default_filename,
+            self._default_export_name(what, species_text),
             "FITS files (*.fits)"
         )
         
         if not out_path:
             return
-
-        # Only Area (AUC) is a flux map (what Import Map wants); blank skips
-        # the lookup, so plain feature-fitting is unchanged.
-        species_text = ""
-        if param_name == "Area (AUC)":
-            species_text, _ok = QInputDialog.getText(
-                self, "Species (optional)",
-                "Species for HITRAN lookup, e.g. H2 (blank to skip):")
-            species_text = species_text.strip().upper()
 
         try:
             lam_min = min(self.gauss_left_x, self.gauss_right_x)

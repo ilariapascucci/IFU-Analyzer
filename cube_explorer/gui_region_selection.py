@@ -25,7 +25,7 @@ is the only one with no usable default).
 import numpy as np
 from PyQt5.QtWidgets import QMessageBox
 
-from .file_dialogs import open_file_name, save_file_name
+from .file_dialogs import open_file_name, save_file_name, default_save_name
 from . import region_io
 from .scale_dialog import whole_image_stats_text, region_stats_lines, pixel_stats_lines, stats_with_scaling
 from .utils import make_2d_wcs
@@ -873,7 +873,9 @@ class RegionSelectionMixin:
             QMessageBox.critical(self, "Export Failed", f"Could not convert region to sky coordinates:\n{e}")
             return
 
-        path, _ = save_file_name(self, "Save Region as WCS Text", "", "Text files (*.txt)")
+        path, _ = save_file_name(
+            self, "Save Region as WCS Text",
+            default_save_name(self._region_source_desc(target), "region", ".txt"), "Text files (*.txt)")
         if not path:
             return
         if not path.lower().endswith((".txt", ".csv")):

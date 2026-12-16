@@ -6,7 +6,7 @@ from PyQt5.QtCore import Qt, QPoint
 from PyQt5.QtWidgets import (QMessageBox, QApplication, QProgressDialog, QPushButton, QButtonGroup,
                              QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLayout)
 
-from .file_dialogs import open_file_name, save_file_name
+from .file_dialogs import open_file_name, save_file_name, default_save_name
 from .continuum_dialog import ContinuumParametersDialog, ContinuumCubeWorker
 from .custom_continuum import CustomContinuumSelector, write_points_file, read_points_file, skipped_lines_text
 from .fit_file import check_same_flux_unit
@@ -420,7 +420,9 @@ class GuiContinuumMixin:
         if not ranges:
             QMessageBox.warning(self, "No Masks", "There are no masked ranges on this spectrum to save.")
             return
-        fname, _ = save_file_name(self, "Save Masks", f"masks_{tab}.txt", "Text files (*.txt)")
+        fname, _ = save_file_name(
+            self, "Save Masks", default_save_name(self.cube_data.filename, f"masks_{tab}", ".txt"),
+            "Text files (*.txt)")
         if not fname:
             return
         if not os.path.splitext(fname)[1]:
@@ -1107,7 +1109,8 @@ class GuiContinuumMixin:
         """
         what = "Continuum Cubes" if region_mask is None else "Continuum Cubes of the Region"
         path, _ = save_file_name(
-            self, f"Save {what} (base name)", "", "FITS files (*.fits)")
+            self, f"Save {what} (base name)", default_save_name(self.cube_data.filename, "", ".fits"),
+            "FITS files (*.fits)")
         if not path:
             return False
         base = path[:-5] if path.lower().endswith('.fits') else path
@@ -1500,7 +1503,9 @@ class GuiContinuumMixin:
             QMessageBox.warning(self, "No Points", "There are no points on the graph to save.")
             return
 
-        fname, _ = save_file_name(self, "Save Continuum Points", filter="Text files (*.txt)")
+        fname, _ = save_file_name(
+            self, "Save Continuum Points", default_save_name(self.cube_data.filename, "continuum_points", ".txt"),
+            filter="Text files (*.txt)")
         if not fname:
             return
         if not os.path.splitext(fname)[1]:

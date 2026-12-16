@@ -23,7 +23,7 @@ from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT as NavigationToolbar
 from matplotlib.figure import Figure
 
-from .file_dialogs import open_file_name, save_file_name
+from .file_dialogs import open_file_name, save_file_name, default_save_name
 from .gui_sizing import ResponsiveButtonColumn, scaled_app_font, INFO_FONT_SCALE
 from .data_loader import CubeData
 from .flow_layout import FlowLayout, row_of
@@ -2071,7 +2071,13 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
         mask = self._selection_to_full_mask(target, sel) if sel else None
         idx = self.last_idx_left if target == "left" else self.last_idx_right
 
-        path, _ = save_file_name(self, "Save Slice as 2D FITS", "", "FITS files (*.fits)")
+        slice_wave = self.cube_data.wavelength[idx]
+        path, _ = save_file_name(
+            self, "Save Slice as 2D FITS",
+            default_save_name(self.cube_data.filename, f"{target}_slice", ".fits",
+                              wavelength=getattr(slice_wave, "value", slice_wave),
+                              wave_unit=self.cube_data.wave_unit),
+            "FITS files (*.fits)")
         if not path:
             return
         if not path.lower().endswith(".fits"):
@@ -3717,7 +3723,7 @@ class CubeExplorer(QWidget, GuiContinuumMixin, GuiGaussianMixin, GuiFluxMapMixin
         file_path, _ = save_file_name(
             self,
             "Save Spectrum",
-            f"spectrum_{tab}.txt",
+            default_save_name(self.cube_data.filename, f"spectrum_{tab}", ".txt"),
             "Text files (*.txt)"
         )
         if not file_path:
